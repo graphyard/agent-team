@@ -92,22 +92,17 @@ const setDriver = `exec 3>"$1/out$2" >/dev/null 2>&1 </dev/null
 func recorded(t *testing.T, forms []string) [][]string {
 	t.Helper()
 	dir := t.TempDir()
-	scripts := make([][]string, formShells)
+	lines := make([]string, len(forms))
 	for i, form := range forms {
 		// eval keeps a syntax error in its form.
-		scripts[i%formShells] = append(scripts[i%formShells],
-			"form="+strconv.Itoa(i)+"\n( eval '"+strings.ReplaceAll(form, "'", `'\''`)+"'\nwait )\n")
-	}
-	for i, script := range scripts {
-		writeFile(t, filepath.Join(dir, "script.form"+strconv.Itoa(i)),
-			strings.Join(script, "")+"form=end\nrec end\n")
+		lines[i] = "form=" + strconv.Itoa(i) + "\n( eval " + singleQuoted(form) + "\nwait )"
 	}
 	cwd := filepath.Join(dir, "cwd")
 	mkdirs(t, cwd)
 	writeFile(t, filepath.Join(cwd, "D"), "")
-	runShells(t, setDriver, dir, cwd)
+	runScripts(t, setDriver, dir, cwd, lines, "form=end\nrec end")
 	found, ended := make([][]string, len(forms)), 0
-	for i := range scripts {
+	for i := range formShells {
 		//nolint:gosec // G304: a file of the test
 		data, err := os.ReadFile(filepath.Join(dir, "out.form"+strconv.Itoa(i)))
 		if err != nil {

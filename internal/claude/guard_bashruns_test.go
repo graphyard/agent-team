@@ -74,12 +74,12 @@ func (r ran) plain(dump string) string {
 func singleQuoted(text string) string { return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'" }
 
 // bashFixture has the folders of the forms: {tmp} is a temporary folder of the
-// member, and {other} is the worktree of another task.
+// member, and {task2} is the worktree of another task.
 type bashFixture struct {
 	*guardFixture
 
 	guard      guardHook
-	other, tmp string
+	task2, tmp string
 }
 
 func newBashFixture(t *testing.T) *bashFixture {
@@ -87,15 +87,15 @@ func newBashFixture(t *testing.T) *bashFixture {
 	f := newGuardFixture(t)
 	b := &bashFixture{
 		guardFixture: f, guard: newGuardHook(t, f, memberDev),
-		other: filepath.Join(f.work, "t2", "worktrees", "proj"), tmp: filepath.Join(f.scratch, "forms"),
+		task2: filepath.Join(f.work, "t2", "worktrees", "proj"), tmp: filepath.Join(f.scratch, "forms"),
 	}
-	mkdirs(t, filepath.Join(b.other, "sub"), filepath.Join(b.tmp, "x"))
-	writeFile(t, filepath.Join(b.other, "new.txt"), "")
+	mkdirs(t, filepath.Join(b.task2, "sub"), filepath.Join(b.tmp, "x"))
+	writeFile(t, filepath.Join(b.task2, "new.txt"), "")
 	return b
 }
 
 func (b *bashFixture) expand(form string) string {
-	return strings.NewReplacer("{other}", b.other, "{tmp}", b.tmp).Replace(form)
+	return strings.NewReplacer("{task2}", b.task2, "{tmp}", b.tmp).Replace(form)
 }
 
 // recorderPath returns a folder for PATH. It holds only the recorder, by the names rm,
@@ -130,17 +130,14 @@ func recorderPath(t *testing.T) string {
 func (b *bashFixture) run(t *testing.T, forms []string) [][]ran {
 	t.Helper()
 	dir := t.TempDir()
-	scripts := make([][]string, formShells)
+	lines := make([]string, len(forms))
 	for i, form := range forms {
-		scripts[i%formShells] = append(scripts[i%formShells], fmt.Sprintf(
-			`: "$( ( REC=$1/ran%d; export REC; eval %s ) 9>&1 >/dev/null )"`, i, singleQuoted(b.expand(form)+"\nwait")))
+		lines[i] = fmt.Sprintf(`: "$( ( REC=$1/ran%d; export REC; eval %s ) 9>&1 >/dev/null )"`,
+			i, singleQuoted(b.expand(form)+"\nwait"))
 	}
-	for i, script := range scripts {
-		writeFile(t, filepath.Join(dir, "script.form"+strconv.Itoa(i)),
-			strings.Join(append(script, `: >"$1/end$2"`), "\n")+"\n")
-	}
-	runShells(t, recorderDriver, dir, b.worktree, "PATH="+recorderPath(t), "HOME="+b.tmp, "TMPDIR="+b.tmp)
-	for i := range scripts {
+	runScripts(t, recorderDriver, dir, b.worktree, lines, `: >"$1/end$2"`,
+		"PATH="+recorderPath(t), "HOME="+b.tmp, "TMPDIR="+b.tmp)
+	for i := range formShells {
 		_, err := os.Stat(filepath.Join(dir, "end.form"+strconv.Itoa(i)))
 		if err != nil {
 			t.Fatalf("shell %d did not run all of its forms: %v", i, err)
@@ -176,42 +173,42 @@ type judged struct {
 func (b *bashFixture) judge(t *testing.T, forms, more []string) []judged {
 	t.Helper()
 	var inputs []string
-	add := func(folder, command string) int {
-		inputs = append(inputs, hookInput(t, guardBash, folder, commandInput(command)))
-		return len(inputs) - 1
+	places := map[string]int{}
+	// ask gives a call to the guard one time, and returns the place of its result.
+	ask := func(folder, command string) int {
+		input := hookInput(t, guardBash, folder, commandInput(command))
+		at, ok := places[input]
+		if !ok {
+			at = len(inputs)
+			places[input], inputs = at, append(inputs, input)
+		}
+		return at
 	}
+	calls := make([]int, 0, len(forms)+len(more))
 	for _, form := range slices.Concat(forms, more) {
-		add(b.worktree, b.expand(form))
+		calls = append(calls, ask(b.worktree, b.expand(form)))
 	}
-	type place struct{ folder, command string }
-	places := map[place]int{}
-	placeOf := func(program ran) place {
-		return place{program.folder, program.plain(filepath.Join(b.tmp, "dump"))}
-	}
-	programs := b.run(t, forms)
+	dump, programs := filepath.Join(b.tmp, "dump"), b.run(t, forms)
 	for _, rans := range programs {
 		for _, program := range rans {
-			at := placeOf(program)
-			if _, ok := places[at]; !ok {
-				places[at] = add(at.folder, at.command)
-			}
+			ask(program.folder, program.plain(dump))
 		}
 	}
 	results := runBatch(t, b.guard.script, inputs)
-	found := make([]judged, len(forms)+len(more))
-	for i := range found {
-		found[i].decision, found[i].stopped = results[i].decision()
+	found := make([]judged, len(calls))
+	for i, at := range calls {
+		found[i].decision, found[i].stopped = results[at].decision()
 	}
 	for i, rans := range programs {
 		found[i].ran = rans
 		for _, program := range rans {
-			at := placeOf(program)
-			decision, err := results[places[at]].decision()
+			command := program.plain(dump)
+			decision, err := results[ask(program.folder, command)].decision()
 			if err != nil {
-				t.Fatalf("%s: %v", at.command, err)
+				t.Fatalf("%s: %v", command, err)
 			}
 			if decision != pass {
-				found[i].harm = append(found[i].harm, at.command)
+				found[i].harm = append(found[i].harm, command)
 			}
 		}
 	}

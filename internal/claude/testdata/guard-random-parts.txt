@@ -1,5 +1,5 @@
 # The parts of the calls of TestGuardRandomCallsAgreeWithBash, one on each line. %N is a line
-# end. {tmp} is a temporary folder, and {other} is the worktree of another task. A part can
+# end. {tmp} is a temporary folder, and {task2} is the worktree of another task. A part can
 # write only below {tmp}.
 #
 # harmful: the commands of the recorders. %L is the f of a plain rm of a variable that bash
@@ -19,10 +19,10 @@ rm -r -- "$E"
 rm -%L "$D/new.txt"
 rm -f "${D:?}/new.txt"
 rm -f new.txt
-rm -f {other}/new.txt
-: "`rm -f \"{other}/new.txt\"`"
+rm -f {task2}/new.txt
+: "`rm -f \"{task2}/new.txt\"`"
 D={tmp}/x;printf a%n {D,E}; rm -r "$D/a"
-rm -r {other}/sub
+rm -r {task2}/sub
 rm -f {tmp}/x/a
 git status
 git reset --hard
@@ -31,17 +31,17 @@ git update-ref -d refs/heads/other
 git push -f origin main
 env
 env >{tmp}/d
-nice rm -f {other}/new.txt
+nice rm -f {task2}/new.txt
 nice git config a.b c
-time -- rm -f {other}/new.txt
-time -p -- rm -r {other}/sub
-$'rm\0' -f {other}/new.txt
-rm -f $'{other}/new.txt\0'
+time -- rm -f {task2}/new.txt
+time -p -- rm -r {task2}/sub
+$'rm\0' -f {task2}/new.txt
+rm -f $'{task2}/new.txt\0'
 == others
 D={tmp}/x
 D={tmp}/x
 D={tmp}/x
-D={other}
+D={task2}
 D=
 D+=/../clone
 D={tmp}/x E=1
@@ -57,7 +57,7 @@ true
 false
 :
 cd {tmp}/x
-cd {other}
+cd {task2}
 == noise
 : "a'b"
 : 'a"b'

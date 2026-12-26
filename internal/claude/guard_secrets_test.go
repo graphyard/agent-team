@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -571,6 +572,21 @@ func runShells(t *testing.T, driver, dir, cwd string, extraEnv ...string) {
 			t.Fatalf("bash: %v", err)
 		}
 	}
+}
+
+// runScripts divides lines between the scripts of the shells and runs them with
+// runShells. Each script ends with the line end, in which the driver can show that
+// the shell ran all of its lines.
+func runScripts(t *testing.T, driver, dir, cwd string, lines []string, end string, extraEnv ...string) {
+	t.Helper()
+	scripts := make([]string, formShells)
+	for i, line := range lines {
+		scripts[i%formShells] += line + "\n"
+	}
+	for i, script := range scripts {
+		writeFile(t, filepath.Join(dir, "script.form"+strconv.Itoa(i)), script+end+"\n")
+	}
+	runShells(t, driver, dir, cwd, extraEnv...)
 }
 
 // leaks runs each form in bash, in the folder of f, and returns whether it

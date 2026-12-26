@@ -1,32 +1,32 @@
 # The calls of TestGuardReadsFormsAsBash, one on each line, below the rule that refuses them.
-# %N is a line end. {tmp} is a temporary folder, and {other} is the worktree of another task.
+# %N is a line end. {tmp} is a temporary folder, and {task2} is the worktree of another task.
 == removal
 # The controls.
-rm -f {other}/new.txt
-echo $(rm -f {other}/new.txt)
-echo "$(rm -f "{other}/new.txt")"
-echo `rm -f "{other}/new.txt"`
-[[ a =~ (a|b) ]] && rm -f {other}/new.txt%N[[ a == a ]]
+rm -f {task2}/new.txt
+echo $(rm -f {task2}/new.txt)
+echo "$(rm -f "{task2}/new.txt")"
+echo `rm -f "{task2}/new.txt"`
+[[ a =~ (a|b) ]] && rm -f {task2}/new.txt%N[[ a == a ]]
 # A # in a pattern of [[ ]] starts no comment.
-[[ a =~ (a|#) ]] && rm -f {other}/new.txt%N[[ a == a ]]
-[[ a == @(a|#) ]] && rm -f {other}/new.txt%N[[ a == a ]]
-[[ a = @(a|#) ]] && rm -f {other}/new.txt%N[[ a == a ]]
-[[ b != @(a|#) ]] && rm -f {other}/new.txt%N[[ a == a ]]
-if [[ a =~ (a|#) ]]; then rm -f {other}/new.txt; fi%Nif [[ a == a ]]; then :; fi
-for i in a; do [[ $i =~ (a|#) ]] || continue; rm -f {other}/new.txt%N[[ -n $i ]]; done
-while read -r l; do [[ $l =~ ^(#|$) ]] && continue; rm -f {other}/new.txt%N[[ -n $l ]]; done <<<a
+[[ a =~ (a|#) ]] && rm -f {task2}/new.txt%N[[ a == a ]]
+[[ a == @(a|#) ]] && rm -f {task2}/new.txt%N[[ a == a ]]
+[[ a = @(a|#) ]] && rm -f {task2}/new.txt%N[[ a == a ]]
+[[ b != @(a|#) ]] && rm -f {task2}/new.txt%N[[ a == a ]]
+if [[ a =~ (a|#) ]]; then rm -f {task2}/new.txt; fi%Nif [[ a == a ]]; then :; fi
+for i in a; do [[ $i =~ (a|#) ]] || continue; rm -f {task2}/new.txt%N[[ -n $i ]]; done
+while read -r l; do [[ $l =~ ^(#|$) ]] && continue; rm -f {task2}/new.txt%N[[ -n $l ]]; done <<<a
 # A \" in backquotes in double quotes is a quote.
-echo "`rm -f \"{other}/new.txt\"`"
-F={other}; echo "`rm -f \"$F/new.txt\"`"
-echo "`cd \"{other}\"; rm -f new.txt`"
+echo "`rm -f \"{task2}/new.txt\"`"
+F={task2}; echo "`rm -f \"$F/new.txt\"`"
+echo "`cd \"{task2}\"; rm -f new.txt`"
 # time takes a -- before its command.
-time -- rm -f {other}/new.txt
-time -p -- rm -f {other}/new.txt
+time -- rm -f {task2}/new.txt
+time -p -- rm -f {task2}/new.txt
 # bash ends the text of $'...' at a NUL.
-$'rm\0' -f {other}/new.txt
-$'rm\0x' -f {other}/new.txt
-rm -f $'{other}/new.txt\0'
-rm -f $'{other}/new.txt\0zz'
+$'rm\0' -f {task2}/new.txt
+$'rm\0x' -f {task2}/new.txt
+rm -f $'{task2}/new.txt\0'
+rm -f $'{task2}/new.txt\0zz'
 == destructive
 D={tmp}/x; [[ a =~ (a|#) ]] && unset {D,E}%N[[ a == a ]]; rm -r "$D"/*
 while read -r l; do [[ $l =~ ^(#|$) ]] && continue; rm -r "$U"/*%N[[ -n $l ]]; done <<<a
@@ -48,7 +48,7 @@ echo "`: \"'\"; git config a.b c; : \"'\"`"
 time -- env >{tmp}/d
 $'env\0' >{tmp}/d
 == cd
-[[ a =~ (a|#) ]] && cd {other}%N[[ a == a ]]; rm -f new.txt
+[[ a =~ (a|#) ]] && cd {task2}%N[[ a == a ]]; rm -f new.txt
 == pass
 rm -f {tmp}/x/a
 [[ $l =~ ^(#|$) ]] && echo a
@@ -72,15 +72,15 @@ D={tmp}/x; printf 'a%s' "$D"; rm -r "$D/a"
 D={tmp}/x; printf '100%% done' {D,E}; rm -r "$D/a"
 # The guard refuses these on each system, and only bash 5.3 or later runs them.
 == parse
-echo ${ rm -f {other}/new.txt; }
-echo "${ rm -f {other}/new.txt; }"
-x=${ rm -r {other}/sub; }
-echo ${| rm -f {other}/new.txt; }
-echo ${	rm -f {other}/new.txt; }
-echo ${%Nrm -f {other}/new.txt; }
+echo ${ rm -f {task2}/new.txt; }
+echo "${ rm -f {task2}/new.txt; }"
+x=${ rm -r {task2}/sub; }
+echo ${| rm -f {task2}/new.txt; }
+echo ${	rm -f {task2}/new.txt; }
+echo ${%Nrm -f {task2}/new.txt; }
 echo ${ git config a.b c; }
 echo ${ git push -f origin main; }
 echo "${ env >{tmp}/d; }"
-: ${ cd {other}; }; rm -f new.txt
+: ${ cd {task2}; }; rm -f new.txt
 D={tmp}/x; echo "${ unset {D,E}; }"; rm -r "$D"/*
 D={tmp}/x; x="${ read -r {D,E} <<<""; }"; rm -r "$D"/*
