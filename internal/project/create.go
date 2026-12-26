@@ -49,7 +49,7 @@ func Create(root string) error {
 	if err != nil {
 		return err
 	}
-	err = os.Mkdir(p.Dir, dirMode)
+	err = os.Mkdir(p.Dir, dirMode) //nolint:gosec // G301: a folder of the repository, as git makes it
 	if err != nil && !errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("%w", err)
 	}

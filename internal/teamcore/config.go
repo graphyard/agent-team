@@ -175,7 +175,7 @@ func (r *run) writeConfig(ctx context.Context, trust []string, claude string) er
 	file := filepath.Join(dir, ".claude.json")
 	err := os.MkdirAll(dir, dirPerm)
 	if err == nil {
-		err = os.Chmod(dir, dirPerm)
+		err = os.Chmod(dir, dirPerm) //nolint:gosec // G302: a folder needs the x bit
 	}
 	if err != nil {
 		return fmt.Errorf("make the Claude config: %w", err)

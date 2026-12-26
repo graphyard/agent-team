@@ -218,7 +218,7 @@ func writeBaseline(name string, b Baseline) error {
 		return fmt.Errorf("encode baseline: %w", err)
 	}
 
-	err = os.WriteFile(name, append(data, '\n'), baselineMode)
+	err = os.WriteFile(name, append(data, '\n'), baselineMode) //nolint:gosec // G306: a file that git tracks
 	if err != nil {
 		return fmt.Errorf("write baseline: %w", err)
 	}

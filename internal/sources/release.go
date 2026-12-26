@@ -68,7 +68,7 @@ func (f *Fetcher) download(ctx context.Context, s *Spec, version, asset, want st
 
 	defer body.Close() //nolint:errcheck // the body was read or abandoned
 
-	err = os.MkdirAll(dir, dirPerm)
+	err = os.MkdirAll(dir, dirPerm) //nolint:gosec // G301: a folder of the cache, with the mode of its copies
 	if err != nil {
 		return "", fmt.Errorf(wrapName, s.Name, err)
 	}
@@ -97,7 +97,7 @@ func (f *Fetcher) download(ctx context.Context, s *Spec, version, asset, want st
 		return "", &ChecksumError{Source: s.Name, Asset: asset, Got: got, Want: want}
 	}
 
-	err = os.Chmod(tmp.Name(), filePerm)
+	err = os.Chmod(tmp.Name(), filePerm) //nolint:gosec // G302: a file of the cache, with the mode of its copies
 	if err == nil {
 		err = os.Rename(tmp.Name(), target)
 	}
