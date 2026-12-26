@@ -6,12 +6,14 @@ package schema_test
 import (
 	"errors"
 	"io/fs"
+	"maps"
 	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/graphyard/agent-team/internal/schema"
+	"github.com/graphyard/agent-team/internal/testutil"
 	corelib "github.com/graphyard/agent-team/library"
 )
 
@@ -30,6 +32,56 @@ func decode(t *testing.T, src string) any {
 		t.Fatal(err)
 	}
 	return doc
+}
+
+// TestDecodeYAML checks that a file has one document at most, and that an error in
+// the text behind it counts.
+func TestDecodeYAML(t *testing.T) {
+	t.Parallel()
+	const one, many = "a: 1\n", "yaml: more than one document"
+	value := map[string]any{"a": 1}
+	tests := []struct {
+		name, data string
+		want       map[string]any
+		err        string // err is the start of the error without the file; "" is none.
+	}{
+		{"one document", one, value, ""},
+		{"a start line", "---\n" + one, value, ""},
+		{"an end line", one + "...\n", value, ""},
+		{"an end line and a comment", one + "...\n\n# b: 2\n", value, ""},
+		{"comments and blank lines behind", one + "\n# b: 2\n\n", value, ""},
+		{"a byte order mark", "\ufeff" + one, value, ""},
+		{"no text", "", nil, ""},
+		{"only a comment", "# a: 1\n", nil, ""},
+		{"null", "null\n", nil, ""},
+		{"a second document", one + "---\nb: 2\n", nil, many},
+		{"a second document after an end line", one + "...\n---\nb: 2\n", nil, many},
+		{"an empty second document", one + "---\n", nil, many},
+		{"a second document with a comment", one + "---\n# b: 2\n", nil, many},
+		{"a second document after an empty one", "---\n---\nb: 2\n", nil, many},
+		{"an error behind the first document", one + "---\nb: [\n", nil, "yaml: line "},
+		{"an error in the first document", "a: [\n", nil, "yaml: line "},
+		{"a wrong type", "[1]\n", nil, "yaml: unmarshal errors:"},
+	}
+	compared := testutil.CountCases(t, 17)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			var got map[string]any
+			err := schema.DecodeYAML("f.yaml", []byte(tt.data), &got)
+			if tt.err == "" {
+				if err != nil || !maps.Equal(got, tt.want) {
+					t.Errorf("got %v, %v, want %v", got, err, tt.want)
+				}
+				return
+			}
+			if err == nil || !strings.HasPrefix(err.Error(), "f.yaml: "+tt.err) ||
+				errors.Is(err, schema.ErrManyDocuments) != (tt.err == many) {
+				t.Errorf("err = %v, want f.yaml: %s, and ErrManyDocuments for a second document", err, tt.err)
+			}
+		})
+	}
 }
 
 func TestCheckVersion(t *testing.T) {

@@ -60,7 +60,7 @@ type fixture struct {
 func newFixture(t *testing.T, ref string) fixture {
 	t.Helper()
 	src := t.TempDir()
-	write(t, filepath.Join(src, "library.yaml"), extLibrary)
+	write(t, filepath.Join(src, libraryFile), extLibrary)
 	write(t, filepath.Join(src, "personas", "tester.yaml"), extPersona)
 	url, _ := testutil.GitRepo(t, src)
 	if ref != "main" {
@@ -694,7 +694,7 @@ func TestCLIUpdateValidatesTeams(t *testing.T) {
 func TestCoreLibraryEmbedded(t *testing.T) {
 	t.Parallel()
 	files := []string{
-		"library.yaml",
+		libraryFile,
 		"personas/adversarial-reviewer.yaml", "personas/base.yaml", "personas/claude.yaml",
 		"personas/developer.yaml", "personas/lead.yaml", "personas/reviewer.yaml",
 		"teams/default.yaml",

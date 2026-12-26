@@ -13,8 +13,6 @@ import (
 	"slices"
 	"strings"
 
-	"gopkg.in/yaml.v3"
-
 	"github.com/graphyard/agent-team/internal/schema"
 	"github.com/graphyard/agent-team/internal/sources"
 )
@@ -131,14 +129,14 @@ func Load(root string) (*Library, error) {
 		return nil, fmt.Errorf("read library: %w", err)
 	}
 	var doc map[string]any
-	err = yaml.Unmarshal(data, &doc)
+	err = schema.DecodeYAML(file, data, &doc)
 	if err != nil {
-		return nil, fmt.Errorf(errFmt, file, err)
+		return nil, err
 	}
 	var lf libraryFile
-	err = yaml.Unmarshal(data, &lf)
+	err = schema.DecodeYAML(file, data, &lf)
 	if err != nil {
-		return nil, fmt.Errorf(errFmt, file, err)
+		return nil, err
 	}
 	err = schema.CheckVersion(file, lf.Schema)
 	if err != nil {

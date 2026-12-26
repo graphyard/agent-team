@@ -83,7 +83,7 @@ func headerCases() []protocolCase {
 		{"after-end", protocolFile(leadOnly+"\n...\nfoo: 1", ""), file("yaml: ")},
 		{
 			"second-document", protocolFile(leadOnly+"\n--- x", ""),
-			file("yaml: the header has more than one document"),
+			file("yaml: more than one document: "),
 		},
 		{"bool-key", protocolFile("roles: {true: {}}", ""), file("encode document: ")},
 		{"null-key", protocolFile("roles: {null: {}}", ""), file("encode document: ")},

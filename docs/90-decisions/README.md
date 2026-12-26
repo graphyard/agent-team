@@ -55,3 +55,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0054 | Help, a first step and the next step on the command line | [ADR 0054](0054-help-and-first-steps.md) | Accepted |
 | 0056 | A member is ready when it accepts a message | [ADR 0056](0056-ready-accepts-a-message.md) | Accepted |
 | 0057 | `start` with no session folder lists the sessions | [ADR 0057](0057-start-lists-the-sessions.md) | Accepted |
+| 0058 | Stricter project files | [ADR 0058](0058-stricter-project-files.md) | Accepted |

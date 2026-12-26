@@ -5,15 +5,11 @@ package resolve
 
 import (
 	"errors"
-	"fmt"
-	"io"
 	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/schema"
@@ -40,10 +36,6 @@ const newline = "\n"
 
 // unknownToken is the token of a value of an enum that is no kind.
 const unknownToken = "unknown"
-
-// errSecondDocument is the error of a header that holds more than one YAML
-// document.
-var errSecondDocument = errors.New("yaml: the header has more than one document")
 
 // ErrProtocol matches the [*ProtocolError] for a protocol file that does not
 // follow the format of protocols.
@@ -295,18 +287,10 @@ func parseProtocol(data, name string) (*protocolFile, error) {
 // file with its roles and limits. header starts with the opening "---" line, so the line numbers of a
 // YAML error are those of the file.
 func parseHeader(header, name string) (*protocolFile, error) {
-	dec := yaml.NewDecoder(strings.NewReader(header))
-	var doc, more any
-	err := dec.Decode(&doc)
+	var doc any
+	err := schema.DecodeYAML(name, []byte(header), &doc)
 	if err != nil {
-		return nil, fmt.Errorf(errWrap, name, err)
-	}
-	err = dec.Decode(&more)
-	switch {
-	case err == nil:
-		return nil, fmt.Errorf(errWrap, name, errSecondDocument)
-	case !errors.Is(err, io.EOF):
-		return nil, fmt.Errorf(errWrap, name, err)
+		return nil, err
 	}
 	err = schema.Validate(schema.Protocol, name, doc)
 	if err != nil {

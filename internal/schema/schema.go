@@ -11,9 +11,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"gopkg.in/yaml.v3"
 )
 
 // Current is the schema version that this agent-team writes and the highest
@@ -127,6 +129,30 @@ func compileAll() (map[Kind]*jsonschema.Schema, error) {
 		out[k] = s
 	}
 	return out, nil
+}
+
+// ErrManyDocuments matches the error that [DecodeYAML] returns for a file with more
+// than one YAML document.
+var ErrManyDocuments = errors.New("yaml: more than one document: put each key in the first one")
+
+// DecodeYAML decodes the one YAML document in data into out, a pointer. It reads all
+// of data: more text would be lost with no message. Data with no document leaves out as
+// it is. A second document, also an empty one, gives an error that matches
+// [ErrManyDocuments]. Each error starts with file. Safe for concurrent use.
+func DecodeYAML(file string, data []byte, out any) error {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	err := dec.Decode(out)
+	if err == nil {
+		var more yaml.Node
+		err = dec.Decode(&more)
+		if err == nil {
+			err = ErrManyDocuments
+		}
+	}
+	if errors.Is(err, io.EOF) {
+		return nil
+	}
+	return fmt.Errorf("%s: %w", file, err)
 }
 
 // CheckVersion reports an error when v is newer than [Current]. The value 0

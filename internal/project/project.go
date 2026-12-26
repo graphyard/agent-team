@@ -13,8 +13,6 @@ import (
 	"slices"
 	"strings"
 
-	"gopkg.in/yaml.v3"
-
 	"github.com/graphyard/agent-team/internal/schema"
 )
 
@@ -124,15 +122,15 @@ type projectDoc struct {
 // decodes it into out. The file name is used in errors.
 func decode(kind schema.Kind, file string, data []byte, out any) error {
 	var raw any
-	err := yaml.Unmarshal(data, &raw)
+	err := schema.DecodeYAML(file, data, &raw)
 	if err != nil {
-		return fmt.Errorf(errFmt, file, err)
+		return err
 	}
 	var head struct {
 		Schema int `yaml:"schema"`
 	}
 	// A document that is not a mapping leaves head empty and fails Validate.
-	err = yaml.Unmarshal(data, &head)
+	err = schema.DecodeYAML(file, data, &head)
 	if err != nil {
 		head.Schema = 0
 	}
@@ -144,11 +142,7 @@ func decode(kind schema.Kind, file string, data []byte, out any) error {
 	if err != nil {
 		return err
 	}
-	err = yaml.Unmarshal(data, out)
-	if err != nil {
-		return fmt.Errorf(errFmt, file, err)
-	}
-	return nil
+	return schema.DecodeYAML(file, data, out)
 }
 
 // Find looks for .agent-team/project.yaml in start and each parent folder,
@@ -207,7 +201,7 @@ func parse(root, file string, data []byte) (*Project, error) {
 	err := decode(schema.Project, file, data, &doc)
 	if err != nil {
 		var settings any
-		if yaml.Unmarshal(data, &settings) == nil && settings == nil {
+		if schema.DecodeYAML(file, data, &settings) == nil && settings == nil {
 			return nil, fmt.Errorf("%s %w: write the line %s in it", file, errNoSettings, firstSetting())
 		}
 		return nil, err

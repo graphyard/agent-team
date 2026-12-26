@@ -12,8 +12,6 @@ import (
 	"slices"
 	"strings"
 
-	"gopkg.in/yaml.v3"
-
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/merge"
 	"github.com/graphyard/agent-team/internal/project"
@@ -606,7 +604,7 @@ func isPatch(abs string) bool {
 		return false
 	}
 	var doc map[string]any
-	if yaml.Unmarshal(data, &doc) != nil {
+	if schema.DecodeYAML(abs, data, &doc) != nil {
 		return false
 	}
 	_, ok := doc["patches"]

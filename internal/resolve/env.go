@@ -17,8 +17,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gopkg.in/yaml.v3"
-
 	"github.com/graphyard/agent-team/internal/gitcache"
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/locking"
@@ -310,9 +308,9 @@ func (r *resolver) read(abs string, lib *library.Library, kind schema.Kind) (*la
 		display = lib.Name + ":" + src.Path
 	}
 	var doc any
-	err = yaml.Unmarshal(data, &doc)
+	err = schema.DecodeYAML(display, data, &doc)
 	if err != nil {
-		return nil, fmt.Errorf(errWrap, display, err)
+		return nil, err
 	}
 	n, ok := asMap(doc)["schema"].(int)
 	if ok {

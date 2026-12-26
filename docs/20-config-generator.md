@@ -178,6 +178,10 @@ name. So a library builds the same on each disk
   a file in it is "no file". When `worktrees/` itself does not list, `task check` looks
   up no path and prints its note.
 
+Each YAML file has one document. A `---` line before it, a `...` line behind it, and comments and blank lines are
+fine. A second document is an error that names the file, because its keys would be lost
+([ADR 0058](90-decisions/0058-stricter-project-files.md)).
+
 ### 7.1 Library layout
 
 ```text
@@ -992,7 +996,7 @@ first of these problems, in this order:
 |---|---|
 | The first line is not a `---` line | `*ProtocolError`: `<file>:1: no header; a protocol starts with a "---" line` |
 | No second `---` line | `*ProtocolError`: `<file>:1: the header has no closing "---" line` |
-| YAML that does not parse, a duplicate key, or a second YAML document, such as text after a `...` line | `<file>: yaml: <message>`, with the line that the YAML library reports, which can be before the bad line. For a second document that parses, `<message>` is `the header has more than one document` |
+| YAML that does not parse, a duplicate key, or a second YAML document, such as text after a `...` line | `<file>: yaml: <message>`, with the line that the YAML library reports, which can be before the bad line. For a second document that parses, `<message>` is `more than one document: put each key in the first one` |
 | A key such as `true` or `null`, which YAML does not read as a string, or a number that is not finite, such as `.inf` | `<file>: encode document: <message of encoding/json>`, as for each other YAML file |
 | A problem of the schema check | `*schema.ValidationError`: `<file>: <path>: <message>` |
 | A role that needs itself | `*ProtocolError`: `<file>: role <role> needs itself` |
