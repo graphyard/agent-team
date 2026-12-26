@@ -169,7 +169,15 @@ type memberState struct {
 // with "member <name>:". The result shares no data with e or other results.
 // Safe for concurrent use.
 func (e *Env) Team(ref, sessionFile string, v Vars) (*Team, error) {
-	if e == nil || e.Project == nil || e.Libs == nil {
+	return e.TeamFor(ref, sessionFile, func(string) (Vars, error) { return v, nil })
+}
+
+// TeamFor is [Env.Team] for variables that need the name of the team, as a new session
+// ID does. It calls vars one time with the name, before it resolves a member, and
+// returns the error of vars as it is. A nil vars returns an error that matches
+// [ErrNilArgument].
+func (e *Env) TeamFor(ref, sessionFile string, vars func(team string) (Vars, error)) (*Team, error) {
+	if e == nil || e.Project == nil || e.Libs == nil || vars == nil {
 		return nil, fmt.Errorf("team: %w", ErrNilArgument)
 	}
 	if ref == "" {
@@ -194,7 +202,7 @@ func (e *Env) Team(ref, sessionFile string, v Vars) (*Team, error) {
 	if err != nil {
 		return nil, err
 	}
-	return r.team(tref, layers, v)
+	return r.team(tref, layers, vars)
 }
 
 // teamLayers returns the team file, its project patches and the session
@@ -250,9 +258,15 @@ func (r *resolver) findTeam(ref string) (library.Ref, error) {
 	return tref, fmt.Errorf("%w %q. Teams: %s", ErrNoTeam, ref, sources.NameList(teams))
 }
 
-// members resolves each member of states into t, in name order, and then
-// checks the needs of their roles.
-func (r *resolver) members(t *Team, states map[string]*memberState, v Vars) error {
+// members resolves each member of states into t, in name order and with the result
+// of vars for the name of t, and then checks the needs of their roles.
+func (r *resolver) members(
+	t *Team, states map[string]*memberState, vars func(team string) (Vars, error),
+) error {
+	v, err := vars(t.Name)
+	if err != nil {
+		return err
+	}
 	for _, name := range slices.Sorted(maps.Keys(states)) {
 		st, ok := states[name]
 		if !ok {
@@ -267,8 +281,10 @@ func (r *resolver) members(t *Team, states map[string]*memberState, v Vars) erro
 	return r.checkRoleNeeds(t)
 }
 
-// team merges the layers of a team and resolves each member.
-func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, error) {
+// team merges the layers of a team and resolves each member with the result of vars.
+func (r *resolver) team(
+	tref library.Ref, layers []*layerFile, vars func(team string) (Vars, error),
+) (*Team, error) {
 	t := &Team{Ref: tref.String()}
 	doc := map[string]any{}
 	members := map[string]*memberState{}
@@ -312,7 +328,7 @@ func (r *resolver) team(tref library.Ref, layers []*layerFile, v Vars) (*Team, e
 		t.WorkRoot = WorkRoot(r.env.DataDir, r.env.Project.Root, t.Name)
 	}
 	t.Herdr = asMap(doc["herdr"])
-	err = r.members(t, members, v)
+	err = r.members(t, members, vars)
 	if err != nil {
 		return nil, err
 	}

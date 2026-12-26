@@ -9,10 +9,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -389,6 +391,41 @@ func TestResultIsNotShared(t *testing.T) {
 	b := build(t, f, "", "")
 	if sub(t, member(t, b, lead).Persona, "model")["name"] != "opus" || b.Herdr["shell"] == changed {
 		t.Error("a second Team call sees a change to the first result")
+	}
+}
+
+// TestTeamFor checks that TeamFor asks one time for the variables, with the name of
+// the team, and gives them to each member.
+func TestTeamFor(t *testing.T) {
+	t.Parallel()
+	env := newFixture(t, map[string]string{
+		"teams/two.yaml":  "name: named\nmembers: {a: {persona: p}, b: {persona: p}}\n",
+		"personas/p.yaml": "extends: core:personas/claude\nworkdir: \"/{{session.id}}\"\n",
+	}).env
+	var asked []string
+	give := func(name string) (resolve.Vars, error) {
+		asked = append(asked, name)
+		return resolve.Vars{SessionID: "id of " + name}, nil
+	}
+	team, err := env.TeamFor("two", "", give)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(asked, []string{"named"}) || len(team.Members) != 2 {
+		t.Errorf("TeamFor asked for %q, and the team has %d members", asked, len(team.Members))
+	}
+	for _, m := range team.Members {
+		if m.Workdir != "/id of named" {
+			t.Errorf("the working folder of %s is %q", m.Name, m.Workdir)
+		}
+	}
+	_, err = env.TeamFor("two", "", func(string) (resolve.Vars, error) { return resolve.Vars{}, fs.ErrExist })
+	if !errors.Is(err, fs.ErrExist) || err.Error() != fs.ErrExist.Error() {
+		t.Errorf("err = %v, want %v", err, fs.ErrExist)
+	}
+	_, err = env.TeamFor("two", "", nil)
+	if !errors.Is(err, resolve.ErrNilArgument) {
+		t.Errorf("err = %v, want ErrNilArgument", err)
 	}
 }
 

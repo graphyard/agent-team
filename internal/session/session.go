@@ -157,13 +157,16 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 		now = o.Now
 	}
 	built := now()
-	id, err := sessionID(e, o, built)
-	if err != nil {
-		return "", err
-	}
 	sessions := filepath.Join(e.Project.Dir, project.SessionsDir)
-	final := filepath.Join(sessions, id)
-	team, err := e.Team(o.Team, o.SessionFile, resolve.Vars{SessionID: id, SessionDir: final})
+	var id, final string
+	team, err := e.TeamFor(o.Team, o.SessionFile, func(name string) (resolve.Vars, error) {
+		id = o.ID
+		if id == "" {
+			id = NewID(name, built)
+		}
+		final = filepath.Join(sessions, id)
+		return resolve.Vars{SessionID: id, SessionDir: final}, checkID(id, final)
+	})
 	if err != nil {
 		return "", err
 	}
@@ -198,31 +201,20 @@ func Build(ctx context.Context, e *resolve.Env, o Options) (string, error) {
 	return final, nil
 }
 
-// sessionID returns the ID of the session of o: o.ID or a new ID. It
-// returns an [*InvalidIDError] for an ID that is not valid and an
-// [*ExistsError] when the session folder exists.
-func sessionID(e *resolve.Env, o Options, built time.Time) (string, error) {
-	id := o.ID
-	if id == "" {
-		// The default ID holds the team name, which needs a resolution.
-		t, err := e.Team(o.Team, o.SessionFile, resolve.Vars{})
-		if err != nil {
-			return "", err
-		}
-		id = NewID(t.Name, built)
-	}
+// checkID returns an [*InvalidIDError] for an ID that is not valid and an
+// [*ExistsError] when dir, the session folder of the ID, exists.
+func checkID(id, dir string) error {
 	if !ValidID(id) {
-		return "", &InvalidIDError{ID: id}
+		return &InvalidIDError{ID: id}
 	}
-	dir := filepath.Join(e.Project.Dir, project.SessionsDir, id)
 	_, err := os.Lstat(dir)
 	if err == nil {
-		return "", &ExistsError{Dir: dir}
+		return &ExistsError{Dir: dir}
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("session %s: %w", id, err)
+		return fmt.Errorf("session %s: %w", id, err)
 	}
-	return id, nil
+	return nil
 }
 
 // rename moves the finished folder tmp to final.

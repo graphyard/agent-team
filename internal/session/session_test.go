@@ -1222,6 +1222,32 @@ func TestBuildDefaultID(t *testing.T) {
 	}
 }
 
+// TestBuildResolvesOnce checks that Build resolves the team with the variables of the
+// session only. The model of a member is the session ID here, so a resolution with
+// empty variables gives a persona that the schema refuses.
+func TestBuildResolvesOnce(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 2)
+	for _, id := range []string{"", "given"} {
+		t.Run("id "+id, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			p := newProject(t, t.TempDir(), nil, map[string]string{
+				"personas/claude.yaml": "patches: core:personas/claude\nmodel: {name: \"{{session.id}}\"}\n",
+			})
+			dir := build(t, open(t, p, t.TempDir()), session.Options{ID: id, Now: fixedNow})
+			data, err := os.ReadFile(filepath.Clean(filepath.Join(dir, "manifest.json")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := regexp.MustCompile(`"name": "` + filepath.Base(dir) + `"`)
+			if n := len(want.FindAll(data, -1)); n == 0 || id != "" && filepath.Base(dir) != id {
+				t.Errorf("the manifest of %s has the ID as a model %d times", dir, n)
+			}
+		})
+	}
+}
+
 // fiveMembers returns an environment with the five-member team "five" and a
 // warm cache.
 func fiveMembers(tb testing.TB) *resolve.Env {
