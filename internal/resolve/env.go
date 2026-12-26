@@ -31,7 +31,7 @@ const projectLib = "project"
 // errWrap prefixes an error with the name of its file or library.
 const errWrap = "%s: %w"
 
-// ErrNilArgument matches the error for a nil project, lock, library set or
+// ErrNilArgument matches the error for a nil context, project, lock, library set or
 // environment.
 var ErrNilArgument = errors.New("nil argument")
 
@@ -96,7 +96,7 @@ func NewEnv(p *project.Project, l *project.Lock, libs *library.Set) *Env {
 // the cache ([locking.EnsureSources]) and records its folder in Sources. The
 // check of the lock comes first, so a stale lock prepares nothing.
 //
-// A nil p or l returns an error that matches [ErrNilArgument]. A stale lock
+// A nil ctx, p or l returns an error that matches [ErrNilArgument]. A stale lock
 // returns the error of [project.Lock.CheckCurrent]; a library whose name
 // differs from project.yaml returns a [*locking.NameMismatchError]; an unmet
 // requirement returns a [*locking.RequiresError]; it returns the errors of
@@ -137,7 +137,7 @@ func OpenNoPrepare(ctx context.Context, p *project.Project, l *project.Lock, o l
 func openLibs(
 	ctx context.Context, p *project.Project, l *project.Lock, o *locking.Options,
 ) (*Env, *library.Library, error) {
-	if p == nil || l == nil {
+	if ctx == nil || p == nil || l == nil {
 		return nil, nil, fmt.Errorf("open: %w", ErrNilArgument)
 	}
 	cacheDir := o.Fetcher.CacheDir

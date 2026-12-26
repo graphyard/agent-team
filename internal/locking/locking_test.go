@@ -342,16 +342,24 @@ func TestBranchWarning(t *testing.T) {
 	}
 }
 
-// TestLibraryFolderErrors checks a project that is nil, and one whose folder is not there,
-// with a library that has a relative path.
+func TestFetchLibrariesNil(t *testing.T) {
+	t.Parallel()
+	_, err := locking.FetchLibraries(t.Context(), nil, nil, nil, t.TempDir())
+	if !errors.Is(err, project.ErrNilArgument) {
+		t.Errorf("a nil project: %v, want ErrNilArgument", err)
+	}
+	_, err = locking.FetchLibraries(nil, proj(), nil, nil, t.TempDir()) //nolint:staticcheck // the nil is the case
+	if !errors.Is(err, project.ErrNilArgument) {
+		t.Errorf("a nil context: %v, want ErrNilArgument", err)
+	}
+}
+
+// TestLibraryFolderErrors checks a project whose folder is not there, with a library that
+// has a relative path.
 func TestLibraryFolderErrors(t *testing.T) {
 	t.Parallel()
 	const git = "../lib"
 	locked := []project.LockedLib{{Name: "x", Git: git, Ref: "v1", Kind: "tag", Commit: strings.Repeat("a", 40)}}
-	_, err := locking.FetchLibraries(t.Context(), nil, nil, locked, t.TempDir())
-	if !errors.Is(err, project.ErrNilArgument) {
-		t.Errorf("a nil project: %v, want ErrNilArgument", err)
-	}
 	p := proj(project.LibSpec{Name: "x", Git: git, Ref: "v1"})
 	p.Root = filepath.Join(t.TempDir(), "gone")
 	_, lockErr := locking.Lock(t.Context(), p, nil, opts(t, t.TempDir()))

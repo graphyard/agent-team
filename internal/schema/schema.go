@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -135,11 +136,19 @@ func compileAll() (map[Kind]*jsonschema.Schema, error) {
 // than one YAML document.
 var ErrManyDocuments = errors.New("yaml: more than one document: put each key in the first one")
 
+// ErrNotPointer matches the error that [DecodeYAML] returns when out is nil, a nil
+// pointer or no pointer.
+var ErrNotPointer = errors.New("no pointer to a value")
+
 // DecodeYAML decodes the one YAML document in data into out, a pointer. It reads all
 // of data: more text would be lost with no message. Data with no document leaves out as
 // it is. A second document, also an empty one, gives an error that matches
-// [ErrManyDocuments]. Each error starts with file. Safe for concurrent use.
+// [ErrManyDocuments]. An out that is nil, a nil pointer or no pointer gives an error that
+// matches [ErrNotPointer]. Each error starts with file. Safe for concurrent use.
 func DecodeYAML(file string, data []byte, out any) error {
+	if v := reflect.ValueOf(out); v.Kind() != reflect.Pointer || v.IsNil() {
+		return fmt.Errorf("%s: decode YAML into %T: %w", file, out, ErrNotPointer)
+	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	err := dec.Decode(out)
 	if err == nil {

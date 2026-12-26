@@ -5,6 +5,7 @@ package schema_test
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"strings"
@@ -81,6 +82,26 @@ func TestDecodeYAML(t *testing.T) {
 				t.Errorf("err = %v, want f.yaml: %s, and ErrManyDocuments for a second document", err, tt.err)
 			}
 		})
+	}
+}
+
+// TestDecodeYAMLNotPointer checks each out that cannot take a value, also for a file with
+// no document.
+func TestDecodeYAMLNotPointer(t *testing.T) {
+	t.Parallel()
+	var none *map[string]any
+	compared := testutil.CountCases(t, 3*2)
+	for name, out := range map[string]any{"nil": nil, "a nil pointer": none, "no pointer": map[string]any{}} {
+		for _, data := range []string{"a: 1\n", ""} {
+			t.Run(fmt.Sprintf("%s/%d bytes", name, len(data)), func(t *testing.T) {
+				t.Parallel()
+				defer compared()
+				err := schema.DecodeYAML("f.yaml", []byte(data), out)
+				if !errors.Is(err, schema.ErrNotPointer) || !strings.HasPrefix(err.Error(), "f.yaml: ") {
+					t.Errorf("err = %v, want ErrNotPointer with the file", err)
+				}
+			})
+		}
 	}
 }
 

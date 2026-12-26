@@ -310,8 +310,13 @@ func TestOpenStaleSourceLock(t *testing.T) {
 
 func TestOpenNoPrepareNil(t *testing.T) {
 	t.Parallel()
-	_, err := resolve.OpenNoPrepare(t.Context(), nil, nil, locking.Options{})
-	if !errors.Is(err, resolve.ErrNilArgument) {
-		t.Errorf("err = %v, want ErrNilArgument", err)
+	p, l, o := &project.Project{}, &project.Lock{}, cacheOpts(t, t.TempDir())
+	_, noProject := resolve.OpenNoPrepare(t.Context(), nil, l, o)
+	_, noLock := resolve.OpenNoPrepare(t.Context(), p, nil, o)
+	_, noContext := resolve.OpenNoPrepare(nil, p, l, o) //nolint:staticcheck // the nil context is the case
+	for i, err := range []error{noProject, noLock, noContext} {
+		if !errors.Is(err, resolve.ErrNilArgument) {
+			t.Errorf("case %d: a nil argument: %v, want ErrNilArgument", i, err)
+		}
 	}
 }

@@ -241,13 +241,13 @@ func libraryItems(p *project.Project, locked []project.LockedLib) ([]gitcache.Re
 // and loads them all. It returns core, and then the libraries in the order of locked. A
 // relative path in git: counts from the folder of p ([gitcache.Locate]). It returns the
 // errors of Locate, [gitcache.Fetch] and [library.Load], and a [*NameMismatchError] when a
-// library has another name than its entry. A nil p returns an error that matches
+// library has another name than its entry. A nil ctx or p returns an error that matches
 // [project.ErrNilArgument]. A nil core stays the first entry. It is safe for concurrent
 // use.
 func FetchLibraries(
 	ctx context.Context, p *project.Project, core *library.Library, locked []project.LockedLib, cacheDir string,
 ) ([]*library.Library, error) {
-	if p == nil {
+	if ctx == nil || p == nil {
 		return nil, fmt.Errorf("fetch libraries: %w", project.ErrNilArgument)
 	}
 	repos, items, err := libraryItems(p, locked)
