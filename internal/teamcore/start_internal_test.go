@@ -1530,34 +1530,38 @@ func TestMembersSettleTogether(t *testing.T) {
 }
 
 // TestReadyMemberFails checks a member that was ready and can get no message any
-// more while start waits for another one: start fails with its reason.
+// more while start waits for another one: start fails with its reason, also when
+// the member is older than the age that makes it ready.
 func TestReadyMemberFails(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 2)
+	compared := testutil.CountCases(t, 4)
 	for reason, change := range map[string]func(tm *team) int{
 		saysDialog:             func(tm *team) int { tm.term(dev).Status = statusTrust; return 0 },
 		"its terminal is gone": func(*team) int { return exitNotFound },
 	} {
-		t.Run(reason, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-			synctest.Test(t, func(t *testing.T) { failLater(t, reason, change) })
-		})
+		for _, at := range []time.Duration{3 * time.Second, 7 * time.Second} {
+			t.Run(fmt.Sprintf("%s after %v", reason, at), func(t *testing.T) {
+				t.Parallel()
+				defer compared()
+				synctest.Test(t, func(t *testing.T) { failLater(t, reason, at, change) })
+			})
+		}
 	}
 }
 
-// failLater changes the developer after 3 seconds, when it is ready and the lead
-// is not. change returns the exit code of hc get, or 0 for the answer of the fake.
-func failLater(t *testing.T, reason string, change func(tm *team) int) {
+// failLater changes the developer at the time at, when it is ready. The lead is
+// idle 2 seconds later. change returns the exit code of hc get, or 0 for the
+// answer of the fake.
+func failLater(t *testing.T, reason string, at time.Duration, change func(tm *team) int) {
 	t.Helper()
 	tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead})
 	began := time.Now()
 	tm.fake.answer = func(line string, _ *program) (int, bool) {
 		since := time.Since(began)
 		if line == getSecond {
-			turns(turn{0, statusNull}, turn{5 * time.Second, statusIdle})(tm.term(lead), since)
+			turns(turn{0, statusNull}, turn{at + 2*time.Second, statusIdle})(tm.term(lead), since)
 		}
-		if line != getFirst || since < 3*time.Second {
+		if line != getFirst || since < at {
 			return 0, false
 		}
 		code := change(tm)
@@ -1573,24 +1577,26 @@ func failLater(t *testing.T, reason string, change func(tm *team) int) {
 
 // TestReadyMemberAtTheEnd checks the end of the wait in each call of hc of a
 // round: a member that was ready stays ready, and only the other one gets the
-// reason.
+// reason. The wait ends before and after the age that makes a member ready.
 func TestReadyMemberAtTheEnd(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 6)
+	compared := testutil.CountCases(t, 12)
 	for _, call := range []string{getFirst, "hc read --lines 0 t1", getSecond} {
 		for _, reason := range []string{notInTime, "interrupted"} {
-			t.Run(call+", "+reason, func(t *testing.T) {
-				t.Parallel()
-				defer compared()
-				synctest.Test(t, func(t *testing.T) { cutWait(t, call, reason) })
-			})
+			for _, at := range []time.Duration{3 * time.Second, 7 * time.Second} {
+				t.Run(fmt.Sprintf("%s, %s, after %v", call, reason, at), func(t *testing.T) {
+					t.Parallel()
+					defer compared()
+					synctest.Test(t, func(t *testing.T) { cutWait(t, call, reason, at) })
+				})
+			}
 		}
 	}
 }
 
-// cutWait ends the wait in the first call after 3 seconds, by the limit or by
+// cutWait ends the wait in the first call from the time at on, by the limit or by
 // ctrl+c. The developer is ready then, and the lead is not.
-func cutWait(t *testing.T, call, reason string) {
+func cutWait(t *testing.T, call, reason string, at time.Duration) {
 	t.Helper()
 	tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead})
 	ctx, cancel := context.WithCancel(t.Context())
@@ -1602,7 +1608,7 @@ func cutWait(t *testing.T, call, reason string) {
 	}
 	began, ended := time.Now(), false
 	tm.fake.answer = func(line string, _ *program) (int, bool) {
-		if line != call || time.Since(began) < 3*time.Second {
+		if line != call || time.Since(began) < at {
 			return 0, false
 		}
 		ended = true
