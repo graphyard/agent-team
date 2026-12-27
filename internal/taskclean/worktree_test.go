@@ -297,7 +297,7 @@ func runTree(t *testing.T, tc *treeCase, opts func(*taskclean.Options), gone ...
 	}
 	if len(tc.rules) > 0 {
 		// A fetch now, so that a refused run writes nothing.
-		cmd := gitCommand(t.Context(), w.project, "fetch", "-q", "--no-write-fetch-head")
+		cmd := testutil.GitCommand(t.Context(), w.project, "fetch", "-q", "--no-write-fetch-head")
 		_ = cmd.Run() //nolint:errcheck // a case can have no remote
 		texts := strings.NewReplacer("BASETREE", w.tree(""), "BASEPROJECT", w.project).Replace(tc.texts)
 		want := refusal{rules: tc.rules, texts: texts}
