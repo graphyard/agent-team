@@ -329,7 +329,8 @@ counts from the project folder, which holds `.agent-team/`, as `git` reads it th
 counts from the folder behind the link. In the path too, a `..` behind a link is the parent of the folder that the link names,
 and a `..` behind a folder that is not there is an error. So a library means one repository in each folder where a command
 runs. As in git, a name is a path when it has no `:`, or a `/` before the first `:`. So `host:lib` is a repository on a host, and
-`./host:lib` is a folder. A name with `~` is not expanded: write the whole path. The lock file and the manifest keep the
+`./host:lib` is a folder. A name with `~` is not expanded: write the whole path. `git clone` does not expand it either, and
+the home folder is another one for each user of the shared file. The lock file and the manifest keep the
 value as it is in `project.yaml`, because the absolute path is another one on each computer. An error names both:
 `mine: ../mylib (/home/me/mylib): ref v9 not found in /home/me/mylib`
 ([ADR 0058](90-decisions/0058-stricter-project-files.md)).
