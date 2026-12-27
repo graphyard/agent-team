@@ -96,6 +96,8 @@ func TestGuardBracesAgreeWithBash(t *testing.T) {
 	words := slices.Concat(
 		braceWords(6, "{", "}", ",", ".", "a"),
 		braceWords(4, "{", "}", ",", "a", "..", `"{"`, `\}`, `','`),
+		// The .. of the inner brace does not count for the outer one.
+		[]string{"{{a..b,c}}"},
 	)
 	g := newGuardHook(t, newGuardFixture(t), memberDev)
 	read := guardWordsOf(t, g, words)
