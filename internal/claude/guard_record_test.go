@@ -344,19 +344,28 @@ func TestGuardNoRecord(t *testing.T) {
 // the call, and the text.
 const reasonCases = `
 developer | rm -r x | 'x' is no absolute path. Write each path in full
-developer | rm -r "~x~" | the guard cannot know the path
-developer | rm -r ~x~ | '~x~' has a variable or a substitution outside double quotes
+developer | rm -r "~x~" | '~x~' has a variable or a substitution that is not one variable
+developer | rm -r ~x~ | '~x~' has a variable or a substitution that is not one variable in double quotes at its start
+developer | rm -r /tmp/x/{a,b} | '/tmp/x/{a,b}' has a brace
+developer | rm -r /tmp/x/a} | '/tmp/x/a}' has the character } with no quotes
+developer | rm -r /tmp/x/a? | '/tmp/x/a?' has a wildcard that is no last ~/*~
+developer | rm -r /tmp/x/[ab] | '/tmp/x/[ab]' has a wildcard
+developer | rm -r /tmp/*/a | '/tmp/*/a' has a wildcard
+developer | rm -r /tmp/x/$'a' | has a text in ~$'...'~ or ~$"..."~, which bash changes
+developer | rm -r /tmp/x/$"a" | has a text in ~$'...'~ or ~$"..."~, which bash changes
+developer | D=/tmp/x; rm -r "$D$D" | '$D$D' has a variable or a substitution that is not one
 developer | rm -r "$D"/* | the path '$D/*': its value can be empty. Write the path out, or
 developer | rm -r "$D" | set the variable before, one time, with ~NAME=<text>~ as a command of its own
 developer | TAR_OPTIONS=-v tar -tf /tmp/a.tar | TAR_OPTIONS can give tar an option that removes files
-developer | D=/tmp/x; rm -r $D/a | '$D/a' has a variable or a substitution outside double quotes
-developer | D=/tmp/x; rm -r $D/a | Write it in quotes, as in ~rm -r -- "${D:?}"/x~
+developer | D=/tmp/x; rm -r $D/a | '$D/a' has a variable or a substitution that is not one
+developer | D=/tmp/x; rm -r $D/a | Write each path out, as in ~rm -r -- /tmp/x/a~, or start it with one variable
+developer | D=/tmp/x; rm -r $D/a | that the same call sets, as in ~rm -r -- "${D:?}"/*~
 developer | D=$(mktemp -d); rm -r "$D" | For a folder of ~mktemp -d~, write ~"${D:?}"~
 developer | D=$(mktemp -d); n=$((n+1)); rm -r -- "${D:?}" | Another command of the call can also change the variable
 developer | D=$(mktemp -d); [ $? -eq 0 ]; rm -r -- "${D:?}" | Quote the variable there, or put the ~rm~ in a call of
-developer | rm -r {above}/a* | '{above}/a*' can name the files of other sessions. Write the names out
+developer | rm -r {above}/* | '{above}/*' can name the files of other sessions. Write the names out
 developer | rm -r /tmp | '/tmp' holds more than your own files
-developer | rm -r {repo}/.git | is the top of a repository or a .git. Remove what is in it by name
+developer | rm -r {repo}/.git | is the top of a repository, a .git or in a .git. Remove other files by name
 developer | xargs rm -r <l | the paths come when it runs. Write each path in full
 developer | chmod -R u+w $D | literal absolute paths
 developer | git clean -fdx x | literal absolute paths
@@ -395,7 +404,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "{above}", filepath.Dir(f.work), "~", "`").Replace
-	compared := testutil.CountCases(t, 43)
+	compared := testutil.CountCases(t, 52)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))

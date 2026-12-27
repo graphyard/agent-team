@@ -4,7 +4,7 @@ Date: 2026-12-25. Items: `B-098`, `B-240`,
 `B-241`, and points 5 and 6 of `B-254`.
 Branch: `task/2026-12-24-guard-rules`, start tip `f9843a96`.
 
-This plan holds no product code. T1 to T9 are the criteria of the task, L1 to L51 the rulings of the lead, and OD-1, OD-2 and OD-4 the decisions of the owner of 2026-12-25.
+This plan holds no product code. T1 to T9 are the criteria of the task, L1 to L51 the rulings of the lead, and OD-1, OD-2 and OD-4 the decisions of the owner of 2026-12-25. Later rulings and decisions have their date in section 9 or in ADR 0055.
 The trial is a copy of the guard with a first form of the rules. Its scripts and outputs are in
 `outputs/data-developer-2/` of the task folder, later in its archive. They ran on Linux 7.0 with git 2.53.0,
 bash and Python 3.14.4. The folder `review/` there has copies of the probes of the plan review, which ran on the trial too. The trial code is no draft of the change: the change starts with its failing tests.
@@ -208,14 +208,14 @@ none of them holds more than the work that the member made there. Each limit fol
 
 | Limit | What fails without it |
 |---|---|
-| Each character of the path is fixed text, or comes from a variable that is surely set (below) | With an empty value, `rm -r "$D"/*` takes `/*`, and `rm -r "/tmp/x/$f"` takes all of `/tmp/x` |
-| Each variable of the command is in double quotes (OD-11) | bash splits the value and expands a glob in it, and `$D{a,b}` is `$Da` and `$Db`: `rm -rf $D{a,b}/*` takes `/*` |
+| The variable at the start is surely set (below) | With an empty value, `rm -r "$D"/*` takes `/*`, and `rm -r "/tmp/x/$f"` takes all of `/tmp/x` |
+| Each path has the simple form (OD-13): written out, or one variable in double quotes at the start, then plain text, then at most one bare `/*` as the last two characters | bash splits a value, joins names, and expands braces and globs: `rm -rf $D{a,b}/*` takes `/*`, `rm -rf /tmp/{x},../proj}` leaves `/tmp`, and `LC_ALL=C; rm -rf /tmp/r/??` takes a repository `é` |
 | No result of a program in any place of the path. Only the result of `mktemp` passes, as `"${D:?}"` in quotes (L59) | The program can fail, and its result is empty then. `:?` stops the command for an empty value. It accepts `/` or a value from outside, so each other limit holds |
 | The path starts with `/` | A `cd` that fails changes what a relative path names. An unquoted `~` is refused too: with an empty `HOME` it is `/` |
 | Each path is in an own place, after links and `..` are resolved | The path names the work of another person |
 | It is not `/`, the home, a temporary folder, the project, the work root or a worktree, and no folder above one of them | One call takes the work of many tasks |
-| It is not the top of a repository or its `.git`, also not below a temporary folder | It can hold commits that no other place has |
-| The folder where a glob starts is not such a broad folder, and no part of the glob can name `..` | Other sessions have files next to those of the member: `/tmp/Test*` |
+| It is not the top of a repository, its `.git` or something in a `.git`, also not below a temporary folder | It can hold commits that no other place has: `/tmp/x/clone/.git/*` takes them all |
+| The folder of a last `/*` is not such a broad folder | Other sessions have files next to those of the member: `/tmp/*` |
 | With a glob, nothing in the call can change what a glob names: no `dotglob`, `globstar`, `nocaseglob`, `globasciiranges` or `GLOBIGNORE` in its text, and nothing that can change a variable out of plain sight | `shopt -s dotglob; rm -r /tmp/x/clone/*` takes the `.git` of a repository |
 
 **A variable that is surely set.** bash must run the assignment before the delete, in the same shell. So the assignment is:
@@ -255,7 +255,7 @@ Each text says what to do instead, and none names a command that operating rule 
 | `git-discard` | this form of `` `git <name>` `` can throw away changes that no commit has, and `'<folder>'` is not a worktree of a task with a brief for you. Ask the lead |
 | `gh`, a `worktree` member | only the lead uses gh, because it has the login of the user. Ask the lead for what you need from GitHub |
 | `gh`, the `coordinator` | the lead uses gh only to read runs, workflows, issues, pull requests, releases and repositories, and for `` `gh pr create` `` when the user asks. Ask the user to run another command |
-| `destructive`, a recursive `rm` | One text for each limit of 1.7: a variable has no quotes, the path is unknown, not absolute, in a broad glob, broad, or a repository. Each one says to write the path or the names out. The first one also names `` `"${D:?}"` `` for a folder of `` `mktemp -d` `` |
+| `destructive`, a recursive `rm` | One text for each limit of 1.7: the path is not in the simple form, unknown, not absolute, in a broad glob, broad, or a repository. Each one says to write the path or the names out. The first one says which part is not simple, and shows `` `rm -r -- /tmp/x/a` `` and `` `rm -r -- "${D:?}"/*` ``. The second one names `` `"${D:?}"` `` for a folder of `` `mktemp -d` `` |
 
 For a member with no git class, the text of `removal` says "in the project" in place of the worktree.
 The lead is a `coordinator` too: its texts of `git-shared` and `git-discard` end with "Ask the user".
@@ -292,6 +292,9 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 | C25 | R2-2 | A call where something can change the variable is refused | `TestGuardBuiltinsAgreeWithBash`: each builtin of `compgen -b` with each option letter, then each way that changes the variable with each spelling of the name | `unset "${N#a}"` and `exec {D}>f` pass |
 | C26 | R2-3 | A word that makes the guard refuse a call counts only as a command | `TestGuardWordCountsOnlyAsCommand`: the words of `compgen -bk` and each text in the code of the guard | `ls .` before the `rm` is refused |
 | C27 | R2-5 | No `..` passes behind a folder of `mktemp`. Each line of the list "Not covered by `destructive`" passes and does what it says | `TestGuardRecursiveRemovalAgreesWithBash`, `TestGuardRecursiveNotCovered` | `rm -r -- "${D:?}/../b"` passes. The list does not exist |
+| C31 | T9, OD-13 | A recursive `rm` passes only with words in the simple form, and the reason shows it | `TestGuardRecursiveSimpleForm`: a table with a passing and a refused path for each part of the form. `TestGuardRandomWordsOfRemoval` decides the form a second time with code of its own | `rm -r "$D"/{a,b}` passes |
+| C32 | T2, T9 | The guard and bash make the same words of a brace, for each rule | `TestGuardBracesAgreeWithBash`: each word of up to 6 characters, and with quoted ones up to 4 pieces | 359 of 17,196 words differ |
+| C33 | T9 | The locale does not change what a last `/*` names | `TestGuardRecursiveLocale` | `LC_ALL=C; rm -rf /tmp/r/??` passes |
 | C28 | T9, OD-11 | No recursive `rm` that passes takes a path outside the own places, a root, the top of a repository or a `.git` | `TestGuardRandomWordsOfRemoval`: 8,000 random calls from a fixed seed, and bash gives the words of each `rm`. `AGENT_TEAM_RANDOM_RM=<seed>:<count>` makes a longer run | the guard without this rule passes 94 calls that take such a path |
 | C29 | T9 | Each way to change what a glob names, that makes it name more, is refused with a glob | `TestGuardGlobSettingsAgreeWithBash`: each option that `shopt` and `set` list, and each way to set `GLOBIGNORE`, judged by bash | `shopt -u globasciiranges` and `[ -v x[GLOBIGNORE=0] ]` pass |
 | C30 | T8 | The page says which commands of the table "Destructive commands" need an own place | `TestGuardDestructiveOutsideOwnPlaces`: each row with a path in another repository | the page promises the check for `chmod -R` |
@@ -728,7 +731,12 @@ config", the line on an alias says that it holds for a member with no git class.
 | `gh` as a list of forms (L4) | The owner decided it. An extension or a new command is refused | A list of writes: the next version of `gh` adds one |
 | No rule for `gh` for a member with no class (L3) | It works in the project with the user, as with git | A rule for each member: another project loses `gh` for its one member |
 | A recursive `rm` of a known path passes (OD-4) | A member and the lead clean up their own folders. `find <folder> -delete` passed already and takes as much | Refuse all: the member finds another way. Pass each own place, also with an unknown part as in E1: with an empty value, all of the start goes |
-| No variable outside double quotes in a recursive `rm` (OD-11, 2026-12-26) | Three findings had one cause: bash splits and expands a word outside quotes. With quotes, a value is one path | Only a fix for each finding: a second model of bash, and the next review finds the next form |
+| Only simple forms of a recursive `rm` (OD-13, 2026-12-27, in place of the quotes of OD-11) | More than one review found forms with one cause: bash splits, joins and expands a word, and the guard did not do the same. In the simple form, a word is one path. The list of what passes also refuses a form that nobody thought of | Only the tested fixes: a second model of bash, and the next review finds the next form. No recursive `rm` at all, as before: the reason of the row above |
+| One variable, and only at the start (L125) | It is what OD-13 says. A reader sees where the path starts | `"$A/$B"` and `/tmp/x/"$D"` pass too: more forms, for one assignment that a member saves |
+| `$'...'` and `$"..."` are not written out (L126) | bash changes their text | Read them as text: a second reader of the escapes for a form that nobody needs |
+| The locale has no rule (L127) | It cannot change what a last `/*` names | `LC_ALL`, `LC_CTYPE` and `LANG` as settings of globs: `LC_ALL=C sort a > b; rm -rf /tmp/x/out/*` is refused, and it is normal work |
+| The settings of globs stay as they are, also those that cannot change a last `/*` (L128) | This change makes nothing pass that was refused | Take `globstar`, `nocaseglob` and `globasciiranges` out: a call that was refused passes, for a rare gain |
+| Something in a `.git` counts as the `.git` | `rm -rf /tmp/x/clone/.git/*` takes each commit, as `rm -rf /tmp/x/clone/.git` does | Only the `.git` itself: the random test found this call |
 | A name of a glob setting anywhere in the text of the call refuses a recursive `rm` with a glob | Arithmetic, an index and an option of a builtin can set `GLOBIGNORE` as an assignment does. No past call is refused for it | Read only the words of `shopt` and the assignments: `[ -v x[GLOBIGNORE=0] ]` passes. A list of the ways: the next version of bash adds one |
 | A brace that adds to the name of a variable is refused for each removal (L110) | `$D{a,b}` is `$Da` and `$Db`, so it means something else than it shows, also for `rm -f` and `mv` | Pass it as `origin/main` does: `rm -f $D{a,b}/*` takes the files of `/` |
 | `"${D:?}"` for each `rm`, also with no `-r` (L66) | Rule 1 asks for this form. `rm -f "$D/x"` passes, so the safer form must pass too. The other limits of `removal` hold | Only for a recursive `rm`: a member learns to leave `:?` out. In each rule: a call passes that another rule refuses today |

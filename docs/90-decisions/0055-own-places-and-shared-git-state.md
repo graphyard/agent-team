@@ -42,13 +42,18 @@ is the one home of their behavior and limits.
   passes only as `"${D:?}"`, because `:?` stops the command when the value is empty.
   `:?` counts for each `rm`, also with no `-r`: rule 1 asks members to write it, so a safer
   form must not be refused where the plain one passes. Each other result of a program, a
-  relative path, the top of a repository, and a glob in a broad folder stay refused.
-- **A variable outside double quotes** is refused in a recursive `rm`, also when its value
-  is known. A review found three calls with one cause: bash splits and expands a word
-  outside quotes, and the guard did not do the same. `$D{a,b}` gave `/*` to `rm`, a value
-  with a blank gave a second path, and an option of the shell changed what a glob names.
-  Quotes end the first two. A glob has no quotes, so the third has a rule of its own.
-  Rule 1 asks for the quotes already, and the reason of the refusal shows them.
+  relative path, the top of a repository, a path in a `.git`, and a glob in a broad folder stay
+  refused.
+- **Only simple forms of a recursive `rm`** pass (OD-13, 2026-12-27). Each path is written
+  out, or starts with one variable in double quotes that the same call sets. It has no brace,
+  and no wildcard but a last `/*`. Each other form is refused, with a reason that shows the
+  simple one. More than one review found calls with one cause: bash splits, joins and expands a word
+  outside quotes, and the guard did not do the same. `$D{a,b}` gave `/*` to `rm`, a value with
+  a blank gave a second path, `/tmp/{x},../proj}` left `/tmp`, and the locale changed what `??`
+  names. In the simple form, a word is one path that a reader sees too, so the guard needs no
+  model of these rules of bash. The form is a list of what passes, so a form that nobody
+  thought of is refused. A last `/*` stays, because rule 1 shows it, and settings such as
+  `dotglob` can change what it names. So they have a rule of their own.
 - **A `TMPDIR` that holds the home folder** is no temporary folder. With `TMPDIR=$HOME` or a
   folder above it, each folder of the user would be an own place, and the rule would stop
   nothing there.
@@ -102,9 +107,12 @@ is the one home of their behavior and limits.
   hand. The owner accepts a slip in the folder of an open task for them.
 - **A recursive `rm` with an unknown part below a fixed start**, as for `rm -f`. When the
   value is empty, the whole start goes.
-- **Only a fix for each unquoted form that a review found.** Each form needs one more part
-  of a second model of bash, and the next review finds the next form. With quotes, a value
-  is one path.
+- **Only a tested fix for each form of a recursive `rm` that a review found.** Each form needs
+  one more part of a second model of bash, and the next review finds the next form: quotes
+  around the variable ended two of them, and the next review found the braces and the locale.
+  The fix for the braces is in too, because the same mistake let a plain `rm` and `mv` pass.
+- **No recursive `rm` at all, as before.** A member and the lead clean up their own folders
+  with it, and `find <folder> -delete` passes and takes as much (OD-4).
 - **One look at a variable for each rule.** The rule for secrets must count each value
   that is possible. The rule for a recursive `rm` must count only one that is sure.
 - **A rule for writes over a file.** It needs the own places for each program that

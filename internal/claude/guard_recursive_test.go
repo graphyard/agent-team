@@ -59,7 +59,6 @@ func sureBuilds() []string {
 		`{rm} {t}/`,
 		`{rm} {d}//{b}`,
 		`{rm} {t}/../{b}`,
-		`{rm} {d}/{{b},none}`,
 		`{rm} {tmp}/d/a {t}`,
 		// A variable that is surely set.
 		`D={t}; {rm} "$D"`,
@@ -67,7 +66,6 @@ func sureBuilds() []string {
 		`D={t}; {rm} "${D}/none"`,
 		`D={t}; {rm} "$D"/*`,
 		`D={t}; E=$D/none; {rm} "$E"`,
-		`A={d}; B=/{b}; {rm} "$A$B"`,
 		`D={t}; ({rm} "$D")`,
 		`D={t}; if true; then {rm} "$D"; fi`,
 		`D={t}; f() { {rm} "$D"; }; f`,
@@ -78,7 +76,6 @@ func sureBuilds() []string {
 		`D={t}; {rm} -- "${D:?}"`,
 		`D={t}; {rm} "${D:?}"/*`,
 		`D={t}; {rm} "${D:?no folder}"`,
-		`D={t}/; {rm} "$D"{none,no}`,
 		`D=$(mktemp -d {tmp}/q-XXXX); {rm} -- "${D:?}"`,
 		`D=$(mktemp -d {tmp}/q-XXXX); {rm} "${D:?}"/*`,
 		`D=$(mktemp -d {tmp}/q-XXXX) || exit; {rm} "${D:?}/x"`,
@@ -88,18 +85,21 @@ func sureBuilds() []string {
 		`D=$(mktemp -d {tmp}/q-XXXX); E="${D:?}/none"; {rm} -- "$E"`,
 		// A glob.
 		`{rm} {t}/*`,
-		`{rm} {t}*`,
-		`{rm} {t}/..?x`,
 		// .. and a link.
 		`{rm} {t}/.`,
 		`ln -sfn {t} {tmp}/d/l; {rm} {tmp}/d/l`,
 	}
 }
 
-// unquotedBuilds have a variable outside double quotes, so the guard refuses each one
-// for a recursive rm.
-func unquotedBuilds() []string {
+// otherBuilds write a path that the guard knows, but not in the simple form of a recursive
+// rm, so the guard refuses each one for it.
+func otherBuilds() []string {
 	return []string{
+		`{rm} {d}/{{b},none}`,
+		`A={d}; B=/{b}; {rm} "$A$B"`,
+		`D={t}/; {rm} "$D"{none,no}`,
+		`{rm} {t}*`,
+		`{rm} {t}/..?x`,
 		`D={t}; {rm} $D`,
 		`D={t}; {rm} ${D}`,
 		`D={t}; {rm} ${D:?no folder}`,
@@ -256,7 +256,7 @@ func makeSharedLayout(t *testing.T, dir string) string {
 // recursiveForms crosses each target with each build, and each target with each
 // way to call rm, for a text and for a variable that is set and one that is not.
 func recursiveForms() []recursiveForm {
-	builds := slices.Concat(sureBuilds(), unquotedBuilds(), unsureBuilds())
+	builds := slices.Concat(sureBuilds(), otherBuilds(), unsureBuilds())
 	forms := make([]recursiveForm, 0, len(recursiveTargets())*len(builds))
 	eachCall := []string{`{rm} {t}`, `D={t}; {rm} "$D"`, `D={t}; {rm} $D`, `{rm} "$U"/*`}
 	for _, target := range recursiveTargets() {
@@ -292,7 +292,7 @@ func TestGuardRecursiveRemovalAgreesWithBash(t *testing.T) {
 		}
 	}
 	got := removalCount{len(forms), countOf(lost, true), len(forms) - countOf(decisions, pass)}
-	if want := (removalCount{runs: 3078, lost: 1872, refused: 2728}); got != want {
+	if want := (removalCount{runs: 3078, lost: 1872, refused: 2761}); got != want {
 		t.Errorf("compared %+v, want %+v", got, want)
 	}
 }
@@ -524,7 +524,8 @@ func recursiveCases() []ownPlaceCase {
 		{memberDev, `X={tmp}/x; rm -r "$X"/*`, pass},
 		{memberDev, `rm -rf ${A}${B}`, ruleDestructive},
 		{memberDev, `A={tmp}; rm -rf "${A}${B}"`, ruleDestructive},
-		{memberDev, `A={tmp}/x; B=/y; rm -rf "${A}${B}"`, pass},
+		{memberDev, `A={tmp}/x; B=/y; rm -rf "${A}${B}"`, ruleDestructive},
+		{memberDev, `A={tmp}/x; B=/y; D=$A$B; rm -rf "$D"`, pass},
 		{memberDev, `rm -rf "$(cat f)"/x`, ruleDestructive},
 		{memberDev, `D=$(mktemp -d); rm -rf "$D"`, ruleDestructive},
 		{memberDev, `D=$(mktemp -d); rm -r -- "$D"/*`, ruleDestructive},
@@ -544,7 +545,8 @@ func recursiveCases() []ownPlaceCase {
 		{memberDev, `zip -rm {tmp}/x.zip d`, pass},
 		{memberDev, `find {tmp}/d -exec rm -r {tmp}/d/x \;`, ruleDestructive},
 		// Each variable part needs a value that the guard knows.
-		{memberDev, `D=$(mktemp -d); E=x; rm -r -- "${D:?}/${E:?}"`, pass},
+		{memberDev, `D=$(mktemp -d); E=x; rm -r -- "${D:?}/${E:?}"`, ruleDestructive},
+		{memberDev, `D=$(mktemp -d); E=x; F="${D:?}/$E"; rm -r -- "$F"`, pass},
 		{memberDev, `D=$(mktemp -d); rm -r -- "${D:?}/$E"`, ruleDestructive},
 		{memberDev, `D=$(mktemp -d); E=$(date); rm -r -- "${D:?}/$E"`, ruleDestructive},
 		{memberDev, `D=$(mktemp -d); E=x; rm -r -- "$D/${E:?}"`, ruleDestructive},
@@ -564,6 +566,9 @@ func recursiveCases() []ownPlaceCase {
 		{memberDev, `rm -rf {own}`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/clone`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/clone/.git`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/clone/.git/HEAD`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/clone/.git/*`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/clone/x/../.git/HEAD`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/clone/x`, pass},
 		{memberDev, `rm -rf {tmp}/clon*`, ruleDestructive},
 		{memberDev, `rm -rf {tmpdir}/*`, ruleDestructive},
@@ -597,16 +602,16 @@ func recursiveWordCases() []ownPlaceCase {
 	return []ownPlaceCase{
 		// Each of two values has a blank, and one is guarded.
 		{memberDev, `E=' {tmp}/x'; B='{tmp}/x {proj}/d'; rm -rf -- $E${B:?}`, ruleDestructive},
-		{memberDev, `E={tmp}/x; B=/a; rm -rf -- "$E${B:?}"`, pass},
+		{memberDev, `E={tmp}/x; B=/a; rm -rf -- "$E${B:?}"`, ruleDestructive},
 		// A variable outside double quotes, in each place of a word.
 		{memberDev, `E={tmp}/x; B=/a; rm -rf -- $E${B:?}`, ruleDestructive},
 		{memberDev, `D={tmp}/x; rm -r ${D}`, ruleDestructive},
 		{memberDev, `D={tmp}/x; rm -r -- ${D:?}/a`, ruleDestructive},
 		{memberDev, `D={tmp}/x; rm -r -- "${D:?}"/a`, pass},
 		{memberDev, `D=x; rm -r {tmp}/$D/a`, ruleDestructive},
-		{memberDev, `D=x; rm -r {tmp}/"$D"/a`, pass},
+		{memberDev, `D=x; rm -r {tmp}/"$D"/a`, ruleDestructive},
 		{memberDev, `D=x; rm -r {tmp}/{a,$D/b}`, ruleDestructive},
-		{memberDev, `D=x; rm -r {tmp}/{a,"$D"/b}`, pass},
+		{memberDev, `D=x; rm -r {tmp}/{a,"$D"/b}`, ruleDestructive},
 		{memberDev, `D={tmp}/x; rm -r "$D/a" $D/b`, ruleDestructive},
 		{memberDev, `D="{tmp}/x {tmp}/y"; rm -r $D`, ruleDestructive},
 		{memberDev, `D="{tmp}/x {tmp}/y"; rm -r "$D"`, pass},
@@ -626,10 +631,12 @@ func recursiveWordCases() []ownPlaceCase {
 		{memberDev, `D={tmp}/x/; rm -rf {$D,{tmp}/y/}a/*`, ruleDestructive},
 		{memberDev, `D={tmp}/x/; rm -rf {{tmp}/y/,$D}a/*`, ruleDestructive},
 		{memberDev, `D={tmp}/x/; rm -rf ${D}{a,b}/*`, ruleDestructive},
-		{memberDev, `D={tmp}/x/; rm -rf "$D"{a,b}/*`, pass},
-		{memberDev, `D={tmp}/x; rm -rf "$D"/{a,b}/*`, pass},
+		{memberDev, `D={tmp}/x/; rm -rf "$D"{a,b}/*`, ruleDestructive},
+		{memberDev, `D={tmp}/x; rm -rf "$D"/{a,b}/*`, ruleDestructive},
+		{memberDev, `D={tmp}/x; rm -rf "$D"/a/* "$D"/b/*`, pass},
 		{memberDev, `rm -rf {tmp}/{x},../proj}`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/{x},clone}`, ruleDestructive},
+		{memberDev, `D={tmp}/x/{1..2}; rm -r "$D"`, ruleDestructive},
 		// An option of the shell or GLOBIGNORE changes which files a glob names.
 		{memberDev, `shopt -s dotglob; rm -rf {tmp}/clone/*`, ruleDestructive},
 		{memberDev, `GLOBIGNORE=x; rm -rf {tmp}/clone/*`, ruleDestructive},
@@ -651,7 +658,7 @@ func TestGuardRecursiveRemoval(t *testing.T) {
 		"{tmpdir}", filepath.Dir(top), "{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn,
 		"{task}", top+"/work/"+taskOwn).Replace
 	cases := append(recursiveCases(), recursiveWordCases()...)
-	compared := testutil.CountCases(t, 106)
+	compared := testutil.CountCases(t, 113)
 	for member, cwd := range map[string]string{
 		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
 	} {

@@ -144,11 +144,11 @@ class Word:
     the places in parts of each expansion outside quotes: bash splits its value at
     a blank (see split_words). known is true when the call surely gives each
     expansion its value (see mark_known). whole is the word as written, when
-    split_words made this one of it.
+    split_words made this one of it. raw is the text of the call for the word.
     """
 
-    def __init__(self, value, bare, expanded, quoted, parts, texts, splits=()):
-        self.value, self.bare, self.quoted, self.splits = value, bare, quoted, splits
+    def __init__(self, value, bare, expanded, quoted, parts, texts, splits=(), raw=""):
+        self.value, self.bare, self.quoted, self.splits, self.raw = value, bare, quoted, splits, raw
         self.parts, self.texts = parts, texts
         glob = "*" in bare or "?" in bare or "]" in bare[bare.find("[") + 1:] and "[" in bare
         self.known, self.whole = not expanded, self
@@ -557,7 +557,7 @@ class Parser:
         if self.pos == start:
             raise unreadable("a word is missing")
         return Word("".join(value), "".join(kinds).replace(UNKNOWN, "\0"), expanded, quoted, list(zip(value, kinds)),
-                    self.texts, splits)
+                    self.texts, splits, self.text[start:self.pos])
 
     def quoted(self, scope):
         """Read '...', $'...', "..." or $"...". Return its pieces, as the parts
@@ -2529,6 +2529,37 @@ def changes_globs(commands, readings):
                    for c in commands for words, _ in readings[id(c)]))
 
 
+# What can stand in double quotes as plain text.
+QUOTED_TEXT = r'(?:[^"$`\\]|\\[^\n])*'
+# The simple form of a word of a recursive rm: a variable at the start of a text in double
+# quotes, plain text, and a last /*. It lists what passes, so each other form is refused.
+SIMPLE_WORD = re.compile(
+    r'(?:"\$(?:%(name)s|\{%(name)s(?::\?[^"\'$`\\{}]*)?\})%(text)s")?'
+    r'(?:[\w.:=@%%+,^#-]|/(?!\*\Z)|(?<=.)~|\\[^\n]|\'[^\']*\'|"%(text)s")*(?:/\*\Z)?'
+    % {"name": r"[A-Za-z_][A-Za-z0-9_]*(?![A-Za-z0-9_])", "text": QUOTED_TEXT}, re.S)
+
+
+def check_simple(word):
+    """Refuse word of a recursive rm when it is not in the simple form, with the first part
+    that is not."""
+    rest = word.raw[SIMPLE_WORD.match(word.raw).end():]
+    if not rest:
+        return
+    if rest.startswith(("$'", '$"')):
+        part = "a text in `$'...'` or `$\"...\"`, which bash changes"
+    elif rest[0] in '$"`':
+        part = "a variable or a substitution that is not one variable in double quotes at its start"
+    elif rest[0] == "{":
+        part = "a brace"
+    elif rest[0] in "*?[":
+        part = "a wildcard that is no last `/*`"
+    else:
+        part = "the character %s with no quotes" % rest[0]
+    raise path_refusal(word, "has %s, and a recursive rm passes only in a simple form. Write each path out, as in "
+                       "`rm -r -- /tmp/x/a`, or start it with one variable in double quotes that the same call sets, as in "
+                       "`rm -r -- \"${D:?}\"/*`" % part)
+
+
 def check_recursive(args, words, behind, globs_change):
     """Refuse a recursive rm with args, which takes away words, when the call does not
     say which paths go, or when one of them can hold more than the member made. behind
@@ -2537,46 +2568,38 @@ def check_recursive(args, words, behind, globs_change):
         raise Refusal("destructive", "do not run a recursive rm behind another program: the paths come when it runs. "
                       "Write each path in full")
     for word in args:
-        # bash splits the value there, and expands a glob in it.
-        if word.whole.splits or joins_name(word.whole):
-            raise path_refusal(word.whole, "has a variable or a substitution outside double quotes, so it can give other paths than "
-                               "you see. Write it in quotes, as in `rm -r -- \"${D:?}\"/x`")
+        check_simple(word.whole)
     for word in words:
-        paths = patterns(word)
-        if not word.known or any(UNKNOWN in path for path in paths):
+        # The simple form gives one path.
+        path = patterns(word)[0]
+        if not word.known or UNKNOWN in path:
             raise Refusal("destructive", "the guard cannot know the path '%s': its value can be empty. Write the path out, or "
                           "set the variable before, one time, with `NAME=<text>` as a command of its own. For a folder of "
                           "`mktemp -d`, write `\"${D:?}\"`. Another command of the call can also change the variable: "
                           "arithmetic, `IFS`, `coproc`, `[ ]` with a variable that has no quotes, a command such as `source`, "
                           "`eval` or `trap`, or a builtin such as `export` with a variable. Quote the variable there, or put "
                           "the `rm` in a call of its own" % shown(word))
-        if any(MADE in path and ".." in path.split("/") for path in paths):
+        if MADE in path and ".." in path.split("/"):
             raise path_refusal(word, "has .. behind the result of `mktemp`. Write the path out")
-        if word.bare.startswith("~") or not all(path.startswith("/") for path in paths):
+        if not path.startswith("/"):
             raise path_refusal(word, "is no absolute path. Write each path in full")
-        if globs_change and any(map(has_glob, paths)):
+        if globs_change and has_glob(path):
             raise path_refusal(word, "has a glob, and another command of the call can change which files it names, as "
                                "`shopt -s dotglob`, `GLOBIGNORE` and `source` can. Write the names out, or put the `rm` in "
                                "a call of its own")
-        for path in paths:
-            check_wide(word, path)
+        check_wide(word, path)
 
 
 def check_wide(word, path):
-    """Refuse a recursive rm of the glob pattern path, which word gives, when it can
-    take more than the member made."""
-    parts = path.split("/")
-    globs = [at for at, part in enumerate(parts) if has_glob(part)]
-    if globs:
-        start = unquoted("/".join(parts[:globs[0]])) or "/"
-        dots = any(parts[at].startswith(".") and fnmatch.fnmatchcase("..", parts[at]) for at in globs)
-        if dots or holds_much(real(start)):
-            raise path_refusal(word, "can name the files of other sessions. Write the names out")
+    """Refuse a recursive rm of path, which word gives, when it can take more than the
+    member made. The only glob of path is a last /*."""
+    if has_glob(path) and holds_much(real(unquoted(os.path.dirname(path)))):
+        raise path_refusal(word, "can name the files of other sessions. Write the names out")
     for target in map(entry, files(path)):
         if holds_much(target):
             raise path_refusal(word, "holds more than your own files. Remove what is in it by name")
-        if repository_at(target):
-            raise path_refusal(word, "is the top of a repository or a .git. Remove what is in it by name")
+        if repository_at(target) or ".git" in target.split("/"):
+            raise path_refusal(word, "is the top of a repository, a .git or in a .git. Remove other files by name")
 
 
 def entry(path):

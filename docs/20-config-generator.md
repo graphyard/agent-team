@@ -2293,15 +2293,25 @@ A path of `rm`, `rsync --delete`, `shred -u` and a `find` that removes files mus
 own place of the member (**Removals**). The other commands of the table have no such check
 (`TestGuardDestructiveOutsideOwnPlaces`).
 
-**A recursive `rm`** passes when the call itself says which paths go, each one is in an
-own place of the member, and none can hold more than the member made there
-([ADR 0055](90-decisions/0055-own-places-and-shared-git-state.md)):
+**A recursive `rm`** passes when each path has the simple form, the call itself says which
+paths go, each one is in an own place of the member, and none can hold more than the member
+made there ([ADR 0055](90-decisions/0055-own-places-and-shared-git-state.md)):
 
-- Each variable of the command is in double quotes, as in `rm -r -- "${D:?}"/x`. Outside
-  them, bash splits the value and expands a glob in it, and a brace can add to the name
-  of the variable. An assignment such as `D=$A/x` needs no quotes.
+- **The simple form.** The path is written out, or it starts with one variable in double
+  quotes: `"$D"`, `"${D}"`, `"${D:?}"` or `"${D:?text}"`, also as the start of a longer
+  quoted text such as `"$D/x"`. Behind it comes only plain text: bare, in `'...'` or
+  `"..."`, or with a backslash. A `/*` with no quotes can end the path, as in
+  `rm -r -- "${D:?}"/*`. Bare text has only letters, digits, `.`, `_`, `-`, `/`, `:`, `=`,
+  `@`, `%`, `+`, `,`, `^`, `#`, and a `~` that is not its first character.
+
+  The form is a list of what passes. So the guard refuses each other form, and its reason
+  shows the simple one: a brace, another wildcard, a variable that has no quotes or stands
+  behind text or another variable, a substitution, and `$'...'` and `$"..."`, whose text bash
+  changes. The options of the `rm` have the same limit. To join two variables, use an
+  assignment before the `rm`, such as `D=$A/x`: an assignment has no such limit.
+  `TestGuardRecursiveSimpleForm` has a path for each part of this rule.
 - The path starts with `/`. A `cd` that fails changes what a relative path names.
-- It is fixed text, or its variables are surely set. A variable is surely set when the
+- It is fixed text, or its variable is surely set. A variable is surely set when the
   call names it one time without `$`, in an assignment that is a command of its own and
   that bash runs before the `rm` in the same shell: not behind `&&` or `||`, not in a
   pipe, not in a list that `&` ends, and not in another subshell, branch, loop or
@@ -2333,27 +2343,30 @@ own place of the member, and none can hold more than the member made there
   `D=$(mktemp -d); rm -r -- "${D:?}"`. bash stops this command when the value is empty. No
   `..` is behind it, because `TMPDIR` can name another folder than `/tmp`.
   `:?` takes away only this one reason, so a value from outside the call stays refused.
-- It is no broad path, no top of a repository and no `.git`, also below a temporary folder.
-- A glob starts in a folder that is not broad, because other sessions have files in
-  `/tmp`, and it cannot name `..`. Nothing in the call can change which files a glob
-  names. With `dotglob`, `/tmp/x/clone/*` names the `.git` of a repository. So the call
+- It is no broad path, no top of a repository, no `.git` and nothing in a `.git`, also below
+  a temporary folder.
+- A last `/*` stands behind a folder that is not broad, because other sessions have files in
+  `/tmp`. No setting in the call can make it name more. With `dotglob`,
+  `/tmp/x/clone/*` names the `.git` of a repository. So the call
   names no setting that the table refuses, and it has no `shopt` with a variable or a brace
   and no command from the list above that changes a variable without its name in plain
   sight, such as `source`.
   `TestGuardGlobSettingsAgreeWithBash` gives bash each option of `shopt` and `set`, and each
-  way to set `GLOBIGNORE`:
+  way to set `GLOBIGNORE`. The locale changes what a `?` names, and not what a last `/*`
+  names, so it has no row (`TestGuardRecursiveLocale`):
 
-  | Way to change what a glob names | It adds paths | A recursive `rm` with a glob |
+  | Way to change what a glob names | It adds paths | A recursive `rm` with a last `/*` |
   |---|---|---|
   | `shopt -s dotglob`, `globstar` or `nocaseglob`, and `shopt -u globasciiranges` | yes | refused |
-  | `shopt -s extglob`, for a glob such as `?(.)git` | yes | refused, also with no `shopt`, because the guard does not read such a glob |
-  | each other option of `shopt` and `set`, on or off | no | passes |
+  | each other option of `shopt` and `set`, on or off | no | passes. `extglob` adds paths only to a glob such as `?(.)git`, which is not in the simple form |
   | `bash -O dotglob -c`, and `BASHOPTS=dotglob` for another bash | yes | refused as `shell` |
   | `GLOBIGNORE` by an assignment, a builtin, a loop or arithmetic | yes | refused |
 
 A recursive `rm` behind `xargs` or `-exec` is refused, because the paths come when it
 runs. `TestGuardRecursiveRemovalAgreesWithBash` gives each way to build a path and each
-target to bash, with a program that writes down the paths in place of `rm`. Claude Code
+target to bash, with a program that writes down the paths in place of `rm`.
+`TestGuardRandomWordsOfRemoval` does the same with random words, and decides the simple form
+a second time with code of its own. Claude Code
 has its own check for an `rm` with a variable that can be empty, so a delete that the
 guard passes can still open a dialog. Rule 1 also asks for `--` before the path. The guard
 does not: a path that it knows starts with `/`, so `rm` cannot read it as an option.

@@ -32,7 +32,7 @@ func wordStarts() []string {
 	return []string{
 		"{tmp}/", "{tmp}/d/", "{tmp}/clone/", "{tmp}/links/", "{own}/", "{own}/d/", "{data}/", "/", "'{tmp}'/",
 		`"{tmp}/d/"`, "{{tmp}/d,{other}}/", "{{tmp},{tmp}/d}/",
-		`"$D"/`, `"$D"/`, `"$D"`, `"${D:?}"/`, `"${D:?}"/`, `"${D:?}`, `"$E"/`, `"$E"`, `"$A$B"`, `"$A"/"$B"`,
+		`"$D"/`, `"$D"/`, quotedD, `"${D:?}"/`, `"${D:?}"/`, `"${D:?}`, `"$E"/`, `"$E"`, `"$A$B"`, `"$A"/"$B"`,
 		"$D/", "$D", "${D}", "$E", "$A$B", `"$A"/$B`, "{$D,{tmp}/d/}",
 	}
 }
@@ -43,9 +43,29 @@ func wordPieces() []string {
 		"x", "f", "a", "sub", "clone", dotGit, "links", "link", "/", "/", "/", "..", "../", "/..", ".", "./", "//",
 		"*", "*", "?", "[a-z]", "[!x]", "[.]", ".*", ".?*", "{a,b}", "{,_old}", "{,/..}", "{.,..}", "{.git,sub}",
 		"{a,{b,..}}", "{..,x}", "{1..2}", `\.`, "'.'", `".."`, `$'\x2e'`, "$'.'", `"`, "'", `\`, " ", `\ `, `"/"`,
-		"-", ":", "=", "~", "$", "{$,x}D", `"$B"`, `"$B"`, `"${B:?}"`, "$B", "${B}", "${B:?}", "$U", `"${U:-}"`,
-		"}", "{", ",", "]", "[",
+		"-", ":", "=", "~", "$", "{$,x}D", quotedB, quotedB, `"${B:?}"`, "$B", "${B}", "${B:?}", "$U", `"${U:-}"`,
+		"}", "{", ",", "]", "[", "{a},", "{{",
 	}
+}
+
+// simpleStarts, simplePieces and simpleEnds make words of the simple form, and near ones.
+// Only an end has a glob: more than one glob below / looks at each folder of the machine.
+func simpleStarts() []string {
+	return []string{
+		quotedD, `"${D}"`, `"${D:?}"`, `"$E"`, `"${E:?no value}"`, `"$D/a"`, `"${D:?}/.."`, "{tmp}/",
+		"{tmp}/d", "{tmp}/clone", "'{tmp}/links'", `"{own}/d"`, "{own}", "{data}", "{other}", "/",
+	}
+}
+
+func simplePieces() []string {
+	return []string{
+		"/a", "/sub", "/clone", "/.git", "/link", "/l", "/", "/..", "/.", "'/d'", `"/x"`, `\/a`, `\ b`,
+		`"/*"`, "'{a,b}'",
+	}
+}
+
+func simpleEnds() []string {
+	return []string{"", "", "", "", "/*", "/*", "/?", "/{a,..}", quotedB}
 }
 
 // wordValues are the values of the variables D, E, A and B.
@@ -77,9 +97,13 @@ func wordSettings() []string {
 func randomRemoval(dice *rand.Rand) string {
 	pick := (&callMaker{dice: dice}).pick
 	var call []string
-	starts := wordStarts()
-	if dice.IntN(8) == 0 {
+	starts, pieces, ends := wordStarts(), wordPieces(), []string{""}
+	switch dice.IntN(8) {
+	case 0:
 		call, starts = append(call, pick(wordSettings())), wordGlobs()
+	case 1, 2, 3, 4:
+		starts, pieces, ends = simpleStarts(), simplePieces(), simpleEnds()
+	default:
 	}
 	for _, name := range []string{"D", "E", "A", "B"} {
 		if dice.IntN(5) > 0 {
@@ -90,8 +114,9 @@ func randomRemoval(dice *rand.Rand) string {
 	for range []int{1, 1, 1, 2}[dice.IntN(4)] {
 		call = append(call, " ", pick(starts))
 		for range []int{0, 1, 1, 2, 2, 3, 4}[dice.IntN(7)] {
-			call = append(call, pick(wordPieces()))
+			call = append(call, pick(pieces))
 		}
+		call = append(call, pick(ends))
 	}
 	return strings.TrimSpace(strings.Join(call, ""))
 }
@@ -187,6 +212,27 @@ func TestTakesForeign(t *testing.T) {
 	}
 }
 
+// removalWords returns the words behind the rm of a call of randomRemoval, which ends it.
+func removalWords(call string) string {
+	return call[strings.LastIndex(call, "rm -")+len("rm "):]
+}
+
+// passesOtherForm returns the number of calls that pass with a word that is not in the
+// simple form, as simpleWords reads it. Each one is an error.
+func passesOtherForm(t *testing.T, calls, decisions []string) int {
+	t.Helper()
+	count := 0
+	for i, call := range calls {
+		if words := removalWords(call); decisions[i] == pass && !simpleWords(words) {
+			count++
+			if count <= 20 {
+				t.Errorf("%q passes, and %q is not in the simple form", call, words)
+			}
+		}
+	}
+	return count
+}
+
 // randomRemovals returns the calls of the run, and logs its seed.
 func randomRemovals(t *testing.T) []string {
 	t.Helper()
@@ -212,7 +258,8 @@ func randomRemovals(t *testing.T) []string {
 // TestGuardRandomWordsOfRemoval builds calls with one recursive rm from random pieces
 // of paths, braces, globs, quotes, blanks and variables. bash gives the words of the rm
 // to a function. A call that passes gives no path outside the own places, no root, no
-// top of a repository and nothing in a .git.
+// top of a repository and nothing in a .git, and each of its words is in the simple form,
+// as simpleWords reads it.
 func TestGuardRandomWordsOfRemoval(t *testing.T) {
 	t.Parallel()
 	top := makeSharedLayout(t, t.TempDir())
@@ -231,7 +278,7 @@ func TestGuardRandomWordsOfRemoval(t *testing.T) {
 		calls[i] = expand(call)
 	}
 	decisions := splitDecisions(t, layoutGuard(t, top, memberDev), cwd, calls, "HOME="+top+"/home")
-	compared, harm, holes := 0, 0, 0
+	compared, harm, holes, other := 0, 0, 0, passesOtherForm(t, calls, decisions)
 	for i, args := range removalArguments(t, calls, cwd, top+"/home") {
 		compared++
 		at := slices.IndexFunc(args, func(arg string) bool { return takesForeign(top, cwd, arg) })
@@ -247,9 +294,9 @@ func TestGuardRandomWordsOfRemoval(t *testing.T) {
 		}
 	}
 	passes, count := countOf(decisions, pass), len(calls)
-	t.Logf("%d calls, %d pass, %d with harm, %d holes", compared, passes, harm, holes)
-	if compared != count || passes < count/10 || harm < count/6 {
+	t.Logf("%d calls, %d pass, %d with harm, %d holes, %d in another form", compared, passes, harm, holes, other)
+	if compared != count || passes < count/8 || harm < count/6 {
 		t.Errorf("%d calls, %d pass, %d with harm, want %d, at least %d and at least %d",
-			compared, passes, harm, count, count/10, count/6)
+			compared, passes, harm, count, count/8, count/6)
 	}
 }
