@@ -6,6 +6,7 @@ package taskclean_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -243,7 +244,9 @@ func TestNoGit(t *testing.T) {
 
 // TestPlanChangesNoRepository makes the plan of a repository in which git would
 // fetch a tag and a branch of a submodule, pack the objects and write the index
-// again.
+// again. As the control, a second plan has a plain git fetch, whose automatic
+// maintenance must pack the objects. Else the first plan could not show that it
+// starts none.
 func TestPlanChangesNoRepository(t *testing.T) {
 	t.Parallel()
 	w := newGitWorld(t, nil)
@@ -261,14 +264,24 @@ func TestPlanChangesNoRepository(t *testing.T) {
 	git(t, w.project+".git", "tag", "late", mainBranch)
 	old := time.Unix(1_700_000_000, 0)
 	check(t, os.Chtimes(w.tree(deepFile), old, old))
-	before := snapshot(t, w.base)
-	o := w.options()
-	o.Apply = false
-	out, err := w.cleanWith(t, o, taskclean.Hooks{})
-	if err != nil || !strings.Contains(out, "--apply") {
-		t.Errorf("err = %v, output %q", err, out)
+	plan := func(h taskclean.Hooks) {
+		o := w.options()
+		o.Apply = false
+		out, err := w.cleanWith(t, o, h)
+		if err != nil || !strings.Contains(out, "--apply") {
+			t.Errorf("err = %v, output %q", err, out)
+		}
 	}
+	before := snapshot(t, w.base)
+	plan(taskclean.Hooks{})
 	same(t, "everything", snapshot(t, w.base), before)
+
+	packs := filepath.Join(w.project, ".git", "objects", "pack")
+	before = snapshot(t, packs)
+	plan(onGit("fetch --quiet", func([]string) []string { return []string{"fetch", "-q"} }))
+	if maps.Equal(snapshot(t, packs), before) {
+		t.Error("a plain git fetch packs nothing, so the test cannot see the maintenance")
+	}
 }
 
 // TestNothingToProve removes the remote of a repository in which the task has no

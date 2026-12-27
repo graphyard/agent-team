@@ -130,8 +130,15 @@ func TestGitUses(t *testing.T) {
 		"another assigned field":       {`func f() { h.Sync = gitCommand }`, 0, 1},
 		"call as a value":              {`func f() { _ = taskclean.Hooks{Git: wrap(gitCommand(ctx, dir))} }`, 0, 1},
 		"setup beside a value":         {`func f() { h.Git = gitCommand; gitCommand(ctx, dir).Run() }`, 1, 1},
+
+		// The forms that the check passes, as docs/80-development/10-static-analysis.md says.
+		"call through the field": {`func f() { taskclean.Hooks{Git: gitCommand}.Git(ctx, dir, "fetch").Run() }`, 1, 0},
+		"another import name":    {`func f() { gc.Command(ctx, dir, "fetch").Run() }`, 0, 0},
+		"setup in a value": {
+			`func f() { h.Git = func() *exec.Cmd { gitCommand(ctx, dir, "commit").Run(); return nil } }`, 1, 0,
+		},
 	}
-	compared := testutil.CountCases(t, 16)
+	compared := testutil.CountCases(t, 19)
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
