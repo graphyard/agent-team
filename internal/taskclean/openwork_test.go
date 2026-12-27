@@ -15,9 +15,7 @@ import (
 // gitStops runs a git command that must stop in the middle with an error.
 func gitStops(tb testing.TB, dir string, args ...string) {
 	tb.Helper()
-	cmd := gitCommand(tb.Context(), dir, args...)
-	cmd.Env = testutil.GitEnv()
-	out, err := cmd.CombinedOutput()
+	out, err := testutil.GitCommand(tb.Context(), dir, args...).CombinedOutput()
 	if _, ok := errors.AsType[*exec.ExitError](err); !ok {
 		tb.Fatalf("git %q: err = %v, want a stop: %s", args, err, out)
 	}

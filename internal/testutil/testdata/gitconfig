@@ -1,0 +1,4 @@
+# The configuration of the user for the git commands of the tests. The reasons are
+# in docs/80-development/10-static-analysis.md.
+[maintenance]
+	auto = false

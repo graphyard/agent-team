@@ -379,9 +379,25 @@ CI does not run it again for a commit that the hook tested.
   command does not take its repository from a variable such as `GIT_DIR`. A git
   hook and `git rebase --exec` set `GIT_DIR` in a linked worktree, so a test run
   below one of them needs this. It also ignores the git configuration files of
-  the user and fixes the author, the committer and the dates. The tools module
-  does not require the core module, so its tests give git fixed lists of
-  variables, with no `GIT_` variable of the caller.
+  the user and fixes the author, the committer and the dates. `testutil.Git` and
+  `testutil.GitCommand` run git with it. The tools module does not require the
+  core module, so its tests give git fixed lists of variables, with no `GIT_`
+  variable of the caller.
+- `internal/testutil/testdata/gitconfig` turns off the automatic maintenance of
+  git for the git commands of the tests. `git commit`, `git merge`, `git fetch`
+  and `git push` else start it in the background, where it makes and removes
+  `objects/maintenance.lock` while a test compares the files of the repository.
+  `testutil.GitEnv` and the lists of the tools module name this file in
+  `GIT_CONFIG_GLOBAL`. It is a file, because git does not give the settings of
+  `GIT_CONFIG_COUNT` and of `git -c` to the process that receives a push.
+  - `TestGitStartsNoMaintenance` asks git which processes it starts, with the
+    file and, as a control, without it.
+  - The setting is not in the configuration of a test repository, and a test does
+    not give `testutil.GitEnv` to a git command of the product. Else
+    `TestPlanChangesNoRepository` could not see that `agent-team task cleanup`
+    starts the maintenance.
+  - `go test -trimpath` removes the path of the source, so git does not find the
+    file, and `TestGitStartsNoMaintenance` fails.
 - `TestTestsStartGitWithoutCallerVariables` in `internal/tools` reads the syntax
   of each function of a test file or of `internal/testutil`. A function starts
   git here when it calls `exec.Command` or `exec.CommandContext` with the

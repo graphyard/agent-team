@@ -45,11 +45,21 @@ func runIn(t *testing.T, dir, name string, args ...string) result {
 	return runWithInput(t, dir, "", name, args...)
 }
 
+// gitConfig is the entry of an environment that gives git the configuration of
+// testutil.GitEnv, which turns off the automatic maintenance.
+func gitConfig(t *testing.T) string {
+	t.Helper()
+
+	return "GIT_CONFIG_GLOBAL=" + absPath(t, repoRoot+"/internal/testutil/testdata/gitconfig")
+}
+
 // scriptEnv is the environment of git and of the scripts in dir. It holds no
 // GIT_ variable of the caller.
-func scriptEnv(dir string) []string {
+func scriptEnv(t *testing.T, dir string) []string {
+	t.Helper()
+
 	return []string{
-		"PATH=" + os.Getenv("PATH"), "HOME=" + dir, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+		"PATH=" + os.Getenv("PATH"), "HOME=" + dir, gitConfig(t), "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=A", "GIT_AUTHOR_EMAIL=a@example.org", "GIT_COMMITTER_NAME=A",
 		"GIT_COMMITTER_EMAIL=a@example.org", "LC_ALL=C",
 	}
@@ -61,7 +71,7 @@ func runWithInput(t *testing.T, dir, input, name string, args ...string) result 
 
 	cmd := exec.CommandContext(t.Context(), name, args...) //nolint:gosec // The tests name each command.
 	cmd.Dir = dir
-	cmd.Env = scriptEnv(dir)
+	cmd.Env = scriptEnv(t, dir)
 
 	var stdout, stderr bytes.Buffer
 
@@ -94,6 +104,21 @@ func git(t *testing.T, dir string, args ...string) string {
 	}
 
 	return strings.TrimSpace(r.stdout)
+}
+
+// TestGitMaintenanceIsOff asks git for the setting in each environment that this
+// module gives it. A test of testutil shows that the setting is sufficient.
+func TestGitMaintenanceIsOff(t *testing.T) {
+	t.Parallel()
+
+	args := []string{"config", "maintenance.auto"}
+	if got := git(t, t.TempDir(), args...); got != "false" {
+		t.Errorf("scriptEnv: maintenance.auto = %q, want false", got)
+	}
+
+	if got := newFixture(t).git(t, args...); got != "false" {
+		t.Errorf("fixture: maintenance.auto = %q, want false", got)
+	}
 }
 
 // newRepo returns a new repository on the branch main.
@@ -388,7 +413,7 @@ func documentedSearch(t *testing.T, dir, pattern string) []string {
 		`print "$ARGV:$l\n"}' $(git ls-files -- . ':!*.bin' ':!a b.md')`
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", command)
 	cmd.Dir = dir
-	cmd.Env = append(scriptEnv(dir), "P="+pattern)
+	cmd.Env = append(scriptEnv(t, dir), "P="+pattern)
 
 	out, err := cmd.Output()
 	if err != nil {

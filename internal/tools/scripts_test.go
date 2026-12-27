@@ -284,7 +284,8 @@ func (f *fixture) git(t *testing.T, args ...string) string {
 	//nolint:gosec // The test runs git on its own repository.
 	cmd := exec.CommandContext(t.Context(), f.realGit, append([]string{"-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Dir = f.repo
-	cmd.Env = f.env()
+	// Not in f.env, which the script under test gets too.
+	cmd.Env = append(f.env(), gitConfig(t))
 
 	out, err := cmd.CombinedOutput()
 	if err != nil {

@@ -5,11 +5,13 @@ package testutil
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -34,11 +36,17 @@ func WithoutGitVars(environ []string) []string {
 // GitEnv returns an environment for a git command of a test: the environment of
 // the process through [WithoutGitVars], with settings that ignore the git
 // configuration files of the user and fix the author, the committer and the
-// dates, so that the commit hashes do not depend on them. It is safe for
-// concurrent use.
+// dates, so that the commit hashes do not depend on them. The file
+// testdata/gitconfig of this package takes the place of the configuration of the
+// user and turns off the automatic maintenance of git. Do not use GitEnv for a
+// git command of the product: a test then cannot see that the product starts the
+// maintenance. It is safe for concurrent use.
 func GitEnv() []string {
+	// The path is absolute, because git runs in other folders.
+	_, source, _, _ := runtime.Caller(0) //nolint:dogsled // only the file is of use
+
 	return append(WithoutGitVars(os.Environ()),
-		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_GLOBAL="+filepath.Join(filepath.Dir(source), "testdata", "gitconfig"),
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_AUTHOR_NAME=Test",
@@ -48,6 +56,17 @@ func GitEnv() []string {
 		"GIT_AUTHOR_DATE="+fixtureDate,
 		"GIT_COMMITTER_DATE="+fixtureDate,
 	)
+}
+
+// GitCommand returns a git command of a test that runs in dir with the
+// environment of [GitEnv]. An empty dir is the working folder. A test uses it in
+// place of [Git] when git can fail. It is safe for concurrent use.
+func GitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // git is fixed; the tests give args
+	cmd.Dir = dir
+	cmd.Env = GitEnv()
+
+	return cmd
 }
 
 // Git runs git with args in dir and returns its trimmed output. The git
@@ -60,11 +79,8 @@ func Git(tb testing.TB, dir string, args ...string) string {
 		cFlag, "user.name=Test", cFlag, "user.email=test@example.invalid",
 		cFlag, "commit.gpgsign=false", cFlag, "tag.gpgsign=false",
 	}, args...)
-	cmd := exec.CommandContext(tb.Context(), "git", full...) //nolint:gosec // git is fixed; the tests give args
-	cmd.Dir = dir
-	cmd.Env = GitEnv()
 
-	out, err := cmd.CombinedOutput()
+	out, err := GitCommand(tb.Context(), dir, full...).CombinedOutput()
 	if err != nil {
 		tb.Fatalf("testutil: git %s: %v\n%s", strings.Join(args, " "), err, out)
 	}

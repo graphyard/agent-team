@@ -32,7 +32,9 @@ const (
 )
 
 // gitCommand is the git command of the package, without the settings of the
-// user.
+// user. It leaves the automatic maintenance of git on, so that a test can see that
+// the package starts it. A setup uses [git] or [testutil.GitCommand], which turn
+// it off.
 func gitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	cmd := gitcache.Command(ctx, dir, args...)
 	cmd.Env = append(cmd.Env, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
