@@ -135,6 +135,7 @@ None.
 | [B-275](backlog/B-275.md) | Name the version of golangci-lint in one place | tooling | open | tooling | Report of the prepared branch for pull request 8, section "Open points", 2026-12-26 |
 | [B-279](backlog/B-279.md) | Return an error for a nil context in each exported function | bug | open | product | Task 2026-12-26-code-review-defects, findings N4 and N5, from the review and the report of the developer, deferred by the lead, 2026-12-26 |
 | [B-281](backlog/B-281.md) | Small findings of the test helpers | bug | open | tests | review-reviewer-2.md of the task 2026-12-26-git-maintenance-tests, R1-6; report-developer-2.md of the same task, section "Fix round 2"; verdict-1-adversarial-reviewer.md of the same task, V1-1 |
+| [B-282](backlog/B-282.md) | Decide which checks of GitHub the public repository uses | decision | decision | owner | Point 3 of `B-267` ("check if the choice that stands on the reason still holds"); owner decision of 2026-12-26, task 2026-12-26-public-repository-texts |
 
 ## Done
 
