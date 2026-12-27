@@ -49,7 +49,8 @@ func otherDumpForms() []string {
 		"declare -p HOME",
 		"declare +x", "declare A=1", "typeset -x -p", "readonly -p", "set -- a", "set +x", "set -o posix",
 		"compgen -e",
-		"compgen -v", "if true; then env; fi",
+		"compgen -v", "if true; then env; fi", "export -- A=1", "declare -- A=1", "printenv -- HOME",
+		"env --", "env -0 --", "env -u HOME --", "env -i --", "env -- true",
 	}
 }
 
@@ -167,10 +168,15 @@ type dumpSet struct {
 // dumpSets returns the sets of TestGuardEnvironmentFormsAgreeWithBash.
 func dumpSets(t *testing.T) []dumpSet {
 	t.Helper()
-	options := make([]string, 0, len(dumpOptions())*len(dumpPrograms()))
+	options := make([]string, 0, 2*len(dumpOptions())*len(dumpPrograms()))
 	for _, program := range dumpPrograms() {
 		for _, option := range dumpOptions() {
-			options = append(options, strings.TrimSpace(program+" "+option))
+			form := strings.TrimSpace(program + " " + option)
+			options = append(options, form)
+			// The rule shell refuses env -S --, so the other forms of env have rows.
+			if program != envProgram {
+				options = append(options, form+" --")
+			}
 		}
 	}
 	options = dumpForms([]string{"{d} >f"}, append(options, otherDumpForms()...))
@@ -181,7 +187,7 @@ func dumpSets(t *testing.T) []dumpSet {
 	listed := notCovered(t, ruleEnvironment)
 	return []dumpSet{
 		// env refuses an option that it does not know, or that has no value.
-		{"options", options, nil, agreement{forms: 3394, effects: 47}, 49},
+		{"options", options, nil, agreement{forms: 6696, effects: 67}, 49},
 		{"ways", dumpForms(waysIntoFile(), dumps), nil, agreement{forms: 468, effects: 468}, 0},
 		{"shown", dumpForms(waysToTheScreen(), dumps), nil, agreement{forms: 261, effects: 0}, 0},
 		// The guard does not follow the order of the redirections.

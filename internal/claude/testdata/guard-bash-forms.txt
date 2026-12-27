@@ -47,6 +47,8 @@ D={tmp}/x; printf -vy 'a%n' {D,E}; rm -r "$D/a"
 D={tmp}/x; printf -v y -v z -- 'a%n' {D,E}; rm -r "$D/a"
 D={tmp}/x; F=a%n; printf -- "$F" {D,E}; rm -r "$D/a"
 D={tmp}/x; F=a%n; printf -v y "$F" {D,E}; rm -r "$D/a"
+# The name before the = is no name of a variable, and it is no pattern of the guard.
+rm -r "$U"/*; echo "`a[D=0]=1 || readonly D%N`"
 == git-config
 [[ a =~ (a|#) ]] && git config a.b c%N[[ a == a ]]
 $'git\0' config a.b c

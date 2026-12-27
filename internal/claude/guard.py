@@ -1238,6 +1238,13 @@ def tests_name(args):
         word.built and not re.match(r"[-=!<>\])]", after.value) for word, after in zip(args, args[1:]))
 
 
+def joins_name(word):
+    """Report whether braces of word can add to the name of a variable: bash expands
+    them first, so $D{a,b} is $Da and $Db."""
+    return any(at in word.splits and re.fullmatch(r"\$\w+", text) and after in "{,}"
+               for at, ((text, _), (_, after)) in enumerate(zip(word.parts, word.parts[1:])))
+
+
 def mark_known(commands, found_at):
     """Set known for each word of commands. found_at has the place and the value of
     each assignment of a variable with one, and whether it is the result of mktemp.
@@ -1249,7 +1256,7 @@ def mark_known(commands, found_at):
 
     def changes(name):
         # A word such as -aD has the name behind the letter of an option.
-        named = r"(?<![\w-])%s(?!\w)|^-\w*[apvV]%s$" % (name, name)
+        named = r"(?<![\w-])%s(?!\w)|^-\w*[apvV]%s$" % (re.escape(name), re.escape(name))
         return any(re.search(named, value) for value in changing)
 
     if changing is None or changes("IFS"):
@@ -1269,6 +1276,9 @@ def mark_known(commands, found_at):
             # mktemp can fail, and its folder can have a blank.
             if made and not match[3] or blank and at in word.splits:
                 return False
+            # split_words does not split the value of ${x:?}.
+            if match[3] and at in word.splits and re.search(r"\s", word.texts.get(match[2], "")):
+                return False
         return True
 
     for name, (number, value, made) in found_at.items():
@@ -1286,7 +1296,7 @@ def mark_known(commands, found_at):
             value.texts[name] = patterns(unguarded(value))[0]
     for number, command in enumerate(commands):
         for word in command.words:
-            word.known = is_known(word, number)
+            word.known = is_known(word, number) and not joins_name(word)
 
 
 def split_words(word):
@@ -1554,10 +1564,10 @@ DEVICE = re.compile(r"/dev/(null|zero|full|tty|stdout|stderr|fd/[012])")
 # test runs each builtin of bash with each option.
 DUMPS = {
     "set": re.compile("(?!)"),
-    "printenv": re.compile("-0+|--n(u(ll?)?)?"),
-    "export": re.compile("-[np]+"),
-    "declare": re.compile(r"[-+][gGIpx]+"),
-    "typeset": re.compile(r"[-+][gGIpx]+"),
+    "printenv": re.compile("-0+|--(n(u(ll?)?)?)?"),
+    "export": re.compile("-[np]+|--"),
+    "declare": re.compile(r"[-+][gGIpx]+|--"),
+    "typeset": re.compile(r"[-+][gGIpx]+|--"),
 }
 # The programs that get a dump in a pipe and write no file, next to ONLY_READ and
 # sort with no -o.
@@ -2417,7 +2427,18 @@ def unguarded(word):
     return word
 
 
-def check_recursive(words, behind):
+# The options of shopt, and the variable, that change which files a glob names.
+GLOB_OPTIONS = re.compile("dotglob|globstar|nocaseglob|GLOBIGNORE(=.*)?", re.S)
+
+
+def changes_globs(commands):
+    """Report whether a command of commands can change which files a glob names."""
+    return (any(GLOB_OPTIONS.fullmatch(w.value) for c in commands for w in c.assigned + c.words)
+            or any(words and name_of(words[0]) == "shopt" and any(w.built for w in words)
+                   for c in commands for words, _ in unwrap(c.words)))
+
+
+def check_recursive(words, behind, globs_change):
     """Refuse a recursive rm of words when the call does not say which paths go, or
     when one of them can hold more than the member made. behind is true when
     another program starts rm."""
@@ -2437,6 +2458,9 @@ def check_recursive(words, behind):
             raise path_refusal(word, "has .. behind the result of `mktemp`. Write the path out")
         if word.bare.startswith("~") or not all(path.startswith("/") for path in paths):
             raise path_refusal(word, "is no absolute path. Write each path in full")
+        if globs_change and any(map(has_glob, paths)):
+            raise path_refusal(word, "has a glob, and the call changes which files a glob names, as with `dotglob` or "
+                               "`globstar`. Write the names out")
         for path in paths:
             check_wide(word, path)
 
@@ -2717,7 +2741,7 @@ class Call:
             if name == "rm":
                 removed = [unguarded(w) for w in removed]
                 if recursive(args):
-                    check_recursive(removed, in_find or "xargs" in wrappers)
+                    check_recursive(removed, in_find or "xargs" in wrappers, changes_globs(self.commands))
             if "xargs" in wrappers:
                 raise removal_refusal("xargs gives the paths when it runs")
             folder = self.removal_folder(command, words[0])

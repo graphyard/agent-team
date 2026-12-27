@@ -2323,8 +2323,12 @@ own place of the member, and none can hold more than the member made there
   `..` is behind it, because `TMPDIR` can name another folder than `/tmp`.
   `:?` takes away only this one reason, so a value from outside the call stays refused.
 - It is no broad path, no top of a repository and no `.git`, also below a temporary folder.
+- No brace adds to the name of a variable. bash expands braces first, so `$D{a,b}` is
+  `$Da` and `$Db`, and `"$D"{a,b}` is what the writer means.
 - A glob starts in a folder that is not broad, because other sessions have files in
-  `/tmp`, and it cannot name `..`.
+  `/tmp`, and it cannot name `..`. No command of the call changes which files a glob
+  names, as `shopt -s dotglob`, `shopt -s globstar` and `GLOBIGNORE=x` do. With
+  `dotglob`, `/tmp/x/clone/*` names the `.git` of a repository.
 
 A recursive `rm` behind `xargs` or `-exec` is refused, because the paths come when it
 runs. `TestGuardRecursiveRemovalAgreesWithBash` gives each way to build a path and each

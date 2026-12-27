@@ -567,8 +567,34 @@ func recursiveCases() []ownPlaceCase {
 	}
 }
 
-// TestGuardRecursiveRemoval checks the decision for each of recursiveCases. No
-// command runs.
+// recursiveWordCases are the forms that bash reads in another way than they look: it
+// splits a value at a blank, and expands braces and globs.
+func recursiveWordCases() []ownPlaceCase {
+	return []ownPlaceCase{
+		// Each of two values has a blank, and one is guarded.
+		{memberDev, `E=' {tmp}/x'; B='{tmp}/x {proj}/d'; rm -rf -- $E${B:?}`, ruleDestructive},
+		{memberDev, `E={tmp}/x; B=/a; rm -rf -- $E${B:?}`, pass},
+		// bash expands braces before variables: $D{a,b} is $Da and $Db.
+		{memberDev, `D={tmp}/x/; rm -rf $D{a,b}/*`, ruleDestructive},
+		{memberDev, `D={tmp}/x; rm -rf $D{,_old}/*`, ruleDestructive},
+		{memberDev, `D={tmp}/x/; rm -rf {$D,{tmp}/y/}a/*`, ruleDestructive},
+		{memberDev, `D={tmp}/x/; rm -rf {{tmp}/y/,$D}a/*`, ruleDestructive},
+		{memberDev, `D={tmp}/x/; rm -rf ${D}{a,b}/*`, pass},
+		{memberDev, `D={tmp}/x/; rm -rf "$D"{a,b}/*`, pass},
+		{memberDev, `D={tmp}/x; rm -rf $D/{a,b}/*`, pass},
+		// An option of the shell or GLOBIGNORE changes which files a glob names.
+		{memberDev, `shopt -s dotglob; rm -rf {tmp}/clone/*`, ruleDestructive},
+		{memberDev, `GLOBIGNORE=x; rm -rf {tmp}/clone/*`, ruleDestructive},
+		{memberDev, `shopt -s nocaseglob; rm -rf {tmp}/clone/.GI*`, ruleDestructive},
+		{memberDev, `shopt -s globstar; rm -rf {tmp}/**/sub`, ruleDestructive},
+		{memberDev, `o=dotglob; shopt -s $o; rm -rf {tmp}/clone/*`, ruleDestructive},
+		{memberDev, `shopt -s nullglob; rm -rf {own}/d/*`, pass},
+		{memberDev, `shopt -s dotglob; rm -rf {own}/d/sub`, pass},
+	}
+}
+
+// TestGuardRecursiveRemoval checks the decision for each of recursiveCases and of
+// recursiveWordCases. No command runs.
 func TestGuardRecursiveRemoval(t *testing.T) {
 	t.Parallel()
 	top := makeSharedLayout(t, t.TempDir())
@@ -576,11 +602,12 @@ func TestGuardRecursiveRemoval(t *testing.T) {
 	expand := strings.NewReplacer("{home}", "/nowhere/home", "{work}", top+"/work", "{tmp}", top+"/tmp",
 		"{tmpdir}", filepath.Dir(top), "{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn,
 		"{task}", top+"/work/"+taskOwn).Replace
-	compared := testutil.CountCases(t, 67)
+	cases := append(recursiveCases(), recursiveWordCases()...)
+	compared := testutil.CountCases(t, 83)
 	for member, cwd := range map[string]string{
 		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
 	} {
-		checkMemberCases(t, layoutGuard(t, top, member), member, recursiveCases(), top+cwd, expand, compared)
+		checkMemberCases(t, layoutGuard(t, top, member), member, cases, top+cwd, expand, compared)
 	}
 }
 
