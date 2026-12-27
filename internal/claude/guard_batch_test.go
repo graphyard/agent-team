@@ -30,13 +30,11 @@ import (
 // the limit raises an error here, so that one call that does not end fails its
 // case and not the others. Any error of main, also SystemExit, is the error of
 // the case, as a nonzero exit of the process is for a hook. The alarm that the
-// script sets when it loads is set again by each call. The constants of
+// script sets when it loads is off (see loadGuard), and each call sets it again.
+// The constants of
 // the script (MEMBER, SESSION, STATE) and the environment do not change between
 // calls, as they do not between two processes of one fixture.
-const batchProgram = `import contextlib, importlib.util, io, json, os, signal, sys
-spec = importlib.util.spec_from_file_location("guard", sys.argv[1])
-guard = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(guard)
+const batchProgram = loadGuard + `import contextlib, io, os
 inputs = json.load(sys.stdin)
 
 
