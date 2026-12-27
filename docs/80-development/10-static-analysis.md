@@ -403,6 +403,10 @@ CI does not run it again for a commit that the hook tested.
     - a call through the field, `taskclean.Hooks{Git: gitCommand}.Git(...)`;
     - `internal/gitcache` imported under another name;
     - a setup inside the function that is the value of `Hooks.Git`.
+  - The template of the guard tests in `internal/claude` uses the file for its
+    setup. The forms of git that run in a copy do not, because the tests examine
+    what git does. Their home folder sets `maintenance.autoDetach=false`, so that
+    a form waits for its maintenance. `TestGitTemplateMaintenance` checks both.
   - In each other package, no test checks that a setup uses this file.
   - `go test -trimpath` removes the path of the source, so git does not find the
     file, and `TestGitStartsNoMaintenance` fails.
