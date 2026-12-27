@@ -259,6 +259,7 @@ func TestPlanChangesNoRepository(t *testing.T) {
 	git(t, w.project, "config", "maintenance.autoDetach", "false")
 	git(t, w.project, "config", "protocol.file.allow", "always")
 	git(t, w.project, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", w.project+".git", "sub")
+	git(t, filepath.Join(w.project, "sub"), "config", "maintenance.autoDetach", "false")
 	git(t, w.project, "config", "fetch.recurseSubmodules", "true")
 	git(t, w.project+".git", "branch", "late", mainBranch)
 	git(t, w.project+".git", "tag", "late", mainBranch)
