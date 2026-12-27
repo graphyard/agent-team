@@ -387,6 +387,7 @@ CI does not run it again for a commit that the hook tested.
   git for the git commands of the tests. `git commit`, `git merge`, `git fetch`
   and `git push` else start it in the background, where it makes and removes
   `objects/maintenance.lock` while a test compares the files of the repository.
+  The file sets `maintenance.auto=false`, the setting that stops this process.
   `testutil.GitEnv` and the lists of the tools module name this file in
   `GIT_CONFIG_GLOBAL`. It is a file, because git does not give the settings of
   `GIT_CONFIG_COUNT` and of `git -c` to the process that receives a push.
