@@ -2327,9 +2327,22 @@ own place of the member, and none can hold more than the member made there
   `:?` takes away only this one reason, so a value from outside the call stays refused.
 - It is no broad path, no top of a repository and no `.git`, also below a temporary folder.
 - A glob starts in a folder that is not broad, because other sessions have files in
-  `/tmp`, and it cannot name `..`. No command of the call changes which files a glob
-  names, as `shopt -s dotglob`, `shopt -s globstar` and `GLOBIGNORE=x` do. With
-  `dotglob`, `/tmp/x/clone/*` names the `.git` of a repository.
+  `/tmp`, and it cannot name `..`. Nothing in the call can change which files a glob
+  names. With `dotglob`, `/tmp/x/clone/*` names the `.git` of a repository. So the call
+  has none of the words `dotglob`, `globstar`, `nocaseglob`, `globasciiranges` and
+  `GLOBIGNORE`, no `shopt` with a variable or a brace, and no command from the list above
+  that changes a variable without its name in plain sight, such as `source`. A glob with
+  `extglob` is refused, because the guard does not read it.
+  `TestGuardGlobSettingsAgreeWithBash` gives bash each option of `shopt` and `set`, and each
+  way to set `GLOBIGNORE`:
+
+  | Way to change what a glob names | It adds paths | A recursive `rm` with a glob |
+  |---|---|---|
+  | `shopt -s dotglob`, `globstar` or `nocaseglob`, and `shopt -u globasciiranges` | yes | refused |
+  | `shopt -s extglob`, for a glob such as `?(.)git` | yes | refused, also with no `shopt` |
+  | each other option of `shopt` and `set`, on or off | no | passes |
+  | `bash -O dotglob -c`, and `BASHOPTS=dotglob` for another bash | yes | refused as `shell` |
+  | `GLOBIGNORE` by an assignment, a builtin, a loop or arithmetic | yes | refused |
 
 A recursive `rm` behind `xargs` or `-exec` is refused, because the paths come when it
 runs. `TestGuardRecursiveRemovalAgreesWithBash` gives each way to build a path and each
@@ -2348,6 +2361,9 @@ each line in a worktree. `/tmp/x/clone` is the top of a repository):
   same call makes.
 - `mktemp() { echo "$PWD/../../briefs"; }; D=$(mktemp -d); rm -r -- "${D:?}"`: a function or
   a program that takes the name `mktemp`.
+
+The guard also does not see an option of the shell that the profile of the user sets, such
+as `dotglob`. This gap has no line in the list, because the call does not show it.
 
 **What rule 1 holds for and the guard does not check.** Operating rule 1 of the core also
 names commands that write over a file. The guard does not look at the path of `cp`, of a

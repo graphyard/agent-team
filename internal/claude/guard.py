@@ -107,7 +107,9 @@ class Command:
     readers holds the commands of the same call that get its output, each of them
     later in the call. assigned holds the assignments before its first word. lists
     names the lists of commands that hold it. sure is false when bash can skip it,
-    or runs it in another shell, although it runs its list.
+    or runs it in another shell, although it runs its list. text is the call that
+    holds it, and unsure is true when text can change a variable that it does not
+    name (see set_texts).
     """
 
     def __init__(self, scope):
@@ -115,6 +117,7 @@ class Command:
         self.words, self.redirects, self.assigned, self.readers = [], [], [], []
         self.lent = self.strays = False
         self.lists, self.sure = (), True
+        self.text, self.unsure = "", False
 
 
 # An index in an assignment, an index, a place or a name from a variable in ${ }, and an operator of [[ ]], where bash
@@ -1185,6 +1188,7 @@ def set_texts(commands, text, unsure):
     if not unsure and not re.search(r"(?<!\w)IFS(?!\w)", text):
         mark_known(commands, found_at)
     for command in commands:
+        command.text, command.unsure = text, unsure
         command.words = command.words[:1] + [part for word in command.words[1:] for part in split_words(word)]
 
 
@@ -2431,13 +2435,16 @@ def unguarded(word):
     return word
 
 
-# The options of shopt, and the variable, that change which files a glob names.
-GLOB_OPTIONS = re.compile("dotglob|globstar|nocaseglob|GLOBIGNORE(=.*)?", re.S)
+# The options of shopt, and the variable, that can make a glob name more files
+# (TestGuardGlobSettingsAgreeWithBash).
+GLOB_SETTINGS = re.compile("dotglob|globasciiranges|globstar|nocaseglob|GLOBIGNORE")
 
 
 def changes_globs(commands):
-    """Report whether a command of commands can change which files a glob names."""
-    return (any(GLOB_OPTIONS.fullmatch(w.value) for c in commands for w in c.assigned + c.words)
+    """Report whether a command of commands can change which files a glob names: the
+    call names a setting of globs, or it can change one that it does not show."""
+    texts = [commands[0].text] + [w.value for c in commands for w in c.words]
+    return (commands[0].unsure or any(map(GLOB_SETTINGS.search, texts)) or changing_words(commands) is None
             or any(words and name_of(words[0]) == "shopt" and any(w.built for w in words)
                    for c in commands for words, _ in unwrap(c.words)))
 
@@ -2468,8 +2475,9 @@ def check_recursive(args, words, behind, globs_change):
         if word.bare.startswith("~") or not all(path.startswith("/") for path in paths):
             raise path_refusal(word, "is no absolute path. Write each path in full")
         if globs_change and any(map(has_glob, paths)):
-            raise path_refusal(word, "has a glob, and the call changes which files a glob names, as with `dotglob` or "
-                               "`globstar`. Write the names out")
+            raise path_refusal(word, "has a glob, and another command of the call can change which files it names, as "
+                               "`shopt -s dotglob`, `GLOBIGNORE` and `source` can. Write the names out, or put the `rm` in "
+                               "a call of its own")
         for path in paths:
             check_wide(word, path)
 
