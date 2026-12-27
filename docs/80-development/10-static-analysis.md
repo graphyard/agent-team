@@ -395,21 +395,28 @@ CI does not run it again for a commit that the hook tested.
   - The setting is not in the configuration of a test repository, and a test does
     not give `testutil.GitEnv` to a git command of the product. Else
     `TestPlanChangesNoRepository` could not see that `agent-team task cleanup`
-    starts the maintenance. `TestSetupsUseTheGitOfTests` fails when a setup of
-    `internal/taskclean` uses the git command of the product.
+    starts the maintenance. The control of that test, a plain `git fetch` with
+    the git command of the product, then packs no objects and fails.
+  - `TestSetupsUseTheGitOfTests` fails when a setup of `internal/taskclean` uses
+    the git command of the product. It passes these forms, each a case of
+    `TestGitUses`:
+    - a call through the field, `taskclean.Hooks{Git: gitCommand}.Git(...)`;
+    - `internal/gitcache` imported under another name;
+    - a setup inside the function that is the value of `Hooks.Git`.
+  - In each other package, no test checks that a setup uses this file.
   - `go test -trimpath` removes the path of the source, so git does not find the
     file, and `TestGitStartsNoMaintenance` fails.
 - `TestTestsStartGitWithoutCallerVariables` in `internal/tools` reads the syntax
   of each function of a test file or of `internal/testutil`. A function starts
   git here when it calls `exec.Command` or `exec.CommandContext` with the
   program written as `"git"`. The sources of an environment are
-  `testutil.GitEnv`, `testutil.WithoutGitVars`, `childEnv` and `scriptEnv`. For
-  each such start, the function needs one value for an `Env` field that is a
-  call of a source, a list written in the function, a variable that `:=` or `=`
-  set to one of these, or an `append` to one of them. The test also fails when a
-  function that starts git, or a source, calls `Environ` outside the arguments
-  of a source. It trusts the names of the sources and the lists. It passes at
-  least these forms, each a case of `TestGitStartsPasses`:
+  `testutil.GitEnv`, `testutil.WithoutGitVars`, `childEnv`, `gitFormEnv` and
+  `scriptEnv`. For each such start, the function needs one value for an `Env`
+  field that is a call of a source, a list written in the function, a variable
+  that `:=` or `=` set to one of these, or an `append` to one of them. The test
+  also fails when a function that starts git, or a source, calls `Environ`
+  outside the arguments of a source. It trusts the names of the sources and the
+  lists. It passes at least these forms, each a case of `TestGitStartsPasses`:
   - the program `git` from a shell or a variable, or as a path;
   - `os/exec` imported under another name;
   - an `exec.Cmd` written as a literal, and a start at package level;

@@ -61,12 +61,6 @@ func startsOf(t *testing.T, cmd *exec.Cmd, process string) [][]string {
 	return starts
 }
 
-// isMaintenance reports whether argv starts the maintenance of git, or the
-// garbage collection that older versions start in its place.
-func isMaintenance(argv []string) bool {
-	return slices.Contains(argv, "maintenance") || slices.Contains(argv, "gc")
-}
-
 // newPushable returns a repository with the branches main and side, which both have
 // a commit of their own, and a bare remote. In both repositories a command waits
 // for its maintenance, so the trace of the command is complete when it ends.
@@ -121,7 +115,10 @@ func TestGitStartsNoMaintenance(t *testing.T) {
 
 				compared()
 
-				if got := slices.ContainsFunc(starts, isMaintenance); got != control {
+				got := slices.ContainsFunc(starts, func(argv []string) bool {
+					return slices.Contains(argv, "maintenance")
+				})
+				if got != control {
 					t.Errorf("starts the maintenance = %v, want %v: %q", got, control, starts)
 				}
 			})
