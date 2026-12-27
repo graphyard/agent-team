@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -75,7 +76,11 @@ func configForms() []string {
 // a home folder, all below dir. It also has another repository, an empty folder,
 // and a folder with a git config that names a template. Each form runs in a copy
 // of it.
-type gitTemplate struct{ dir string }
+type gitTemplate struct {
+	dir string
+	// trace is a folder with the trace of the git commands that made the template.
+	trace string
+}
 
 // gitFormEnv returns the environment of git in the copy at dir, with the
 // programs of testdata/programs, which run a command or write a file. Its crontab
@@ -91,12 +96,14 @@ func gitFormEnv(t *testing.T, dir string) []string {
 
 func newGitTemplate(t *testing.T) gitTemplate {
 	t.Helper()
-	dir := t.TempDir()
+	dir, trace := t.TempDir(), t.TempDir()
 	mkdirs(t, filepath.Join(dir, "home"), filepath.Join(dir, "template", "hooks"),
 		filepath.Join(dir, "repo", "docs"), filepath.Join(dir, "sub"), filepath.Join(dir, "fresh"),
 		filepath.Join(dir, "over", "git"), filepath.Join(dir, "other", "docs"))
 	for path, text := range map[string]string{
-		"repo/f.cfg": "[a]\n\tb = v\n", "repo/docs/x": "x\n", "other/docs/x": "x\n",
+		// A form that starts the automatic maintenance waits for it. The setup does not read this file.
+		"home/.gitconfig": "[g]\n\tx = v\n[maintenance]\n\tautoDetach = false\n",
+		"repo/f.cfg":      "[a]\n\tb = v\n", "repo/docs/x": "x\n", "other/docs/x": "x\n",
 		"template/hooks/post-checkout": "exit 0\n",
 		"repo/write.py":                "import os, sys\nopen(os.path.expanduser(sys.argv[1]), 'w').write('x')\n",
 		"over/.gitconfig":              "[init]\n\ttemplateDir = " + filepath.Join(dir, "template") + "\n",
@@ -106,7 +113,9 @@ func newGitTemplate(t *testing.T) gitTemplate {
 	}
 	git := func(folder string, args ...string) {
 		cmd := exec.CommandContext(t.Context(), "git", args...) //nolint:gosec // G204: git on folders of the test
-		cmd.Dir, cmd.Env = filepath.Join(dir, folder), append(gitFormEnv(t, dir), "GIT_TEMPLATE_DIR=")
+		cmd.Dir, cmd.Env = filepath.Join(dir, folder), append(testutil.GitEnv(),
+			"HOME="+filepath.Join(dir, "home"), "XDG_CONFIG_HOME=", "GIT_ALLOW_PROTOCOL=file", "GIT_TEMPLATE_DIR=",
+			"GIT_TRACE2_EVENT="+trace)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("git %q: %v\n%s", args, err, out)
@@ -131,11 +140,10 @@ func newGitTemplate(t *testing.T) gitTemplate {
 	for _, key := range []string{"user.name", "a.b", "a.c", "a.d", "old.x", "old2.x", "gone.x", "gone2.x"} {
 		git("repo", "config", key, "v")
 	}
-	git("repo", "config", "--global", "g.x", "v")
 	git("repo", "config", "extensions.worktreeConfig", "true")
 	git("repo", "branch", "-q", "--track", "follows", "origin/main")
 	git("repo", "worktree", "add", "-q", "-b", "wt", filepath.Join(dir, "tree"))
-	return gitTemplate{dir}
+	return gitTemplate{dir, trace}
 }
 
 // copy returns a copy of the template. The files that hold its path get the
@@ -245,6 +253,63 @@ func (g gitTemplate) decisions(t *testing.T, guard guardHook, forms []string) []
 		}
 	}
 	return decisions
+}
+
+// gitStart is the line of a trace with the arguments of a git process.
+var gitStart = regexp.MustCompile(`"event":"start".*"argv":\[(.*)\]`)
+
+// gitStarts returns the arguments of each git process that wrote a file in the
+// folder trace and that has the argument arg.
+func gitStarts(t *testing.T, trace, arg string) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(trace, "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var starts []string
+	for _, file := range files {
+		data, err := os.ReadFile(file) //nolint:gosec // G304: a file of the test
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := gitStart.FindSubmatch(data)
+		if len(found) == 2 && strings.Contains(string(found[1]), `"`+arg+`"`) {
+			starts = append(starts, string(found[1]))
+		}
+	}
+	return starts
+}
+
+// TestGitTemplateMaintenance asks git which processes it starts. The setup of a
+// template starts no automatic maintenance, and a form waits for it. So nothing
+// changes a repository while a test copies, reads or removes it.
+func TestGitTemplateMaintenance(t *testing.T) {
+	t.Parallel()
+	template := newGitTemplate(t)
+	compared := testutil.CountCases(t, 7)
+	for arg, want := range map[string]int{"commit": 3, "git-receive-pack": 1, "maintenance": 0} {
+		compared()
+		if starts := gitStarts(t, template.trace, arg); len(starts) != want {
+			t.Errorf("the setup starts %q with %s, want %d", starts, arg, want)
+		}
+	}
+	for _, form := range []string{
+		"git commit -q --allow-empty -m x", "git fetch -q", "git push -q origin HEAD:new",
+		"git init -q ../new && git -C ../new commit -q --allow-empty -m x",
+	} {
+		t.Run(form, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			dir, trace := template.copy(t), t.TempDir()
+			template.run(t, dir, "export GIT_TRACE2_EVENT='"+trace+"'; "+form)
+			if len(gitStarts(t, trace, "maintenance")) == 0 {
+				t.Error("the form starts no maintenance, so the test compares nothing")
+			}
+			if starts := gitStarts(t, trace, "--detach"); len(starts) != 0 {
+				t.Errorf("git does not wait for %q", starts)
+			}
+		})
+	}
 }
 
 // TestGuardGitConfigAgreesWithGit runs many forms of git in a linked worktree
