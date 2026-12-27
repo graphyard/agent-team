@@ -395,7 +395,8 @@ CI does not run it again for a commit that the hook tested.
   - The setting is not in the configuration of a test repository, and a test does
     not give `testutil.GitEnv` to a git command of the product. Else
     `TestPlanChangesNoRepository` could not see that `agent-team task cleanup`
-    starts the maintenance.
+    starts the maintenance. `TestSetupsUseTheGitOfTests` fails when a setup of
+    `internal/taskclean` uses the git command of the product.
   - `go test -trimpath` removes the path of the source, so git does not find the
     file, and `TestGitStartsNoMaintenance` fails.
 - `TestTestsStartGitWithoutCallerVariables` in `internal/tools` reads the syntax
