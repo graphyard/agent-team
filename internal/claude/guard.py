@@ -1246,10 +1246,9 @@ def tests_name(args):
 
 def joins_name(word):
     """Report whether a brace of word adds to the name of a variable: bash expands
-    braces first, so $D{a,b} is $Da and $Db, and {$,x}D is $D and xD."""
-    parts = [(text if kind != UNKNOWN or at in word.splits else "", kind not in ("\0", UNKNOWN))
-             for at, (text, kind) in enumerate(word.parts)]
-    for found in brace_words(parts):
+    braces first, so $D{a,b} is $Da and $Db, and {$,x}D is $D and xD. A quoted part
+    follows each expansion in quotes, so its name ends there."""
+    for found in brace_words([(text, kind not in ("\0", UNKNOWN)) for text, kind in word.parts]):
         for (text, plain), (after, after_plain) in zip(found, found[1:]):
             longer = after == UNKNOWN or after_plain and re.match(r"\w", after)
             if plain and text == "$" or longer and re.fullmatch(r"\$\w+", text):
