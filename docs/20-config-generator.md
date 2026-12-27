@@ -2331,17 +2331,16 @@ own place of the member, and none can hold more than the member made there
 - A glob starts in a folder that is not broad, because other sessions have files in
   `/tmp`, and it cannot name `..`. Nothing in the call can change which files a glob
   names. With `dotglob`, `/tmp/x/clone/*` names the `.git` of a repository. So the call
-  has none of the words `dotglob`, `globstar`, `nocaseglob`, `globasciiranges` and
-  `GLOBIGNORE`, no `shopt` with a variable or a brace, and no command from the list above
-  that changes a variable without its name in plain sight, such as `source`. A glob with
-  `extglob` is refused, because the guard does not read it.
+  names no setting that the table refuses, and it has no `shopt` with a variable or a brace
+  and no command from the list above that changes a variable without its name in plain
+  sight, such as `source`.
   `TestGuardGlobSettingsAgreeWithBash` gives bash each option of `shopt` and `set`, and each
   way to set `GLOBIGNORE`:
 
   | Way to change what a glob names | It adds paths | A recursive `rm` with a glob |
   |---|---|---|
   | `shopt -s dotglob`, `globstar` or `nocaseglob`, and `shopt -u globasciiranges` | yes | refused |
-  | `shopt -s extglob`, for a glob such as `?(.)git` | yes | refused, also with no `shopt` |
+  | `shopt -s extglob`, for a glob such as `?(.)git` | yes | refused, also with no `shopt`, because the guard does not read such a glob |
   | each other option of `shopt` and `set`, on or off | no | passes |
   | `bash -O dotglob -c`, and `BASHOPTS=dotglob` for another bash | yes | refused as `shell` |
   | `GLOBIGNORE` by an assignment, a builtin, a loop or arithmetic | yes | refused |

@@ -175,9 +175,9 @@ class Command:
     readers holds the commands of the same call that get its output, each of them
     later in the call. assigned holds the assignments before its first word. lists
     names the lists of commands that hold it. sure is false when bash can skip it,
-    or runs it in another shell, although it runs its list. text is the call that
-    holds it, and unsure is true when text can change a variable that it does not
-    name (see set_texts).
+    or runs it in another shell, although it runs its list. globs is true when
+    the text of its call names a setting of globs, or can change a variable that it
+    does not name (see set_texts).
     """
 
     def __init__(self, scope):
@@ -185,7 +185,7 @@ class Command:
         self.words, self.redirects, self.assigned, self.readers = [], [], [], []
         self.lent = self.strays = False
         self.lists, self.sure = (), True
-        self.text, self.unsure = "", False
+        self.globs = False
 
 
 # An index in an assignment, an index, a place or a name from a variable in ${ }, and an operator of [[ ]], where bash
@@ -1255,8 +1255,9 @@ def set_texts(commands, text, unsure):
             found_at[name] = number, value, bool(made)
     if not unsure and not re.search(r"(?<!\w)IFS(?!\w)", text):
         mark_known(commands, found_at)
+    globs = unsure or bool(GLOB_SETTINGS.search(text))
     for command in commands:
-        command.text, command.unsure = text, unsure
+        command.globs = globs
         command.words = command.words[:1] + [part for word in command.words[1:] for part in split_words(word)]
 
 
@@ -2508,13 +2509,14 @@ def unguarded(word):
 GLOB_SETTINGS = re.compile("dotglob|globasciiranges|globstar|nocaseglob|GLOBIGNORE")
 
 
-def changes_globs(commands):
+def changes_globs(commands, readings):
     """Report whether a command of commands can change which files a glob names: the
-    call names a setting of globs, or it can change one that it does not show."""
-    texts = [commands[0].text] + [w.value for c in commands for w in c.words]
-    return (commands[0].unsure or any(map(GLOB_SETTINGS.search, texts)) or changing_words(commands) is None
+    call names a setting of globs, or it can change one that it does not show.
+    readings has the readings of each command (see Call)."""
+    return (any(c.globs or any(GLOB_SETTINGS.search(w.value) for w in c.words) for c in commands)
+            or changing_words(commands) is None
             or any(words and name_of(words[0]) == "shopt" and any(w.built for w in words)
-                   for c in commands for words, _ in unwrap(c.words)))
+                   for c in commands for words, _ in readings[id(c)]))
 
 
 def check_recursive(args, words, behind, globs_change):
@@ -2530,7 +2532,7 @@ def check_recursive(args, words, behind, globs_change):
             raise path_refusal(word.whole, "has a variable or a substitution outside double quotes, so it can give other paths than "
                                "you see. Write it in quotes, as in `rm -r -- \"${D:?}\"/x`")
     for word in words:
-        paths = split_patterns(word)
+        paths = patterns(word)
         if not word.known or any(UNKNOWN in path for path in paths):
             raise Refusal("destructive", "the guard cannot know the path '%s': its value can be empty. Write the path out, or "
                           "set the variable before, one time, with `NAME=<text>` as a command of its own. For a folder of "
@@ -2724,6 +2726,10 @@ class Call:
     def filed(self):
         return filed_commands(self.commands)
 
+    @functools.cached_property
+    def globs_change(self):
+        return changes_globs(self.commands, self.readings)
+
     def cd_words(self, command):
         return next((words for words, _ in self.readings[id(command)] if words and words[0].value in CD), None)
 
@@ -2826,7 +2832,7 @@ class Call:
             if name == "rm":
                 removed = [unguarded(w) for w in removed]
                 if recursive(args):
-                    check_recursive(args, removed, in_find or "xargs" in wrappers, changes_globs(self.commands))
+                    check_recursive(args, removed, in_find or "xargs" in wrappers, self.globs_change)
             for word in args:
                 if joins_name(word.whole):
                     raise removal_refusal("the guard cannot know the path '%s': bash expands braces before variables, so "

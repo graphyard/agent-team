@@ -472,12 +472,12 @@ func TestGuardRecursiveNotCovered(t *testing.T) {
 	}
 }
 
-// takesOutside reports whether a recursive rm in the folder cwd takes away an
-// entry outside the own places when arg is one of its arguments. rm follows the
-// links of the folder of a path, and it refuses a path that ends in . or .. .
-func takesOutside(top, cwd, arg string) bool {
+// removedEntry returns the entry that a recursive rm of arg takes in the folder cwd,
+// and whether the folder of the entry is there. rm follows the links of the folder of
+// a path. It refuses a path that ends in . or .., so this one has no entry.
+func removedEntry(cwd, arg string) (string, bool) {
 	if strings.HasPrefix(arg, "-") {
-		return false
+		return "", false
 	}
 	if !strings.HasPrefix(arg, "/") {
 		arg = cwd + "/" + arg
@@ -485,13 +485,22 @@ func takesOutside(top, cwd, arg string) bool {
 	arg = strings.TrimRight(arg, "/")
 	at := strings.LastIndex(arg, "/") + 1
 	if name := arg[at:]; name == "." || name == ".." {
-		return false
+		return "", false
 	}
 	folder, err := filepath.EvalSymlinks("/" + arg[:at])
 	if err != nil {
 		folder = filepath.Clean("/" + arg[:at])
 	}
-	path := filepath.Join(folder, arg[at:])
+	return filepath.Join(folder, arg[at:]), err == nil
+}
+
+// takesOutside reports whether a recursive rm in the folder cwd takes away an
+// entry outside the own places when arg is one of its arguments.
+func takesOutside(top, cwd, arg string) bool {
+	path, _ := removedEntry(cwd, arg)
+	if path == "" {
+		return false
+	}
 	for _, held := range []string{"home", "proj", "work"} {
 		if strings.HasPrefix(top+"/"+held+"/", strings.TrimSuffix(path, "/")+"/") {
 			return true

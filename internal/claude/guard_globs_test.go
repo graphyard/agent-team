@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -30,10 +29,7 @@ func globOptions(t *testing.T) []string {
 // with no builtin. bash decides which ones change a glob.
 func globVariables(t *testing.T) []string {
 	t.Helper()
-	ways := slices.Concat(builtinChanges(t), otherChanges())
-	for i, way := range ways {
-		ways[i] = strings.ReplaceAll(way, "{w}", "GLOBIGNORE")
-	}
+	ways := expandAll(slices.Concat(builtinChanges(t), otherChanges()), "{w}", "GLOBIGNORE")
 	return append(ways, "GLOBIGNORE=", "GLOBIGNORE=x true", "BASHOPTS=dotglob", "f() { local GLOBIGNORE=x; }; f")
 }
 
@@ -85,14 +81,9 @@ func TestGuardGlobSettingsAgreeWithBash(t *testing.T) {
 	for _, setting := range slices.Concat(options, globVariables(t)) {
 		forms = append(forms, setting+"\nrm -r {g}")
 	}
-	calls := make([]string, 0, len(globs)*len(forms))
-	for _, form := range forms {
-		for _, glob := range globs {
-			calls = append(calls, strings.ReplaceAll(form, "{g}", glob))
-		}
-	}
+	calls := expandAll(forms, "{g}", globs...)
 	cwd := filepath.Join(top, "work", treeOwn)
-	decisions := commandDecisions(t, layoutGuard(t, top, memberDev), cwd, strings.TrimSpace, calls)
+	decisions := splitDecisions(t, layoutGuard(t, top, memberDev), cwd, calls)
 	found := removalArguments(t, calls, cwd, top+"/home")
 	adding := map[string]bool{}
 	for i, args := range found {

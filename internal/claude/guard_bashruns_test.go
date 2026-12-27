@@ -103,12 +103,17 @@ func (b *bashFixture) expand(form string) string {
 // rm and no real git can run.
 func recorderPath(t *testing.T) string {
 	t.Helper()
+	recorder := testutil.Testdata(t, "recorder.sh")
+	targets := map[string]string{"rm": recorder, keyGit: recorder, envProgram: recorder}
+	return programPath(t, targets, "cat", "mktemp", "nice")
+}
+
+// programPath returns a folder for PATH. It holds the names of targets, each a link to
+// its target, and the programs of the machine with the other names.
+func programPath(t *testing.T, targets map[string]string, names ...string) string {
+	t.Helper()
 	bin := t.TempDir()
-	targets := map[string]string{}
-	for _, name := range []string{"rm", keyGit, envProgram} {
-		targets[name] = testutil.Testdata(t, "recorder.sh")
-	}
-	for _, name := range []string{"cat", "mktemp", "nice"} {
+	for _, name := range names {
 		path, err := exec.LookPath(name)
 		if err != nil {
 			t.Fatal(err)

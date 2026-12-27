@@ -75,7 +75,7 @@ func wordSettings() []string {
 // randomRemoval returns a call with one recursive rm. Only the numbers of dice decide,
 // so a seed gives the same calls on each system.
 func randomRemoval(dice *rand.Rand) string {
-	pick := func(from []string) string { return from[dice.IntN(len(from))] }
+	pick := (&callMaker{dice: dice}).pick
 	var call []string
 	starts := wordStarts()
 	if dice.IntN(8) == 0 {
@@ -106,26 +106,9 @@ export -f rm
 . "$1"
 printf '%s\0' =end=`
 
-// removalPath returns a folder for PATH with only bash and env, so a call runs no other
-// program.
-func removalPath(t *testing.T) string {
-	t.Helper()
-	bin := t.TempDir()
-	for _, name := range []string{"bash", envProgram} {
-		path, err := exec.LookPath(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		err = os.Symlink(path, filepath.Join(bin, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	return bin
-}
-
 // removalArguments returns the arguments that bash gives the rm of each of calls, in
-// the folder cwd. A call that bash cannot read has none.
+// the folder cwd. A call that bash cannot read has none. Only bash and env are on the
+// path, so a call runs no other program.
 func removalArguments(t *testing.T, calls []string, cwd, home string) [][]string {
 	t.Helper()
 	var script strings.Builder
@@ -136,7 +119,8 @@ func removalArguments(t *testing.T, calls []string, cwd, home string) [][]string
 	writeFile(t, file, script.String())
 	//nolint:gosec // G204: the calls of the test, with a function in the place of rm
 	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", removalDriver, "bash", file)
-	bash.Dir, bash.Env = cwd, []string{"PATH=" + removalPath(t), "HOME=" + home, "LANG=en_US.UTF-8"}
+	path := programPath(t, map[string]string{}, "bash", envProgram)
+	bash.Dir, bash.Env = cwd, []string{"PATH=" + path, "HOME=" + home, "LANG=en_US.UTF-8"}
 	out, err := bash.Output()
 	if err != nil {
 		t.Fatal(err)
@@ -180,16 +164,8 @@ func takesForeign(top, cwd, arg string) bool {
 	if takesOutside(top, cwd, arg) && !inOtherWorktree(top, arg) {
 		return true
 	}
-	if !filepath.IsAbs(arg) {
-		arg = cwd + "/" + arg
-	}
-	arg = strings.TrimRight(arg, "/")
-	folder, err := filepath.EvalSymlinks(filepath.Dir(arg))
-	if strings.HasSuffix(arg, "/.") || strings.HasSuffix(arg, "/..") || err != nil {
-		return false // rm refuses the first two, and finds no file for the other.
-	}
-	path := filepath.Join(folder, filepath.Base(arg))
-	return exists(path) && (exists(filepath.Join(path, dotGit)) || strings.Contains(path+"/", "/.git/"))
+	path, found := removedEntry(cwd, arg)
+	return found && exists(path) && (exists(filepath.Join(path, dotGit)) || strings.Contains(path+"/", "/.git/"))
 }
 
 // TestTakesForeign gives takesForeign paths that it must not excuse, and own ones.
@@ -254,7 +230,7 @@ func TestGuardRandomWordsOfRemoval(t *testing.T) {
 	for i, call := range calls {
 		calls[i] = expand(call)
 	}
-	decisions := commandDecisions(t, layoutGuard(t, top, memberDev), cwd, strings.TrimSpace, calls, "HOME="+top+"/home")
+	decisions := splitDecisions(t, layoutGuard(t, top, memberDev), cwd, calls, "HOME="+top+"/home")
 	compared, harm, holes := 0, 0, 0
 	for i, args := range removalArguments(t, calls, cwd, top+"/home") {
 		compared++

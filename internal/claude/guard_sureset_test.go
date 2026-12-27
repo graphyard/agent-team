@@ -131,14 +131,19 @@ func recorded(t *testing.T, forms []string) [][]string {
 func manyDecisions(t *testing.T, commands []string) []string {
 	t.Helper()
 	f := newGuardFixture(t)
-	g := newGuardHook(t, f, memberDev)
+	return splitDecisions(t, newGuardHook(t, f, memberDev), f.worktree, commands)
+}
+
+// splitDecisions is commandDecisions of g in the folder cwd, with formShells processes.
+func splitDecisions(t *testing.T, g guardHook, cwd string, commands []string, extraEnv ...string) []string {
+	t.Helper()
 	found := make([]string, len(commands))
 	size := len(commands)/formShells + 1
 	var group sync.WaitGroup
 	for start := 0; start < len(commands); start += size {
 		end := min(start+size, len(commands))
 		group.Go(func() {
-			copy(found[start:end], commandDecisions(t, g, f.worktree, strings.TrimSpace, commands[start:end]))
+			copy(found[start:end], commandDecisions(t, g, cwd, strings.TrimSpace, commands[start:end], extraEnv...))
 		})
 	}
 	group.Wait()
