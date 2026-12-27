@@ -628,6 +628,8 @@ func recursiveWordCases() []ownPlaceCase {
 		{memberDev, `D={tmp}/x/; rm -rf ${D}{a,b}/*`, ruleDestructive},
 		{memberDev, `D={tmp}/x/; rm -rf "$D"{a,b}/*`, pass},
 		{memberDev, `D={tmp}/x; rm -rf "$D"/{a,b}/*`, pass},
+		{memberDev, `rm -rf {tmp}/{x},../proj}`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/{x},clone}`, ruleDestructive},
 		// An option of the shell or GLOBIGNORE changes which files a glob names.
 		{memberDev, `shopt -s dotglob; rm -rf {tmp}/clone/*`, ruleDestructive},
 		{memberDev, `GLOBIGNORE=x; rm -rf {tmp}/clone/*`, ruleDestructive},
@@ -649,7 +651,7 @@ func TestGuardRecursiveRemoval(t *testing.T) {
 		"{tmpdir}", filepath.Dir(top), "{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn,
 		"{task}", top+"/work/"+taskOwn).Replace
 	cases := append(recursiveCases(), recursiveWordCases()...)
-	compared := testutil.CountCases(t, 104)
+	compared := testutil.CountCases(t, 106)
 	for member, cwd := range map[string]string{
 		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
 	} {

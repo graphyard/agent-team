@@ -790,6 +790,11 @@ func bracedNameCases() []ownPlaceCase {
 		{memberDev, `D={tmp}/x/; echo $D{a,b}; rm -f {tmp}/x/a`, pass},
 		{memberDev, `rm -f {tmp}/a$ {tmp}/{a,b}`, pass},
 		{memberDev, `rm -f {tmp}/'$'{a,b}`, pass},
+		// bash closes a brace only at a } behind a comma.
+		{memberDev, `rm -f {tmp}/{x},../proj/f}`, ruleRemoval},
+		{memberDev, `mv {tmp}/{x},../proj/f} {own}/x`, ruleRemoval},
+		{memberDev, `rm -f {own}/.claude/{x},settings.json}`, ruleProtected},
+		{memberDev, `rm -f {tmp}/{x},y}`, pass},
 	}
 }
 
@@ -801,7 +806,7 @@ func TestGuardRemovalOfBuiltPath(t *testing.T) {
 	makeLayout(t, top)
 	expand := strings.NewReplacer("{work}", top+"/work", "{tmp}", top+"/tmp", "{proj}", top+"/proj",
 		"{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn, "{home}", "/nowhere/home").Replace
-	compared := testutil.CountCases(t, 97)
+	compared := testutil.CountCases(t, 101)
 	for _, member := range []string{memberDev, memberLead, memberSolo} {
 		guard := layoutGuard(t, top, member)
 		cases := slices.Concat(builtPathCases(), guardedPathCases(), bracedNameCases())

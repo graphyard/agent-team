@@ -152,7 +152,7 @@ class Word:
         self.parts, self.texts = parts, texts
         glob = "*" in bare or "?" in bare or "]" in bare[bare.find("[") + 1:] and "[" in bare
         self.known, self.whole = not expanded, self
-        self.built = expanded or glob or bool(re.search(r"\{[^{}]*(,|\.\.)[^{}]*\}", bare))
+        self.built = expanded or glob or "{" in bare and first_brace([(char, char != "\0") for char in bare]) is not None
 
     def keyword(self):
         return self.value if not self.quoted else None
@@ -1082,6 +1082,7 @@ QUOTED_GLOB = re.compile(r"\[([*?\[])\]")
 BRACKET = re.compile(r"\[[!^]?\]?(?:\[([:.=])[^/]*?\1\]|[^\]/])*\]")
 SIMPLE_BRACKET = re.compile(r"\[!?\w(?:[\w.]|-(?=\w))*\]", re.A)
 MAX_WORDS = 1000
+MAX_STEPS = 1000000
 # The most characters of a path that the system opens (PATH_MAX of Linux).
 MAX_PATH = 4096
 
@@ -1154,35 +1155,45 @@ def characters(parts, texts, defaults):
     return chars
 
 
+def first_brace(chars):
+    """Return the places of the first { of chars that starts a brace expansion, of its commas, and of its }, or None. As
+    in bash, a } before a comma or a .. does not close it, a { with no such } is text, and so is {} at the start."""
+    steps = 0
+    for start in [at for at, char in enumerate(chars) if char == ("{", True)]:
+        if start == 0 and chars[1:2] == [("}", True)]:
+            continue
+        depth, commas, dots = 0, [], False
+        for at in range(start + 1, len(chars)):
+            char, plain = chars[at]
+            if not plain:
+                continue
+            if char == "}" and depth == 0 and (commas or dots):
+                return start, commas, at
+            depth += (char == "{") - (char == "}" and depth > 0)
+            if depth == 0 and char == ",":
+                commas.append(at)
+            dots = dots or depth == 0 and chars[at:at + 2] == [(".", True)] * 2 and chars[at + 2:at + 3] != [("}", True)]
+        steps += len(chars) - start
+        if steps > MAX_STEPS:
+            raise unreadable("it has too many open braces")
+    return None
+
+
 def brace_words(chars):
     """Return the words that the braces of chars give. chars holds pairs of a
     character and whether it is unquoted."""
-    depth, start, commas = 0, 0, []
-    for at, (char, plain) in enumerate(chars):
-        if not plain or char not in "{,}":
-            continue
-        if char == "{":
-            if depth == 0:
-                start, commas = at, []
-            depth += 1
-        elif char == "," and depth == 1:
-            commas.append(at)
-        elif char == "}" and depth > 0:
-            depth -= 1
-            if depth:
-                continue
-            if commas:
-                ends = [start] + commas + [at]
-                middles = [w for a, b in zip(ends, ends[1:]) for w in brace_words(chars[a + 1:b])]
-            elif ".." in "".join(c for c, p in chars[start + 1:at] if p):
-                middles = [[(UNKNOWN, False)]]
-            else:
-                continue
-            tails = brace_words(chars[at + 1:])
-            if len(middles) * len(tails) > MAX_WORDS:
-                raise unreadable("its braces give too many words")
-            return [chars[:start] + middle + tail for middle in middles for tail in tails]
-    return [chars]
+    found = first_brace(chars)
+    if found is None:
+        return [chars]
+    start, commas, end = found
+    middles = [[(UNKNOWN, False)]]
+    if commas:
+        ends = [start] + commas + [end]
+        middles = [w for a, b in zip(ends, ends[1:]) for w in brace_words(chars[a + 1:b])]
+    tails = brace_words(chars[end + 1:])
+    if len(middles) * len(tails) > MAX_WORDS:
+        raise unreadable("its braces give too many words")
+    return [chars[:start] + middle + tail for middle in middles for tail in tails]
 
 
 def glob_pattern(tokens):
