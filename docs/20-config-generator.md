@@ -2578,7 +2578,10 @@ line that starts with a command, and many forms more, with a made-up secret):
 environment of a session can hold a login, and a file of it can go into an
 archive or a commit. The rule refuses `env` with no command, `printenv` with no
 name, `set` with no argument, and `export`, `declare` and `typeset` with no name,
-when the output reaches a file. It can do so in these ways:
+when the output reaches a file. An option of `declare` such as `-g` or `+a` leaves the
+output as it is, so the form counts. Without `-x`, an option such as `-r` or `-a` picks
+other variables, and `-f` and `-F` pick functions, so such a form passes
+(`TestGuardEnvironmentAttributesAgreeWithBash`). The output can reach a file in these ways:
 
 - a redirection of the command, or of a group or a loop around it;
 - an `exec >f` before it, or a descriptor such as `>&3`;

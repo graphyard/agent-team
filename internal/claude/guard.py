@@ -1579,14 +1579,13 @@ def writes_config(name, args):
 
 # The devices that keep nothing. Each other path is a file: /dev/shm holds files.
 DEVICE = re.compile(r"/dev/(null|zero|full|tty|stdout|stderr|fd/[012])")
-# The arguments with which a command prints each variable of the session. The
-# test runs each builtin of bash with each option.
+# The arguments with which a command prints each variable of the session, but for
+# declare and typeset (see dumps_environment). The test runs each builtin of bash with
+# each option.
 DUMPS = {
     "set": re.compile("(?!)"),
     "printenv": re.compile("-0+|--(n(u(ll?)?)?)?"),
     "export": re.compile("-[np]+|--"),
-    "declare": re.compile(r"[-+][gGIpx]+|--"),
-    "typeset": re.compile(r"[-+][gGIpx]+|--"),
 }
 # The programs that get a dump in a pipe and write no file, next to ONLY_READ and
 # sort with no -o.
@@ -1601,8 +1600,14 @@ def dumps_environment(command, words, wrappers):
         ignores = any(w.value == "-" or re.match("-[0v]*i", w.value) or long_option(w.value, "ignore-environment")
                       for w in command.words)
         return "env" in wrappers and not ignores
-    prints = DUMPS.get(name_of(words[0]))
-    return bool(prints) and all(prints.fullmatch(w.value) for w in words[1:])
+    name, args = name_of(words[0]), [w.value for w in words[1:]]
+    if name in ("declare", "typeset"):
+        # An option with + picks no variable. One with - picks those with its attribute, and -x those of the session.
+        given = "".join(arg[1:] for arg in args if arg[:1] == "-" and arg != "--")
+        return all(re.fullmatch("[-+][aAcfFgGiIlnprtux]+|--", arg) for arg in args) and not set("fF") & set(given) and (
+            "x" in given or not set("aAcilnrtu") & set(given))
+    prints = DUMPS.get(name)
+    return bool(prints) and all(prints.fullmatch(arg) for arg in args)
 
 
 # A command can read a pipe with many commands on its other side.
