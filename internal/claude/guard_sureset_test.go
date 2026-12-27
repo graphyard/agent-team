@@ -399,7 +399,8 @@ func splitName(name string) []string {
 }
 
 // commentedCalls returns each call of an assignment, a change of the variable
-// TREE and removal, with each choice of the operators, and a comment that ends in
+// TREE and removal, or a change of IFS and unquoted, with each choice of the operators,
+// and a comment that ends in
 // a backslash before one or more of the three commands.
 func commentedCalls(value, removal, unquoted string) []string {
 	var calls []string
@@ -430,7 +431,7 @@ func commentedCalls(value, removal, unquoted string) []string {
 // next line can change the variable, also when it splits the name.
 func TestGuardCommentsAgreeWithBash(t *testing.T) {
 	t.Parallel()
-	commands := commentedCalls("/tmp/x/d", `rm -r "$TREE/a"`, "rm -r $TREE/a")
+	commands := commentedCalls("/tmp/x/d", `rm -r "$TREE/a"`, "rm -f ${TREE:?}/a")
 	forms := commentedCalls(keptValue, `rec "$TREE"`, "rec $TREE")
 	checkSet(t, setCount{calls: 3024, lost: 1764, needless: 672}, commands, forms)
 }
@@ -463,7 +464,7 @@ func TestGuardContinuedLinesAgreeWithBash(t *testing.T) {
 				"T="+values[2]+"; TREE="+values[3]+"; rec ", "")
 		}
 	}
-	checkSet(t, setCount{calls: 2995, lost: 2539, passes: 88, needless: 256}, commands, forms)
+	checkSet(t, setCount{calls: 2995, lost: 2539, passes: 84, needless: 260}, commands, forms)
 }
 
 // splitOperators returns calls with one continued line inside an operator or the

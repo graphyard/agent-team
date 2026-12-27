@@ -344,10 +344,13 @@ func TestGuardNoRecord(t *testing.T) {
 // the call, and the text.
 const reasonCases = `
 developer | rm -r x | 'x' is no absolute path. Write each path in full
-developer | rm -r ~x~ | the guard cannot know the path
+developer | rm -r "~x~" | the guard cannot know the path
+developer | rm -r ~x~ | '~x~' has a variable or a substitution outside double quotes
 developer | rm -r "$D"/* | the path '$D/*': its value can be empty. Write the path out, or
 developer | rm -r "$D" | set the variable before, one time, with ~NAME=<text>~ as a command of its own
 developer | TAR_OPTIONS=-v tar -tf /tmp/a.tar | TAR_OPTIONS can give tar an option that removes files
+developer | D=/tmp/x; rm -r $D/a | '$D/a' has a variable or a substitution outside double quotes
+developer | D=/tmp/x; rm -r $D/a | Write it in quotes, as in ~rm -r -- "${D:?}"/x~
 developer | D=$(mktemp -d); rm -r "$D" | For a folder of ~mktemp -d~, write ~"${D:?}"~
 developer | D=$(mktemp -d); n=$((n+1)); rm -r -- "${D:?}" | Another command of the call can also change the variable
 developer | D=$(mktemp -d); [ $? -eq 0 ]; rm -r -- "${D:?}" | Quote the variable there, or put the ~rm~ in a call of
@@ -392,7 +395,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "{above}", filepath.Dir(f.work), "~", "`").Replace
-	compared := testutil.CountCases(t, 40)
+	compared := testutil.CountCases(t, 43)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))

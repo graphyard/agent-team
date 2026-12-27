@@ -1351,9 +1351,6 @@ def mark_known(commands, found_at):
             # mktemp can fail, and its folder can have a blank.
             if made and not match[3] or blank and at in word.splits:
                 return False
-            # split_words does not split the value of ${x:?}.
-            if match[3] and at in word.splits and re.search(r"\s", word.texts.get(match[2], "")):
-                return False
         return True
 
     for name, (number, value, made) in found_at.items():
@@ -1371,7 +1368,7 @@ def mark_known(commands, found_at):
             value.texts[name] = patterns(unguarded(value))[0]
     for number, command in enumerate(commands):
         for word in command.words:
-            word.known = is_known(word, number) and not joins_name(word)
+            word.known = is_known(word, number)
 
 
 def split_words(word):
@@ -2513,13 +2510,18 @@ def changes_globs(commands):
                    for c in commands for words, _ in unwrap(c.words)))
 
 
-def check_recursive(words, behind, globs_change):
-    """Refuse a recursive rm of words when the call does not say which paths go, or
-    when one of them can hold more than the member made. behind is true when
-    another program starts rm."""
+def check_recursive(args, words, behind, globs_change):
+    """Refuse a recursive rm with args, which takes away words, when the call does not
+    say which paths go, or when one of them can hold more than the member made. behind
+    is true when another program starts rm."""
     if behind:
         raise Refusal("destructive", "do not run a recursive rm behind another program: the paths come when it runs. "
                       "Write each path in full")
+    for word in args:
+        # bash splits the value there, and expands a glob in it.
+        if word.whole.splits or joins_name(word.whole):
+            raise path_refusal(word.whole, "has a variable or a substitution outside double quotes, so it can give other paths than "
+                               "you see. Write it in quotes, as in `rm -r -- \"${D:?}\"/x`")
     for word in words:
         paths = split_patterns(word)
         if not word.known or any(UNKNOWN in path for path in paths):
@@ -2816,7 +2818,7 @@ class Call:
             if name == "rm":
                 removed = [unguarded(w) for w in removed]
                 if recursive(args):
-                    check_recursive(removed, in_find or "xargs" in wrappers, changes_globs(self.commands))
+                    check_recursive(args, removed, in_find or "xargs" in wrappers, changes_globs(self.commands))
             for word in args:
                 if joins_name(word.whole):
                     raise removal_refusal("the guard cannot know the path '%s': bash expands braces before variables, so "

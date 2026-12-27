@@ -209,6 +209,7 @@ none of them holds more than the work that the member made there. Each limit fol
 | Limit | What fails without it |
 |---|---|
 | Each character of the path is fixed text, or comes from a variable that is surely set (below) | With an empty value, `rm -r "$D"/*` takes `/*`, and `rm -r "/tmp/x/$f"` takes all of `/tmp/x` |
+| Each variable of the command is in double quotes (OD-11) | bash splits the value and expands a glob in it, and `$D{a,b}` is `$Da` and `$Db`: `rm -rf $D{a,b}/*` takes `/*` |
 | No result of a program in any place of the path. Only the result of `mktemp` passes, as `"${D:?}"` in quotes (L59) | The program can fail, and its result is empty then. `:?` stops the command for an empty value. It accepts `/` or a value from outside, so each other limit holds |
 | The path starts with `/` | A `cd` that fails changes what a relative path names. An unquoted `~` is refused too: with an empty `HOME` it is `/` |
 | Each path is in an own place, after links and `..` are resolved | The path names the work of another person |
@@ -253,7 +254,7 @@ Each text says what to do instead, and none names a command that operating rule 
 | `git-discard` | this form of `` `git <name>` `` can throw away changes that no commit has, and `'<folder>'` is not a worktree of a task with a brief for you. Ask the lead |
 | `gh`, a `worktree` member | only the lead uses gh, because it has the login of the user. Ask the lead for what you need from GitHub |
 | `gh`, the `coordinator` | the lead uses gh only to read runs, workflows, issues, pull requests, releases and repositories, and for `` `gh pr create` `` when the user asks. Ask the user to run another command |
-| `destructive`, a recursive `rm` | One text for each limit of 1.7: the path is unknown, not absolute, in a broad glob, broad, or a repository. Each one says to write the path or the names out. The first one also names `` `"${D:?}"` `` for a folder of `` `mktemp -d` `` |
+| `destructive`, a recursive `rm` | One text for each limit of 1.7: a variable has no quotes, the path is unknown, not absolute, in a broad glob, broad, or a repository. Each one says to write the path or the names out. The first one also names `` `"${D:?}"` `` for a folder of `` `mktemp -d` `` |
 
 For a member with no git class, the text of `removal` says "in the project" in place of the worktree.
 The lead is a `coordinator` too: its texts of `git-shared` and `git-discard` end with "Ask the user".
@@ -722,6 +723,8 @@ config", the line on an alias says that it holds for a member with no git class.
 | `gh` as a list of forms (L4) | The owner decided it. An extension or a new command is refused | A list of writes: the next version of `gh` adds one |
 | No rule for `gh` for a member with no class (L3) | It works in the project with the user, as with git | A rule for each member: another project loses `gh` for its one member |
 | A recursive `rm` of a known path passes (OD-4) | A member and the lead clean up their own folders. `find <folder> -delete` passed already and takes as much | Refuse all: the member finds another way. Pass each own place, also with an unknown part as in E1: with an empty value, all of the start goes |
+| No variable outside double quotes in a recursive `rm` (OD-11, 2026-12-26) | Three findings had one cause: bash splits and expands a word outside quotes. With quotes, a value is one path | Only a fix for each finding: a second model of bash, and the next review finds the next form |
+| A brace that adds to the name of a variable is refused for each removal (L110) | `$D{a,b}` is `$Da` and `$Db`, so it means something else than it shows, also for `rm -f` and `mv` | Pass it as `origin/main` does: `rm -f $D{a,b}/*` takes the files of `/` |
 | `"${D:?}"` for each `rm`, also with no `-r` (L66) | Rule 1 asks for this form. `rm -f "$D/x"` passes, so the safer form must pass too. The other limits of `removal` hold | Only for a recursive `rm`: a member learns to leave `:?` out. In each rule: a call passes that another rule refuses today |
 | A `TMPDIR` that holds the home folder is no temporary folder | Each folder of the user would be an own place, and `removal` would stop nothing there | Trust it as it is: one setting turns the rule off |
 | Descriptors 0 and 2 count as a file when a redirection of the call sends one there, in any order (L53) | A dump that joins two redirections went into a file. No past call sends a dump to them | Follow the order: the pipes, groups and `exec` before the dump are a second model of bash |

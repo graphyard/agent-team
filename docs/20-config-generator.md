@@ -2289,6 +2289,9 @@ A path that this table allows must also be in an own place of the member (**Remo
 own place of the member, and none can hold more than the member made there
 ([ADR 0055](90-decisions/0055-own-places-and-shared-git-state.md)):
 
+- Each variable of the command is in double quotes, as in `rm -r -- "${D:?}"/x`. Outside
+  them, bash splits the value and expands a glob in it, and a brace can add to the name
+  of the variable. An assignment such as `D=$A/x` needs no quotes.
 - The path starts with `/`. A `cd` that fails changes what a relative path names.
 - It is fixed text, or its variables are surely set. A variable is surely set when the
   call names it one time without `$`, in an assignment that is a command of its own and
@@ -2318,7 +2321,7 @@ own place of the member, and none can hold more than the member made there
   The reason of the refusal names this list in short, because the member can see no fault in
   the path itself. Quote the variable of `[ ]`, or put the `rm` in a call of its own.
 - No other result of a program is in the path. The result of `mktemp` (see **Removals**), from an
-  assignment that bash surely runs, passes only as `"${D:?}"`, in quotes:
+  assignment that bash surely runs, passes only as `"${D:?}"`:
   `D=$(mktemp -d); rm -r -- "${D:?}"`. bash stops this command when the value is empty. No
   `..` is behind it, because `TMPDIR` can name another folder than `/tmp`.
   `:?` takes away only this one reason, so a value from outside the call stays refused.

@@ -223,7 +223,7 @@ func TestGuardRandomCallsAgreeWithBash(t *testing.T) {
 		count.add(t, form, &found[i], found[len(forms)+i].decision)
 	}
 	each.check(t, "calls for each bash",
-		randomCount{calls: randomCalls, passes: 1719, refused: 4281, runs: 3000, harm: 2400, limit: 5})
+		randomCount{calls: randomCalls, passes: 1718, refused: 4282, runs: 3000, harm: 2400, limit: 5})
 	if !functions {
 		t.Logf("this bash has no ${ command; }: %d calls with it are left out", randomFunctions)
 		return
