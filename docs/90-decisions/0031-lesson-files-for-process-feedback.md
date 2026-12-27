@@ -56,7 +56,7 @@ one home of the design that follows.
   `Decided` the newest decision. A test compared each row with its lesson
   before the register was removed, so it compared the stated counts only:
   the 1 for a break with no count came after it. Git keeps the removed files
-  (commit `838757d` has them), and the test is in the commit that added the
+  (commit `0ce57291` has them), and the test is in the commit that added the
   lesson files.
 - **Accepted ADRs may get dated notes.** The owner decided on 2026-12-16
   that, besides its status line, an accepted or superseded ADR may get dated

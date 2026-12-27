@@ -64,7 +64,7 @@ test can fail on it.
 |---|---|---|---|---|
 | C1 | T1 | The lesson tests read the three folders, and refuse a status in the wrong folder | `TestReadLessonFolders`: each of the 8 statuses in each of the 3 folders (24 cases, counted) | a `retired` file in `lessons/`: the test must name the path and the folder. Mutant: drop the folder check |
 | C2 | T1 | One ID in two folders, a name that differs only in case across folders, an entry that is not a lesson file, and a missing or linked optional folder | the same test, one case for each | the same ID in `lessons/` and `lessons/done/`. Mutant: check each folder alone |
-| C3 | T1 | The reading of all prompts goes through the three folders, and a prompt may name a `done` lesson or an `adopted` lesson that was reopened from `done` (status `adopted`, `streak 0`) | `TestDeadRefs` (cases for `done`, for a reopened `adopted` lesson, and for a lesson in `retired/`), `TestLessonReferencesAreLive` on disk | a prompt that names a lesson that only `retired/` holds: must fail. A prompt that names a lesson reopened as `proposed` (the rule of `6861c93`): must fail, so the reopen rule of the process page is the one that keeps the prompt valid. Mutant: read the live folder only |
+| C3 | T1 | The reading of all prompts goes through the three folders, and a prompt may name a `done` lesson or an `adopted` lesson that was reopened from `done` (status `adopted`, `streak 0`) | `TestDeadRefs` (cases for `done`, for a reopened `adopted` lesson, and for a lesson in `retired/`), `TestLessonReferencesAreLive` on disk | a prompt that names a lesson that only `retired/` holds: must fail. A prompt that names a lesson reopened as `proposed` (the rule of `0ce57291`): must fail, so the reopen rule of the process page is the one that keeps the prompt valid. Mutant: read the live folder only |
 | C4 | T1 | The lesson index is generated and compared, with the counts of lessons for each of the 8 statuses, the `First` date of each lesson and the column `Waits on` | `TestLessonIndex` (golden), `TestLessonIndexOrder` (scrambled input: `I-10` before `I-9` in the input, `L-` IDs by date, then hex, and the list of the 8 statuses of design section 6 for the counts and for the live table), `TestLessonIndexCounts` (the 8 statuses, the count of each, 0 for a status with none), `TestLessonIndexWaitsOn` (see C14) | change one `Tally` and do not run `make index`: the test must fail and name `make index`. Mutant: sort by text; mutant: count `retired` as `done`; mutant: swap `adopted` and `planned` in the order of the counts |
 | C5 | T2 | The status `done` is valid only in `done/`, the `streak` part is valid only for `adopted`, `backported` and `done`, and `streak` is at most `helped` | `TestParseLessonValues` and the folder cases. The `Decided` line of a `done` lesson names its former status (E29): 4 cases, counted | `streak 2` on a `trial` lesson: refused. `streak 5` with `helped 3`: refused. A `done` lesson that is reopened to `adopted` with `streak 0` and its `Home`: valid. A `done` lesson with `Decided: 2026-12-21 owner: done, was adopted`: valid; with `done, was backported`: valid; with `Decided: 2026-12-21 owner: done`: refused; with `done, was trial`: refused. Mutant: skip the check of `Decided`: the two refused cases pass and fail the count of refusals |
 | C6 | T2 | The rule of `done`, the reopen rule and the counted run for `adopted` and `backported` are in the process page | docs only | the reviewer finds a rule that the process page leaves out |
@@ -81,7 +81,7 @@ test can fail on it.
 | C17 | T7 | The fields map one to one to a GitHub issue, `Recurring` included (the label `recurring`) | `TestBacklogGitHubMapping`: each field of the code is in the mapping table, and each row of the table is a field or a part | add a field to the code only: must fail. Drop the `Recurring` row of the table: must fail |
 | C18 | T10 | The three parts of the row of the second improve step are done. The row has the ID `B-168`, the target `governance` and the status `planned`; it closes when this task lands (lead ruling 3 of the sort brief) | the existing `TestProjectPatchesBuild` and `projectMarks()` (part 1 and 2 add marks; part 2 adds a test that fails for an unmarked numbered rule); docs for part 3 | before the code: the test of part 2 fails for the 20 rules with no mark (the row names them). At the move, `B-168` is in `backlog/done/` with `Closed` naming this task |
 | C19 | T11 | The three parts of the row of the third improve step are done (`B-169`, the same ruling) | `TestProjectPatchesBuild` with the 11 new marks | a prompt rule with no mark: fails. At the move, `B-169` is in `backlog/done/` |
-| C20 | T8 | Each of the 195 rows of the old table has an item, with the kind, priority, status and target of the sort. The owner approved 13 `P1` items, 11 decision items, 7 merges and the close of `B-114`; there is no `P0` item. The two splits add 5 items (`B-196` to `B-199` for `B-055`, `B-200` for part 2 of `B-175`, R-4), so the move gives 200 item files. The count never goes down, and `minBacklogItems` is 209 (the 200 files of the move, the 8 new items `B-201` to `B-208` and `B-209`) | a one-time check of the move (section 6), and `minBacklogItems` in `TestBacklogFiles` | delete one item file: the count is 199 and fails. A split of `B-055` that makes 3 new items, not 4: 199 files, fails. The one-time check counts, with the commands of section 6, 195 rows at `b8add06` and after the move 200 files: 190 in the live folder (185 rows and the 5 split items), 3 in `done/` (`B-114`, `B-168` and `B-169`; with the four riders `B-096`, `B-116`, `B-117` and `B-158` it is 7) and 7 in `closed/`. The counts by priority are P0 0, P1 13, P2 55 (the 51 rows and the 4 split items of `B-055`) and P3 132 (the 131 rows and part 2 of `B-175`) |
+| C20 | T8 | Each of the 195 rows of the old table has an item, with the kind, priority, status and target of the sort. The owner approved 13 `P1` items, 11 decision items, 7 merges and the close of `B-114`; there is no `P0` item. The two splits add 5 items (`B-196` to `B-199` for `B-055`, `B-200` for part 2 of `B-175`, R-4), so the move gives 200 item files. The count never goes down, and `minBacklogItems` is 209 (the 200 files of the move, the 8 new items `B-201` to `B-208` and `B-209`) | a one-time check of the move (section 6), and `minBacklogItems` in `TestBacklogFiles` | delete one item file: the count is 199 and fails. A split of `B-055` that makes 3 new items, not 4: 199 files, fails. The one-time check counts, with the commands of section 6, 195 rows at `0ce57291` and after the move 200 files: 190 in the live folder (185 rows and the 5 split items), 3 in `done/` (`B-114`, `B-168` and `B-169`; with the four riders `B-096`, `B-116`, `B-117` and `B-158` it is 7) and 7 in `closed/`. The counts by priority are P0 0, P1 13, P2 55 (the 51 rows and the 4 split items of `B-055`) and P3 132 (the 131 rows and part 2 of `B-175`) |
 | C21 | T12 | Each of the 22 guard items has `Target: shellwarden` and is not closed, and keeps the status of the sort table (`B-097` is `decision`, `B-187` and `B-189` are `blocked`, the others are `open`): `B-097`, `B-176` to `B-194` without `B-178`, `B-088`, `B-098` and `B-173`. Part 2 of `B-175` (the protected files named in `guard.py`) is a new item with the target `shellwarden`, and `B-175` keeps part 1 | a one-time check with two lists, not one count: the IDs that `git grep -l -e '^- Target: shellwarden$' -- docs/80-development/backlog` prints (the file names, sorted) are compared with the list of this row plus the new ID of the split (`B-200`), and the status of each is compared with the sort table too. The count is 23 for the target (the 22 and the split item) | one item of the 22 with another target: the list has 22 names, and the comparison names the item that is missing. A wrong item in its place also fails, because the lists are compared by name. `B-097` is a `decision` item in the sort table and keeps the status `decision` (OQ-14) |
 | C22 | T1, T3 | `make index` writes both files, and a second run changes nothing | `make index` twice and `git status --porcelain` | none after the second run. Mutant: write the entries in the map order of the files, not in the order of the design: with 195 items the two runs differ (checked with the run repeated 5 times), so `git status --porcelain` shows the file after the second run |
 | C23 | T3 | An item file and a generated index are clean for `make mdlint`, and the docs checks find each item page linked | `make mdlint`, `TestDocsConsistency` | an item with a heading after a list and no blank line: `make mdlint` must fail |
@@ -92,7 +92,7 @@ test can fail on it.
 | C28 | T1 (rider B-117) | Each field of the test struct `lesson` that only `TestParseLessonValues` reads is removed, and each field that the index or a check reads stays. The five fields of the row are `destination`, `runs`, `broken`, `notes` and `hasNotes`. The index reads each of them: the destination in the column Status, `runs`, `broken` and `notes` in their columns, and `hasNotes` for the `Notes` cell of a file with no `notes` part (`-`, not `0`) | `TestLessonIndexFields` in `lessons_test.go`: 5 cases, counted. Each case changes the one field in a fixture lesson and the index text must change (for `hasNotes`: the cell is `-` or `0`). The step a2 of round 2 names, in its report, the `path:line` of the read of each field in the index code (a search for `\.destination` and the others finds writes as well as reads, so the search alone does not decide) | mutant: the index code ignores one field: its case fails. For a field that no case can change, the field is removed and the commit says so. After: `deadcode -test` and the linter pass |
 | C29 | T5 | Lead rule 21 and the fragment `.agent-team/fragments/backlog-rows.md` state: items are files with an ID that the lead gives out, a brief carries the line `Closes:` of its own, and a small review finding goes into the batch item of its area | 4 marks in `projectMarks()` (one for each of the three statements, and one for the sentence of the writer of an item change that makes a lesson wait, see E28: it tells the lead, and the lead asks the steward), in the lists of the members that include them | before the prompt change: each of the 4 marks fails `TestProjectPatchesBuild`. Mutant: remove one sentence from `lead-trial.yaml`: its mark fails |
 | C30 | T5, T2 | The steward persona states the sort of the new items (kind, priority, target against the design tables), the list for the owner (P0 and P1 items with no schedule, the decision items, the changes that need approval), the record that needs no approval for a `done` lesson that is reopened (`process-steward.yaml:102` names only a retired lesson today), and the `Home` that moves to the target of a merged item (E27) | 4 marks in `projectMarks()` | before the persona change: the 4 marks fail `TestProjectPatchesBuild`. Mutant: remove the sentence of the list: its mark fails |
-| C31 | T3 | The old forms of a reference are refused: the words "row that starts" and the word `row` followed by a quoted text, in the project layer, the lesson files and the docs, except in ADRs, plans, research notes, reports and the design page, which quote them | `TestNoRowReferences`, turned on in round 4 with the move (it fails on the table of today): 2 patterns, 5 places (a lesson, a persona, a docs page, an ADR and the design page), its cases, counted in `TestNoRowReferences` | a lesson with the words "the row that starts": must fail. The same words in the design page and in an ADR: must pass. Mutant: drop the exemption of the design page (the design page fails: it quotes the form at lines 22, 234, 244 and 337 of `6861c93`); mutant: skip the lesson folder (the control lesson passes) |
+| C31 | T3 | The old forms of a reference are refused: the words "row that starts" and the word `row` followed by a quoted text, in the project layer, the lesson files and the docs, except in ADRs, plans, research notes, reports and the design page, which quote them | `TestNoRowReferences`, turned on in round 4 with the move (it fails on the table of today): 2 patterns, 5 places (a lesson, a persona, a docs page, an ADR and the design page), its cases, counted in `TestNoRowReferences` | a lesson with the words "the row that starts": must fail. The same words in the design page and in an ADR: must pass. Mutant: drop the exemption of the design page (the design page fails: it quotes the form at lines 22, 234, 244 and 337 of `0ce57291`); mutant: skip the lesson folder (the control lesson passes) |
 | C32 | T5 | The steward may write the new paths: the item files, `lessons/done/`, `lessons/retired/`, and `feedback/lessons-index.md` | 4 more cases in `allowed` of `TestDenyRules` (`internal/resolve/denyrules_test.go`, near line 389) | a deny rule that names one of the 4 paths (added in a scratch copy of the persona, one rule for each run): the case of that path fails. Four runs, four failures |
 | C33 | T9 | Members read the column `Waits on` of the lesson index before they write a note: `.agent-team/fragments/process-notes.md` says so | 1 mark in `projectMarks()` | before the fragment change: the mark fails `TestProjectPatchesBuild`. Mutant: remove the sentence: the test fails |
 | C34 | T9 | A live lesson (a status that `lessons/` holds) whose `Home` names an item with the status `merged` is refused, and the message names the item that it merged into (OQ-25, lead ruling of fix round 4). A `retired` or `done` lesson keeps its `Home` as history | `TestLessonHomeMergedItem` (reads the lessons and the items): 4 cases, counted: a `trial` lesson that names a merged item fails and names its target; a `planned` lesson the same; a `retired` lesson that names a merged item passes; a live lesson that names a live item passes | a live lesson that names `B-002`, which is `merged into B-001`: must fail with `B-001` in the message. Mutant: skip the check; mutant: name the merged item and not its target; mutant: include the `retired` folder |
@@ -144,7 +144,7 @@ Each ruling is `Ruling: what — why — cost if wrong`.
   renumbering and its references. Tried on: the pipe `grep -oE 'B-[0-9]+' | sort
   -t- -k2 -n -u | tail -1` printed `B-1000` for the input `B-007`, `B-012`,
   `B-1000`, `B-999`, `B-1000` (scratch run, round 1), and the reviewer's probe of
-  `6861c93` ran the whole command in a scratch repository with items on a task
+  `0ce57291` ran the whole command in a scratch repository with items on a task
   branch (the output is in the review, finding R1-6).
 - R-5. Ruling: an item has the folders `done/` for `done` and `closed/` for
   `merged` and `obsolete`. — The owner asked for "done and closed items in
@@ -241,7 +241,7 @@ commit passes `make test`:
 
 1. The links to a lesson file path become the ID in a code span. The search is
    `git grep -lE 'feedback/lessons/[A-Za-z0-9-]+\.md'`, which gives 56 hits in 4
-   files at `b8add06` (`40-backlog.md`, the plan `2026-12-19-tdd-skill-plan.md`,
+   files at `0ce57291` (`40-backlog.md`, the plan `2026-12-19-tdd-skill-plan.md`,
    and two tests). The two tests hold fixture strings, not links, and stay. The
    links of `40-backlog.md` go with the table. The plan is a dated record: its
    links become IDs, with a note. The 39 lesson files that link `40-backlog.md`
@@ -251,7 +251,7 @@ commit passes `make test`:
    new ID of each row, found by the start of its text. A script in the scratchpad
    (not committed) reads the sort table and replaces each reference. `sh
    scripts/same-kind.sh 'row\s+that\s+starts'` gives 46 hits in 40 files at
-   `b8add06` (`git grep -c 'row that starts'` gives 44 lines, because a phrase
+   `0ce57291` (`git grep -c 'row that starts'` gives 44 lines, because a phrase
    that wraps over two lines is not one hit). The other forms are `backlog row "<text>"` and
    `the row "<text>"`: the search `sh scripts/same-kind.sh
    'backlog\s+row\s+[“"]'` finds them. The lessons are changed by the steward,
@@ -265,7 +265,7 @@ commit passes `make test`:
    "section 11 (`docs/20-config-generator.md#11-performance`)"; a link to a
    lesson file becomes the ID in a code span (item 1); a link with `https://`
    stays. The script resolves each path from `docs/80-development/`, where the
-   table is. The counts at `b8add06` are: 208 links with `](../`, `](plans/` or a
+   table is. The counts at `0ce57291` are: 208 links with `](../`, `](plans/` or a
    file of the folder in the 195 rows, in 103 rows, and 155 of them are not
    links to a lesson file (the commands are in the report of fix round 2). After
    the move, the search for `](` that is not followed by `https://` in
@@ -303,8 +303,8 @@ lands, new rows go in `40-backlog.md` (N5). The task branch rebases on
 4. After the landing, the lead reads the table of each open branch. The
    branches that were open at the landing are listed in `log.md`.
 
-**The count (T8, C20).** The old table has 195 rows at `b8add06`: `git show
-b8add06:docs/80-development/40-backlog.md | grep -c '^| '` prints 196, which is
+**The count (T8, C20).** The old table has 195 rows at `0ce57291`: `git show
+0ce57291:docs/80-development/40-backlog.md | grep -c '^| '` prints 196, which is
 the 195 rows and the header line (the delimiter line starts with `|-`, so it is
 not counted). The sort table of the steward has one line for each row, `B-001` to
 `B-195`, in page order. The files after the move are the 195 rows plus the 5
@@ -315,7 +315,7 @@ deleted, they move to `closed/` and `done/`. The rows `B-168` and `B-169` (T10,
 T11) stay in the table until the move, and close as `done` there, at the landing
 (lead ruling 3 of the sort brief), not in round 3.
 
-The commands, with the counts that they print at `a7ea538` (before the move) and
+The commands, with the counts that they print at `0ce57291` (before the move) and
 the count that each prints after it. The numbers of the table are for `B-001` to
 `B-200` (the move); the later items `B-201` to `B-209` and the close of the four
 riders change them. `R` is `report-process-steward.md` of the
@@ -323,7 +323,7 @@ task folder:
 
 | Count | Command | Before the move | After the move |
 |---|---|---|---|
-| Rows of the old table | `git show b8add06:docs/80-development/40-backlog.md \| grep -c '^\| '` | 196 (195 and the header) | the table is a generated index |
+| Rows of the old table | `git show 0ce57291:docs/80-development/40-backlog.md \| grep -c '^\| '` | 196 (195 and the header) | the table is a generated index |
 | Lines of the sort table | `grep -c '^\| B-[0-9][0-9][0-9] \|' R` | 195 | 195 |
 | By priority | `grep '^\| B-[0-9][0-9][0-9] \|' R \| awk -F'\|' '{gsub(/ /,"",$5); print $5}' \| sort \| uniq -c` | P1 13, P2 51, P3 131 | P1 13, P2 55, P3 132 (`git grep -h -e '^- Priority: P.$' -- docs/80-development/backlog \| sort \| uniq -c`) |
 | Item files | `git ls-files -- docs/80-development/backlog \| grep -cE '/B-[0-9]+\.md$'` | 0 | 200 |
@@ -428,7 +428,7 @@ and sets the `Home` of `I-15` and `I-94` (section 6, step 4).
 **Round 4: the orchestrator design** (lead ruling on OQ-10). The IDs `B-<number>`
 of this task are the stable backlog IDs that S2d promises, so round 4 changes
 these four places of `docs/40-orchestrator.md` (the line numbers are those at
-`4eff474`, and round 4 finds each by its text):
+`0ce57291`, and round 4 finds each by its text):
 
 | Line | Text now | Change |
 |---|---|---|
@@ -440,7 +440,7 @@ these four places of `docs/40-orchestrator.md` (the line numbers are those at
 Round 4 also puts the text of the row `B-195` (owner decision S2a1-W of
 2026-12-21) into section 7.2 of the same page, because the owner said that it goes
 there with the next docs task that changes the page. The text, from the row at
-`b8add06`, is four parts that `start` must do, after what failed at the restart of
+`0ce57291`, is four parts that `start` must do, after what failed at the restart of
 the team on 2026-12-21: (1) `start` passes the agent environment of the caller
 into the herdr core explicitly, at least `CLAUDE_CONFIG_DIR`, and later the
 variables of other providers, and prints it (on 2026-12-21 the core started
@@ -459,8 +459,8 @@ parked or retired" (`docs/40-orchestrator.md:642`), by C26.
 
 ## 8. Dependents
 
-The searches ran in the worktree at `b8add06` (the brief gives the search of the
-lead at `947fd15`).
+The searches ran in the worktree at `0ce57291` (the brief gives the search of the
+lead at `0ce57291`).
 
 | Dependent | Why | Plan item |
 |---|---|---|
@@ -477,21 +477,21 @@ lead at `947fd15`).
 | `.claude/rules/docs.md` lines 29 to 30 and 49 to 52 | the pages with no status line, and "Slice names and progress appear only in the status line ... This rule does not apply to the roadmap, the backlog (`docs/80-development/40-backlog.md`) ...". Each item file is a page in `docs/80-development/backlog/` with a target such as `S2a1`, so the rule would be false for them. The lesson index is not under `docs/`, and the docs rules do not cover it (OQ-21) | a6, with `statusExempt` |
 | `internal/resolve/denyrules_test.go` lines 389 to 392 | the paths that the steward must write name `lessons/I-1.md` and `40-backlog.md` only. The new paths (`docs/80-development/backlog/B-001.md`, `lessons/done/`, `lessons/retired/`, `feedback/lessons-index.md`) are not cases | round 4 (C32) |
 | `.agent-team/feedback/lessons/I-15.md`, `I-94.md` | their `Home` names no item, so the counting rule does not reach them. Round 4 adds `B-097` to each `Home` (the steward is the one writer of an existing lesson file) | round 4 (C14, section 6 step 4) |
-| `.claude/` and `internal/` | `git grep -n '40-backlog\|feedback/lessons' -- .claude internal` at `6861c93` prints 7 hits: `.claude/rules/docs.md:22` and `:51`, `denyrules_test.go:390` and `:391`, `lessonrefs_test.go:103`, `lessons_test.go:26`, `projectlayer_test.go:188`. Each is in this table | the rows above |
+| `.claude/` and `internal/` | `git grep -n '40-backlog\|feedback/lessons' -- .claude internal` at `0ce57291` prints 7 hits: `.claude/rules/docs.md:22` and `:51`, `denyrules_test.go:390` and `:391`, `lessonrefs_test.go:103`, `lessons_test.go:26`, `projectlayer_test.go:188`. Each is in this table | the rows above |
 | `.agent-team/personas/lead-trial.yaml` (rules 21 and 24) | the one writer of rows; the improve step | round 4 |
 | `.agent-team/fragments/backlog-rows.md` | the rule of the rows | round 4 |
 | `.agent-team/personas/process-steward.yaml` | the paths, `make index`, the sort and the expiry. Line 102 lets the steward change a `Status` or `Home` with no approval "for a retired lesson whose mistake comes back", and not for a reopened `done` lesson (C30). Lines 83, 91, 117 say "backlog row" and "add a row to `docs/80-development/40-backlog.md`" | round 4 |
-| `.agent-team/personas/lead-trial.yaml` lines 22, 55, 133, 150, 169, 170 | the word "backlog row" in rules other than 21 and 24 (the review, the light check). A row means an item (design section 4), and the old-form test refuses only the two forms of C31, so these stay | none. `git grep -n 'backlog row\|40-backlog' -- .agent-team/personas .agent-team/fragments` prints 13 hits in 3 files at `6861c93` |
+| `.agent-team/personas/lead-trial.yaml` lines 22, 55, 133, 150, 169, 170 | the word "backlog row" in rules other than 21 and 24 (the review, the light check). A row means an item (design section 4), and the old-form test refuses only the two forms of C31, so these stay | none. `git grep -n 'backlog row\|40-backlog' -- .agent-team/personas .agent-team/fragments` prints 13 hits in 3 files at `0ce57291` |
 | `internal/resolve/projectlayer_test.go` (`projectMarks()`, the steward text at line 188) | marks for the changed prompts | rounds 3 and 4 |
 | `internal/resolve/projectlayer_test.go` lines 89 to 91 | `TestTrialRulesNameCoreSections` pins the words "The steward adds a backlog row" in step 4 of section 8.2, which lead rule 21 cites. A first draft of round 1 changed the word and `make test` failed on it (`projectlayer_test.go:114`), so step 4 keeps "backlog row, an item" until round 4 changes the pinned phrase, the page and rule 21 in one commit | round 4 |
 | `.agent-team/fragments/process-notes.md`, `.agent-team/feedback/handoff.md` | name the folder `feedback/lessons` and "backlog rows". The fragment also gets the sentence about the column `Waits on` (C33) | round 4 (a search finds each) |
 | `.markdownlint-cli2.yaml` (line 24) | `.agent-team/feedback/lessons/**` already covers the subfolders. The lesson index is not under it and is linted | none, a test of C23 |
 | `docs/20-config-generator.md`, `30-team-workflow.md`, `35-member-messages.md`, `40-orchestrator.md` | 19 hits of `40-backlog.md` in these four pages stay valid. The words "backlog row ..." stay as history | round 4, only the forms "row that starts" and `backlog row "<text>"` |
-| `docs/40-orchestrator.md` lines 535, 672, 944, 1368 (checked at `4eff474`: each line has the text in section 7) | they promise "stable backlog IDs (`I-71`)" in S2d | round 4 (OQ-10) |
+| `docs/40-orchestrator.md` lines 535, 672, 944, 1368 (checked at `0ce57291`: each line has the text in section 7) | they promise "stable backlog IDs (`I-71`)" in S2d | round 4 (OQ-10) |
 | `docs/40-orchestrator.md` section 7.2 | the text of `B-195` (S2a1-W) goes there | round 4 |
 | `docs/40-orchestrator.md` line 642 | "when a trial is parked or retired" | round 4 (C26) |
-| `docs/40-orchestrator.md` line 999 and lines 1090 to 1096 | line 999 says that the target of the rows of S2g "stays "S2 follow-up" and "Team workflow follow-up"", two values of the old table that are in none of the 28 targets. Lines 1090 to 1096 are a map of old rows with these values, a record of the decision of 2026-12-15 | round 4: line 999 says that the guard rows have the target `shellwarden`; the map stays as a record (a search `sh scripts/same-kind.sh 'Team\s+workflow\s+follow-up'` finds 6 hits in the page at `6861c93`, 1 of them at line 999) |
-| `internal/claude/guard.py` layout tests (lines 585, 625 and 1289 at `b8add06`) | the subfolders task changes them (GV-8) | not this task; the move of `probes-<member>/` is the row `B-142` |
+| `docs/40-orchestrator.md` line 999 and lines 1090 to 1096 | line 999 says that the target of the rows of S2g "stays "S2 follow-up" and "Team workflow follow-up"", two values of the old table that are in none of the 28 targets. Lines 1090 to 1096 are a map of old rows with these values, a record of the decision of 2026-12-15 | round 4: line 999 says that the guard rows have the target `shellwarden`; the map stays as a record (a search `sh scripts/same-kind.sh 'Team\s+workflow\s+follow-up'` finds 6 hits in the page at `0ce57291`, 1 of them at line 999) |
+| `internal/claude/guard.py` layout tests (lines 585, 625 and 1289 at `0ce57291`) | the subfolders task changes them (GV-8) | not this task; the move of `probes-<member>/` is the row `B-142` |
 | The backlog rows `B-158` (rules 1 and 3), `B-096`, `B-116` and `B-117` | the riders of GV-12; each closes or narrows when its criterion (C24 to C28) passes | round 2 (C28) and round 4 (C24 to C27); `B-158` rule 2 is T1 |
 | ADRs 0032, 0035, 0038 and 6 plans | link `40-backlog.md`. ADR 0035 uses the anchor `#open-items` | none: the page and the heading stay |
 | `docs/20-config-generator.md` line 2103 | "backlog row B11" | round 4, after the sort: B11 is a label of a row, not an ID of the new form |

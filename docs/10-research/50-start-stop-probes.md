@@ -241,7 +241,7 @@ status right after it was `working`. 15 seconds later, `status` showed `blocked`
 `auth: Not logged in · Please run /login`. Result: `start` does not see a wrong token, and `status` does after the first turn.
 
 **The quick start and the restart of one member.** Two runs on 2026-12-25 with hc 0.1.23, in a scratch project with the
-team `default`. Run 1 used the commit `ba092c68`, and run 2 the commit `f258e5e3`, with Claude Code 2.1.358. The log of
+team `default`. Run 1 used the commit `d7ff6f3b`, and run 2 the commit `320d69c7`, with Claude Code 2.1.358. The log of
 run 1 does not have the version of Claude Code.
 
 | Step | Run 1 | Run 2 |
@@ -265,7 +265,7 @@ The restart ran the block of [A small task](../07-user-guide.md#a-small-task) wh
 Result: a member starts again under its name with its arguments from `members.json`, and the team goes on. On that day,
 `ready` did not always mean that `send` works (`B-265`).
 
-**The first task in the terminal of the lead.** Run 3 on 2026-12-25, of the commit `95c4bb68` with hc 0.1.23. The log
+**The first task in the terminal of the lead.** Run 3 on 2026-12-25, of the commit `92dd761a` with hc 0.1.23. The log
 has `start` and then `attach`, and no `send`. It has no line of `init` or `build`, and no version of Claude Code.
 
 | What | Result | Source |
@@ -327,7 +327,7 @@ the age ends the wait. A `send` that begins at an age of 6 seconds reaches it in
 program names a "startup age limit" of `send`, with no number. The members that started again in the first probe got the
 message at their first `idle`, and so before the snow.
 
-**The live check of the changed `start`** ran on the same day, with the same versions, on commit `fcf65ac0` ("Say that
+**The live check of the changed `start`** ran on the same day, with the same versions, on commit `268614f0` ("Say that
 a member is ready only when it accepts a message"). `start` waited until the screen of each member stood still for 1.5
 seconds, or the member was 6 seconds old
 ([ADR 0056](../90-decisions/0056-ready-accepts-a-message.md)). Right after each start, `agent-team hc <session> -- send`
@@ -342,7 +342,7 @@ went to the members at one time.
 
 No member with no task worked while `start` waited in this check.
 
-**The second live check** ran on the same day, with the same versions, on commit `8cb1277d` ("Read the
+**The second live check** ran on the same day, with the same versions, on commit `6cb29b40` ("Read the
 state of a member in one place, for start and for status"). It asked what happens when a
 member with no task works while `start` waits. Each of the 6 starts had a task that told the hub to send one message to
 `developer` at once. Right after each start, a `send` went to all four members at one time.

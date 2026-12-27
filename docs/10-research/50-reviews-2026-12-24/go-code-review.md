@@ -1,5 +1,5 @@
 <!-- markdownlint-disable -->
-# agent-team Go CLI: whole-codebase review (main 4e78abfc, 2026-12-24)
+# agent-team Go CLI: whole-codebase review (main 8ff4ac4b, 2026-12-24)
 
 ## Summary
 

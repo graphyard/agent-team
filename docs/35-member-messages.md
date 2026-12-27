@@ -541,7 +541,7 @@ AGENT_TEAM_IT_WORKDIR=$HOME/git/graphyard go test -tags live -run TestMembersSen
 ```
 
 Result (owner, 2026-12-17, one run): Claude Code 2.1.351 on the commit
-`9c67b1e` of task `2026-12-16-backport-g2b`, in the `auto` mode. Both member
+`0ce57291` of task `2026-12-16-backport-g2b`, in the `auto` mode. Both member
 screens showed `auto mode on (shift+tab to cycle)`. The screen of the
 developer showed `Error: t-developer-7d9544 can send messages only to
 t-lead-7d9544`. The test passed in 12.04 s. The owner reports that the lead got

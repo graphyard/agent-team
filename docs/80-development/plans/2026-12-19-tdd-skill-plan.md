@@ -1,7 +1,7 @@
 # Plan: three superpowers skills in the core and the stricter red run rule
 
 Date: 2026-12-19. Branch: `task/2026-12-19-tdd-skill`, on `main` at
-`8c86e01`, which holds the protocols between members (ADR 0039). The design
+`0ce57291`, which holds the protocols between members (ADR 0039). The design
 round of the task is this plan, the design pages and
 [ADR 0040](../../90-decisions/0040-superpowers-skills-and-test-first.md)
 (Proposed). It writes no code. An adversarial reviewer judges the design before
@@ -680,7 +680,7 @@ is in `internal/claude/claude.go`.
 ### 7.1 Searches
 
 Run with `sh scripts/same-kind.sh '<pattern>'`, without
-`docs/80-development/plans/`, on this branch on `main` at `8c86e01`.
+`docs/80-development/plans/`, on this branch on `main` at `0ce57291`.
 
 | Pattern | Hits outside golden files |
 |---|---|

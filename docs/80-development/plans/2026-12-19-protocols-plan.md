@@ -1,7 +1,7 @@
 # Plan: protocols between members
 
 Date: 2026-12-19. Branch: `task/2026-12-19-protocols`. Start tip:
-`def0db40d6cf1aef0363702ac01b6dc3aa2aa30c`. The first part of the task is this
+`0ce57291774c8ef972bf3edd6705bfef1d531098`. The first part of the task is this
 plan, the design and ADR 0039, with no code. The owner answered its questions
 and added the limits on 2026-12-19 (O5 to O10 and O12 to O26, in ADR 0039).
 Each code part gets its own review.
@@ -144,7 +144,7 @@ Each one is a choice of the plan that the owner did not decide.
 | The method of each reviewer stays in its persona: `reviewer.yaml:22` and `adversarial-reviewer.yaml:24-28` and `:36-91` | It says how one member works, and the lead needs none of it | The `review-round` file does not show how a review is done |
 | The review rubric stays a fragment | Both reviewers include it, and it is the writer side of the ranks | The `review-round` file does not show the whole contract |
 | The rules of the lead for `merge` and `no merge` stay in the persona `lead` | The verdict gate is G4 | G4 moves them |
-| ADR 0039 is Proposed, and the older ADRs are marked when it is Accepted | The templates task did so (commit `056a66c`) | An old ADR shows no mark for one round |
+| ADR 0039 is Proposed, and the older ADRs are marked when it is Accepted | The templates task did so (commit `0ce57291`) | An old ADR shows no mark for one round |
 
 ## 5. Corner cases
 

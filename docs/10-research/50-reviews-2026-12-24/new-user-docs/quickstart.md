@@ -5,7 +5,7 @@ It is written for the state after landing A of S2a1.
 
 Marks: **[S2a1-A]** = the step needs landing A of the start-stop task
 (`start`, `stop`, `hc`). **[not built]** = no plan has this command yet.
-Steps with no mark work today (main `4e78abfc`).
+Steps with no mark work today (main `8ff4ac4b`).
 
 Outputs for marked steps show the planned form. The code can print other text.
 

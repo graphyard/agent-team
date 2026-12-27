@@ -956,7 +956,7 @@ A worked split, from the second dogfood run. The project text of the review
 rules said "the ADRs", "the status line, the index and the package map",
 and "the Go standard library". The check of the 184 lines that the run added
 to `library/` (run record `2026-12-15-review-rules-backport`, section 4.2, at
-commit `838757d`) split each one:
+commit `0ce57291`) split each one:
 
 | Project text | General part, moved to the core | Project part, stays in the project |
 |---|---|---|

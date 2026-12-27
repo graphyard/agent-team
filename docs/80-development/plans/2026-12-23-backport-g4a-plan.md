@@ -1,7 +1,7 @@
 # Plan: the merge gate in the core library (G4a)
 
 Date: 2026-12-23. Branch: `task/2026-12-23-backport-g4a`, on start tip
-`76992718f83ccaedab22d5d789cabfe64dee09fd`. The items are `B-112`, `B-104`,
+`fb24e73fa62a854a3118e730dca68179ff88d50a`. The items are `B-112`, `B-104`,
 `B-033` and the gate part of `B-042`.
 
 This plan holds no code. Each output in a "Tried on" line comes from a throwaway

@@ -90,4 +90,4 @@ needs a reason for each exception.
 
 ## Notes
 
-- 2026-12-16: the link of the run record of the second dogfood run now points to ADR 0031, because the run record was removed (commit `838757d` has it), by [ADR 0031](0031-lesson-files-for-process-feedback.md).
+- 2026-12-16: the link of the run record of the second dogfood run now points to ADR 0031, because the run record was removed (commit `0ce57291` has it), by [ADR 0031](0031-lesson-files-for-process-feedback.md).

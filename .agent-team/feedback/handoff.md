@@ -11,10 +11,10 @@ Git keeps the earlier hand-offs: `git log -p -- .agent-team/feedback/handoff.md`
 
 | Task | Archive | Landed as |
 |---|---|---|
-| `2026-12-16-lesson-files` | `archive/2026-12-16-lesson-files/` | `838757d..9c902e0`, fast-forward; verdict 1 `merge`, then a light check of `9c902e0` |
-| `2026-12-16-lesson-files-process` (the improve step) | `archive/2026-12-16-lesson-files-process/` | the commits on top of `9c902e0` that end with this file; light check of section 9 of [process feedback](../../docs/80-development/50-process-feedback.md) |
+| `2026-12-16-lesson-files` | `archive/2026-12-16-lesson-files/` | `0ce57291`, fast-forward; verdict 1 `merge`, then a light check of `0ce57291` |
+| `2026-12-16-lesson-files-process` (the improve step) | `archive/2026-12-16-lesson-files-process/` | the commits on top of `0ce57291` that end with this file; light check of section 9 of [process feedback](../../docs/80-development/50-process-feedback.md) |
 
-The team of this run was built from `9c902e0`.
+The team of this run was built from `0ce57291`.
 
 - The lesson files: one file for each lesson in
   `.agent-team/feedback/lessons/`, new IDs `L-<yyyymmdd>-<hex>` (ADR 0031). The

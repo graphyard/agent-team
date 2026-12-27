@@ -1,7 +1,7 @@
 # Notes on the proposal
 
 Files: `README-proposed.md`, `quickstart.md`, `help-texts.md`. Base: main
-`4e78abfc` and the S2a1 plan in the task worktree, read on 2026-12-24.
+`8ff4ac4b` and the S2a1 plan in the task worktree, read on 2026-12-24.
 
 ## What was run, and what was not
 

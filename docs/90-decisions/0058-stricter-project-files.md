@@ -64,4 +64,4 @@ With `{}` and then `default_team: nope` in `project.yaml`, `validate` said `ok` 
 - 2026-12-26: The characters in the path of the project are not the only case in which `core:teams/default` stops `lock`. It
   also fails when the project holds the data folder, for example when the project is your home folder: set `XDG_DATA_HOME` to
   a folder outside the project, or replace the members of `core:teams/default` with a patch. The decision does not change, by
-  commit `c8892d36`.
+  commit `19caa8d6`.

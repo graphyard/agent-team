@@ -1,7 +1,7 @@
 # Plan: the lead rules and the task file checks in the core library (G4b)
 
 Date: 2026-12-23. Branch: `task/2026-12-23-backport-g4b`, on start tip
-`57549d1a574fbda014c94e9e1e1f51baa3ca9440`. The items are `B-042`, `B-061`,
+`0285d1744086f8c8ba29e68c9c8e6f07d5855d11`. The items are `B-042`, `B-061`,
 `B-066`, `B-151` and `B-160`.
 
 This plan is no product code. Each result here comes from a throwaway copy of the
@@ -1259,7 +1259,7 @@ Each test is written first and fails on the start tip. "New" is a new test.
 | C21 | T12 | No project copy of a moved rule stays | `TestRuleOneHome`: the first words of each moved rule go in the list of words that are nowhere. It fails while a copy is there |
 | C22 | T12 | The core text names no trial, lesson or project path | `TestCoreLibraryIsGeneral`. It fails on its count of files only, so the red run of this criterion is a mutant with a lesson ID in `task-design.md` |
 
-T1 is done (`57549d1a`). T13 is a step of the lead.
+T1 is done (`0285d174`). T13 is a step of the lead.
 
 ## 10. The tests that fail, the goldens and the prompts
 

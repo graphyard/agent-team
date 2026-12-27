@@ -187,11 +187,11 @@ design above that they contradict.
 
 ### Task 1: Capability format
 
-Done (commits `479a780..e27e5c1`).
+Done (commits `0ce57291`).
 
 ### Task 2: Core tool mechanism
 
-Done (commits `ee82d9c..ac60b2b`).
+Done (commits `0ce57291`).
 
 **Files:** `internal/schema` (library and persona schemas), `internal/library`
 (core cache: modes, format tag), `internal/resolve` (`core_tools`,
@@ -220,7 +220,7 @@ listing), `library/library.yaml`, `library/capabilities/codegraph.yaml`,
 
 ### Task 3: Copy the plugins
 
-Done (commits `ac60b2b..db0f3cc`).
+Done (commits `0ce57291`).
 
 **Files:** `library/plugins/plain-english/`, `library/plugins/tokeneconomizer/`,
 `library/plugins/SOURCES.md`, `library/capabilities/{plain-english,tokeneconomizer}.yaml`,

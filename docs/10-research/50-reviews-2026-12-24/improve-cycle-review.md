@@ -14,7 +14,7 @@
 10. Faster to the core: write the general wording when the trial starts, and give each step one backport item that runs next in the process lane.
 11. Migration in four slices; slice 1 (the script) changes no rule and needs no owner decision.
 
-File and line references are to the repository `agent-team` at `main` (`4e78abfc`), or to the archive
+File and line references are to the repository `agent-team` at `main` (`8ff4ac4b`), or to the archive
 `~/.local/share/agent-team/work/agent-team-dogfood-ae45a8b5/default/archive/` (short: `archive/`).
 "process:" means `docs/80-development/50-process-feedback.md`. "report7:" means
 `archive/2026-12-24-improve-step-7/outputs/report-process-steward.md`, and "log7:" its `log.md`.

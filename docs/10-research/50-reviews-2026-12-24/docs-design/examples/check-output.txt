@@ -1,4 +1,4 @@
-$ agent-team docs check        # agent-team at 4e78abfc, with the first overlay of design.md section 11.3, nothing else changed
+$ agent-team docs check        # agent-team at 8ff4ac4b, with the first overlay of design.md section 11.3, nothing else changed
 docs/05-overview.md: N6 error: a numbered entry at the top level is a folder; found the page 05-overview.md
 docs/20-config-generator.md: N6 error: a numbered entry at the top level is a folder; found the page 20-config-generator.md
 docs/25-tool-sources.md: N6 error: a numbered entry at the top level is a folder; found the page 25-tool-sources.md

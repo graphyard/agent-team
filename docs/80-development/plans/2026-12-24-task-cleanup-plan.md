@@ -1,7 +1,7 @@
 # Plan: archive and clean up a finished task with one command
 
 Date: 2026-12-24. Items: [B-197](../backlog/done/B-197.md) and [B-224](../backlog/done/B-224.md).
-Branch: `task/2026-12-24-task-cleanup`, start tip `4e78abfc`.
+Branch: `task/2026-12-24-task-cleanup`, start tip `8ff4ac4b`.
 
 This plan holds no product code. A line "Tried on" names a probe: P1 to P15 are the titles in `gitprobe.sh`,
 Q1 to Q10 those in `gitprobe2.sh`, G1 to G7 the runs of `proto/main.go`, and F1 to F8 the parts of
@@ -560,7 +560,7 @@ New: `internal/taskclean/` (code and tests), `cmd/agent-team/taskcleanup_test.go
 `library/fragments/task-cleanup.md`, ADR 0052. Generated again: the golden files of `internal/session`,
 `.agent-team/agent-team.lock`, `40-backlog.md`, `lessons-index.md`, `.coverage-baseline.json`.
 
-The hits of the five searches of the brief on `4e78abfc`: 76, 79, 40, 8 and 12. Numbers are lines.
+The hits of the five searches of the brief on `8ff4ac4b`: 76, 79, 40, 8 and 12. Numbers are lines.
 
 | File | Change | Keep, with the reason |
 |---|---|---|

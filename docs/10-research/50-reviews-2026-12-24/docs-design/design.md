@@ -17,7 +17,7 @@ Files of this design:
 | [questions.md](questions.md) | the owner's answers of the second round, and the 4 questions that are still open |
 
 Facts about the three repositories were read on 2026-12-24: agent-team at
-`4e78abfc`, shellwarden at `59248dd`, agent-memory at `77f2092`.
+`8ff4ac4b`, shellwarden at `59248dd`, agent-memory at `77f2092`.
 
 ## 1. Intent
 
@@ -740,7 +740,7 @@ and 99 are not created.
 ### 11.2 Every reference that must change
 
 Found with `git grep` for the eight file names in the tracked files of
-agent-team at `4e78abfc`: **619 references in 186 files**.
+agent-team at `8ff4ac4b`: **619 references in 186 files**.
 
 | Page | References |
 |---|---|
@@ -1269,7 +1269,7 @@ dogfood team.
 | Profile `standard` asks shellwarden for folders it does not have | A failing check on the day of the move | It starts at `tiny` and rises |
 | Compliance checks are specified before the owner's choices | C1 to C5 may change | They are marked as such and no slice builds them before D9 |
 | The layout is tied to agent-team | A project without agent-team cannot use the tool | Accepted by owner decision 3. The layout file and the templates are plain files that another tool could read |
-| The reference counts of this page go stale; S2 adds references before the moves | A plan rests on old numbers | They are dated (2026-12-24, commit `4e78abfc`); the plan of D5 counts again with `docs mv --dry-run` |
+| The reference counts of this page go stale; S2 adds references before the moves | A plan rests on old numbers | They are dated (2026-12-24, commit `8ff4ac4b`); the plan of D5 counts again with `docs mv --dry-run` |
 
 ## 17. Standards used
 

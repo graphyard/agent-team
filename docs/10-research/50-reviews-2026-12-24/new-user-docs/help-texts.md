@@ -1,6 +1,6 @@
 # Help texts and error messages (proposal)
 
-Paths are relative to the repository root, at main `4e78abfc`.
+Paths are relative to the repository root, at main `8ff4ac4b`.
 Marks: **[S2a1-A/B/C]** = the command comes with that landing of the
 start-stop task. **[not built]** = no plan has it.
 

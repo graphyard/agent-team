@@ -1,7 +1,7 @@
 # Plan: the rules of a task
 
 Date: 2026-12-22. Branch: `task/2026-12-22-process-changes`, on `main` at
-`f50f0cb`. The first two commits of the branch are the two items that the owner
+`1bdb8b5a`. The first two commits of the branch are the two items that the owner
 deferred from the governance task and the lessons of the new rules.
 
 The item is `B-209`. The owner decided the rules on 2026-12-21 and 2026-12-22
@@ -93,7 +93,7 @@ Changed:
   `lessons_test.go` (`minLessons`)
 
 Dependents of each change, found with `sh scripts/same-kind.sh` and
-`git grep` on the start tip `a0e568b`:
+`git grep` on the start tip `bdb471fa`:
 
 | What depends on a changed text | Where |
 |---|---|
@@ -138,7 +138,7 @@ one script with a `-timeout`.
    process page.
 2. **Each task has a criterion and a test that fails first.** Section 2 gives
    the test of each rule. A9 is docs only, so it has no test.
-3. **Each count is computed.** At `33da6f6`, the commit of this plan, `find
+3. **Each count is computed.** At `99fff12a`, the commit of this plan, `find
    .agent-team/feedback/lessons -name '*.md' | wc -l` printed `220`, the new
    value of `minLessons`, and `ls docs/80-development/backlog
    docs/80-development/backlog/done docs/80-development/backlog/closed |

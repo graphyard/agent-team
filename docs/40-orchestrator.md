@@ -126,14 +126,14 @@ Anti-goals:
 | Edit the wrappers `team.sh` and `gui.sh` with the path of each new session, and start each member with the loop of the README. | Research note, section 4 ("Wrappers"); README, "Run a team under herdr" | `start`, `hc`, `hc --print-env` (section 5.2) |
 | Find a stale core after a rebuild while the app is open. | G6 | a core name for each build (section 5.2) |
 | Answer the trust prompts by a click, for each member. | Run 2026-12-12 D5; G4 | the Claude config of a session, from `start` (section 5.2) |
-| Watch each member for turn ends and dialogs. Two owner questions waited until the owner saw them in a pane. | Run additive-list-merge (`.agent-team/feedback/runs/2026-12-14-additive-list-merge.md` at commit `838757d`), owner stops (c) and (e) | `watch` (section 5.2), and the notes of `hc` to the orchestrator (section 5.3) |
-| Give a member a fresh context with `/clear`, or stop for the owner before a verdict. | Run 2026-12-12 (`.agent-team/feedback/runs/2026-12-12-agent-team-gitignore.md` at commit `838757d`) D15; run commit-check-script (`.agent-team/feedback/runs/2026-12-14-commit-check-script.md` at commit `838757d`) P-8; run additive-list-merge, analysis item 2 | `restart` (section 5.2) |
+| Watch each member for turn ends and dialogs. Two owner questions waited until the owner saw them in a pane. | Run additive-list-merge (`.agent-team/feedback/runs/2026-12-14-additive-list-merge.md` at commit `0ce57291`), owner stops (c) and (e) | `watch` (section 5.2), and the notes of `hc` to the orchestrator (section 5.3) |
+| Give a member a fresh context with `/clear`, or stop for the owner before a verdict. | Run 2026-12-12 (`.agent-team/feedback/runs/2026-12-12-agent-team-gitignore.md` at commit `0ce57291`) D15; run commit-check-script (`.agent-team/feedback/runs/2026-12-14-commit-check-script.md` at commit `0ce57291`) P-8; run additive-list-merge, analysis item 2 | `restart` (section 5.2) |
 | Answer the multi-tab question dialogs of the lead by keyboard. A stray text became the answer of one tab. | Run 2026-12-12 D6; run commit-check-script P-9 | one user channel (section 5.5) |
 | Route each hand-off and each dialog. | Run 2026-12-12, analysis "Manual orchestration" | the orchestrator (section 5.1) |
 | Restart the whole team after a persona change. | Run 2026-12-12 D8 | changes land in an improve step, after every two or three landed tasks, and the restart is between two tasks (R34, [ADR 0042](90-decisions/0042-short-improve-steps.md)) |
 | Archive and clean up a task with typed steps. The probe files were lost in two runs in a row. | Run 2026-12-12 D12, D26; run additive-list-merge, top of the record | `task cleanup` (section 5.2) |
-| `cd` into the task worktree for the landing push. | Run developer-report-name (`.agent-team/feedback/runs/2026-12-12-developer-report-name.md` at commit `838757d`), lead notes; lessons `I-61`, `I-96` | `land` (section 5.2) |
-| Write the hand-off file. | Hand-off 2026-12-14 and hand-off 2026-12-15 (`.agent-team/feedback/handoffs/2026-12-14.md` and `2026-12-15.md` at commit `838757d`) | the orchestrator (section 5.4) |
+| `cd` into the task worktree for the landing push. | Run developer-report-name (`.agent-team/feedback/runs/2026-12-12-developer-report-name.md` at commit `0ce57291`), lead notes; lessons `I-61`, `I-96` | `land` (section 5.2) |
+| Write the hand-off file. | Hand-off 2026-12-14 and hand-off 2026-12-15 (`.agent-team/feedback/handoffs/2026-12-14.md` and `2026-12-15.md` at commit `0ce57291`) | the orchestrator (section 5.4) |
 | Run the improve step and update the lessons. | Run additive-list-merge, top of the record | the improve phase (section 5.4) |
 | Push main from the dogfood origin to GitHub. | Hand-off 2026-12-14, "What landed" | stays with the owner, then a hook of the dogfood origin after two runs with the orchestrator that land with no defect (owner decision of 2026-12-15) |
 | Make app spaces and label the members. | Run 2026-12-12 D2, D3; G7 | spaces (section 5.10) |
@@ -646,9 +646,9 @@ the allow form with native rules. So each such guard keeps its prompt rule.
 | M1 | A `cd` in the same batch as its check; a shell reset after a `cd` outside the working folders. | Three members in run additive-list-merge (analysis item 4); the lead three times in run developer-report-name; K7 | For the members that write or review: they start in the task worktree (`restart --cwd`), if P8 shows no trust prompt; a reset then lands in the right folder. The [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses git in a folder that the member may not use, with one allowed git form (R17). For the coordinators: `land` pushes by absolute path, and the orchestrator commits with `git -C <worktree>` in the run-end worktree (section 5.4, step 2), so it needs no `cd`. The `cd` rules of the core git workflow hold until then. | S2b; S2a2; S2g for the hook |
 | M2 | Cleanup with relative paths; a `rmdir` of the shell folder; probe files lost in the archive. | Run 2026-12-12 D12, D26; run additive-list-merge, top | `task cleanup` copies the whole folder, compares it, and then removes it. The [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses the destructive commands of rule 1 on a built path for each member, with the prompt rule kept. | S2a2; S2g |
 | M2b | A probe emptied `node_modules` of a task worktree through a link from its copy. | Run commit-check-script P-12; lesson `I-49` | No mechanism: `npm ci` is not a destructive command. The rule stays text (`I-89`, with `I-49` merged into it). | — |
-| M3 | No stop on a wrong check output: light checks passed a failing `make test`; an improve commit reached the dogfood origin with a failing test (`e94ab9d`). | Run developer-report-name, lead notes; `improve-candidates.md` item 6 of the dogfood environment | Each check is a script that exits non-zero: the copy of `scripts/check-commit.sh` of the remote main, the pre-push hook that `land` runs, and the tested note that the dogfood origin requires. The orchestrator runs the improve check, not the author. | S2a2; S2e |
+| M3 | No stop on a wrong check output: light checks passed a failing `make test`; an improve commit reached the dogfood origin with a failing test (`0ce57291`). | Run developer-report-name, lead notes; `improve-candidates.md` item 6 of the dogfood environment | Each check is a script that exits non-zero: the copy of `scripts/check-commit.sh` of the remote main, the pre-push hook that `land` runs, and the tested note that the dogfood origin requires. The orchestrator runs the improve check, not the author. | S2a2; S2e |
 | M4 | A fix removes an owner decision. | Run developer-report-name V5-1; lesson `I-62` | `task check`: the byte check of R6 and the list of removed lines that hold a decision, which the review gate must account for. | S2c2 for the removed lines; S2c3 for R6 |
-| M5 | Two rules conflict; a trial rule against an owner decision; a retired rule still in a prompt. | Lessons `I-63`, `I-67`; run additive-list-merge, `log.md:155-156` (lead rule 8 against R34); `lead-trial.yaml` rules 8 and 13 still name the `-process` task | A test: each lesson that a file of `.agent-team/` outside `feedback/` names is in `trial`, `adopted` or `core candidate` ([process feedback](80-development/50-process-feedback.md#8-the-lesson-files)). The one-home test of the tool lists ([ADR 0017](90-decisions/0017-additive-tool-lists.md), `109926f`). The first improve batch removes the `-process` text. A conflict between two prompt rules has no test; the owner batch shows each changed rule with the whole member prompt from `agent-team explain`. | before S2 |
+| M5 | Two rules conflict; a trial rule against an owner decision; a retired rule still in a prompt. | Lessons `I-63`, `I-67`; run additive-list-merge, `log.md:155-156` (lead rule 8 against R34); `lead-trial.yaml` rules 8 and 13 still name the `-process` task | A test: each lesson that a file of `.agent-team/` outside `feedback/` names is in `trial`, `adopted` or `core candidate` ([process feedback](80-development/50-process-feedback.md#8-the-lesson-files)). The one-home test of the tool lists ([ADR 0017](90-decisions/0017-additive-tool-lists.md), `0ce57291`). The first improve batch removes the `-process` text. A conflict between two prompt rules has no test; the owner batch shows each changed rule with the whole member prompt from `agent-team explain`. | before S2 |
 | M6 | A heredoc in `Bash`; `go clean -cache -modcache` ran from one. | Run commit-check-script; lessons `I-77`, `I-82` | A guard for the plain form of `go clean`, with two probes (lesson `I-82`). The [guard](20-config-generator.md#the-guard-and-the-member-boundary) refuses each heredoc; a deny rule cannot match a redirection (K3) and does not see a heredoc to a shell (K11). | first improve batch; S2g |
 | M7 | A member asks the user directly; dialogs in member panes. | Run 2026-12-12 D6, D23; backlog item on `AskUserQuestion` | `AskUserQuestion` denied for each member except the orchestrator. | S2c2 |
 | M8 | A fresh verdict by `/clear`, or a stop for the owner. | Run 2026-12-12 D15; run commit-check-script P-8; run additive-list-merge, analysis item 2 | `restart`. | S2b |
@@ -703,7 +703,7 @@ The process work shrinks in six ways:
 - **No Go code in an improve step.** The tool-list test
   `TestPersonaListsAddToTheLower` pins the counts of the project layer
   (`internal/resolve/toollists_test.go:611`), so a deny rule of an improve
-  step needs a Go change, as `109926f` did. The owner decided on 2026-12-15
+  step needs a Go change, as `0ce57291` did. The owner decided on 2026-12-15
   that the test keeps the one-home check for the project files but pins
   counts only for the core files. A small change before S2 carries it,
   with the lesson reference test of M5 (done on 2026-12-15, with
@@ -748,7 +748,7 @@ Open work of the orchestrator:
   copy of `scripts/check-commit.sh` of the remote main, then `land`, a build
   from main and `start --check` (section 5.4, steps 6 and 7).
   `scripts/check-commit.sh` runs `CI=1 make test`, which catches the failure
-  of `e94ab9d`. `start --check` shows that each member loads with no dialog.
+  of `0ce57291`. `start --check` shows that each member loads with no dialog.
   It does not test a prompt change, which waits for `agent-team smoke` (R19).
 
 ## 7. Delivery order
@@ -759,7 +759,7 @@ before a step is planned.
 The owner set this order. Items 1, 2 and 7 come from the hand-off after the
 second dogfood run on 2026-12-15
 (`.agent-team/feedback/handoffs/2026-12-15-review-rules-backport.md` at
-commit `838757d`, "Open queue"). The owner decided on 2026-12-16 that the
+commit `0ce57291`, "Open queue"). The owner decided on 2026-12-16 that the
 backport of the trial rules into the core library runs in groups, each with
 its own review and merge, before S2a1: G1 to G4.
 
@@ -1248,16 +1248,16 @@ Changed by ADR 0042: the step runs after every two or three landed tasks
 
 ### Question 3: how do the 57 `proposed` rows close?
 
-- (a) The owner decides the table of section 6.2 (at commit `838757d`) in
+- (a) The owner decides the table of section 6.2 (at commit `0ce57291`) in
   one batch. After that,
   a `proposed` row that is not in the top 5 of two improve steps in a row
   retires as "not ranked", and a later note raises it again with its count.
-  The register (at commit `838757d`) stays short, and no row
+  The register (at commit `0ce57291`) stays short, and no row
   waits for years.
 - (b) The table only. Rows still wait for the user (process feedback,
   section 8). The list grows again with each run.
 - (c) Retire all 57 rows as "not decided", and keep their evidence in the
-  run records (at commit `838757d`). Fast, but the merges into
+  run records (at commit `0ce57291`). Fast, but the merges into
   trials are lost.
 
 Recommendation: (a).
@@ -1312,7 +1312,7 @@ the hook still follows.
 
 ### Question 6: which models do the two coordinators use?
 
-The run records (at commit `838757d`) do not measure the
+The run records (at commit `0ce57291`) do not measure the
 tokens of each member (run
 additive-list-merge, measures).
 
@@ -1326,10 +1326,10 @@ additive-list-merge, measures).
   needs a list of hubs (section 4.5).
 
 Recommendation: (a) for the first runs, with a token measure added to the
-run record (at commit `838757d`); then decide with the R25 table.
+run record (at commit `0ce57291`); then decide with the R25 table.
 
 Owner decision of 2026-12-15: (a), with a token measure added to the run record
-(at commit `838757d`).
+(at commit `0ce57291`).
 
 ### Question 7: what is in S2, and in which order?
 
@@ -1428,7 +1428,7 @@ changes", with 14 Important and 12 Minor findings.
 | I-4 | Done. The deny rules are called guards for the plain form, with their prompt rules kept; P7 has the path and wrapper forms; `status` and `read` let the orchestrator run no `hc` at all. |
 | I-5 | Done. `I-89` has no later mechanism and takes `I-49`; `I-82` lands with its two probes, and the heredoc case waits for P7. |
 | I-6 | Done, with one change. `task check` lists the removed lines that hold a decision (S2c2) and does the byte check of R6 (S2c3, N-4). It does not check that a decision ID is named in the newest brief: naming an ID does not show that a fix kept the decision, and the removed-line list is the check that found V5-1. `I-62` merges into `I-9` until then. |
-| I-7 | Done. The register reference test (at commit `838757d`) is in the change before S2 (section 7.1), and the first batch removes the `-process` text. |
+| I-7 | Done. The register reference test (at commit `0ce57291`) is in the change before S2 (section 7.1), and the first batch removes the `-process` text. |
 | I-8 | Done. P16; `watch` returns on each member that ends a turn after work; the orchestrator waits with `watch`; `notes = false` and `watch` are the fallbacks (section 4.2). |
 | I-9 | Done in part. Rows that an owner decision holds, or that a backlog item or a delivery step names, are exempt, and the rank counts the evidence of all runs. Not done: the status `core candidate` for `I-20` and `I-21`, because the owner decided on 2026-12-14 that they are not core candidates until refined more. |
 | I-10 | Done. Section 6.2, item 5. |
@@ -1436,16 +1436,16 @@ changes", with 14 Important and 12 Minor findings.
 | I-12 | Done. Section 5.4: the orchestrator archives after its last write; the improve phase keeps its state in the work root; the hand-off gets the result line. |
 | I-13 | Done. Section 5.4, step 7, gives the order; `--check` is exempt from step 2 of `start`; section 5.2 says what `--check` shows. |
 | I-14 | Done. The orchestrator runs the check with the copy of the remote main and the path check first; the R23 count names the members that the development lead briefs; section 5.9 adds a lock in this repository; `stop` takes one member. |
-| M-1 | Done. `I-30`, `I-39` and `I-53` merge into trials; `I-40` stays in `proposed`. The count stays 57 (at commit `838757d`). |
+| M-1 | Done. `I-30`, `I-39` and `I-53` merge into trials; `I-40` stays in `proposed`. The count stays 57 (at commit `0ce57291`). |
 | M-2 | Done. S2e is not a delivery step and gets its ADR at the backport; it rewrites `process-steward.yaml`. |
-| M-3 | Done. The table of the six trials (at commit `838757d`) has a measure column. |
+| M-3 | Done. The table of the six trials (at commit `0ce57291`) has a measure column. |
 | M-4 | Done. A roadmap step name is an ID; the stable backlog IDs `B-<number>` shipped in the governance task. |
 | M-5 | Done. The steward writes its report file, and the orchestrator reads it after `watch` (section 5.4). |
 | M-6 | Done. `task check` counts by the kind of the round (the field `ROUND`, ADR 0037); the backport of `I-23` is done in group G3 ([ADR 0036](90-decisions/0036-round-files-and-start-of-a-task.md)). |
 | M-7 | Done in part. S2c is split into S2c1, S2c2 and S2c3. The owner decided on 2026-12-15 that S2c1 goes before the templates task; the templates task stays before S2c2. Later on 2026-12-15, after the second dogfood run, the owner moved the templates task before S2a1, with one developer and without the parallel-developer trial (section 7). |
 | M-8 | Done. Section 5.6. |
 | M-9 | Done. `--hc-prefix` and `hc --print-env`. |
-| M-10 | Done for (1) to (3): the token measure is in the run record template (at commit `838757d`) of the first improve batch with P17 (N-6), the R25 table in S2c2, and the task commands take the session. (4): listed in section 9.2 and not edited here, because the requirements page holds the owner's requirements. (5): agreed; S2c3 says that the class check of R8 waits for R13. |
+| M-10 | Done for (1) to (3): the token measure is in the run record template (at commit `0ce57291`) of the first improve batch with P17 (N-6), the R25 table in S2c2, and the task commands take the session. (4): listed in section 9.2 and not edited here, because the requirements page holds the owner's requirements. (5): agreed; S2c3 says that the class check of R8 waits for R13. |
 | M-11 | Done for (1) to (3): sections 1 to 5 no longer point to sections 6 to 11 and hold no progress text; the facts moved to the research note, with the G items; section 9.3 gives each owner decision a home. (4): listed in section 9.2, for the acceptance of the plan. |
 | M-12 | Done. P3, P4a and P7 hold the three probes; P16 is new. |
 
@@ -1460,10 +1460,10 @@ approved their fixes on 2026-12-15.
 | N-3 | Done. Section 5.6 calls the `Edit` deny rules a guard for the plain form and keeps the prompt rule; K10 says what they stop; P18 probes the glob. |
 | N-4 | Done. The R6 check of `task check` moved to S2c3; S2c2 keeps the removed lines and the rounds. |
 | N-5 | Done. Sections 2, 3 and 9.3 hold both halves of question 5; a new backlog item holds the hook. |
-| N-6 | Done. The first improve batch adds the token section of the run record template (at commit `838757d`); P17 moved to it. |
+| N-6 | Done. The first improve batch adds the token section of the run record template (at commit `0ce57291`); P17 moved to it. |
 | N-7 | Done. The update of the process feedback design waits for the backport of the improve phase (section 7.9). |
 | N-8 | Done. H14 cites the manual for `HC_SOCKET`; P15 asks what it selects. |
-| N-9 | Done. Section 7.1 (at commit `838757d`) names the files and the Status column that the test reads, and says why it passes on main when it lands. |
+| N-9 | Done. Section 7.1 (at commit `0ce57291`) names the files and the Status column that the test reads, and says why it passes on main when it lands. |
 
 ## 12. Left to the builder
 

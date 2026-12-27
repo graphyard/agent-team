@@ -2,7 +2,7 @@
 
 All files were written by hand from the rules of design.md; no tool exists
 yet. Page titles and status lines are those of agent-team at commit
-`4e78abfc` (2026-12-24).
+`8ff4ac4b` (2026-12-24).
 
 | File | Shows |
 |---|---|

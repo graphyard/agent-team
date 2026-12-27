@@ -271,7 +271,7 @@ round 2). The script is `g2b-owner-probes-3.sh` and its output is
 `<S>` is the temp folder, `<P>` the project, `<W>` the work folder and `<R>`
 a repo in `<W>/t1/worktrees/`. These facts are all that the probe shows:
 
-- **N1, refused.** With the rules of the `lead` at `88268e8` (`Edit(/<P>/**)`,
+- **N1, refused.** With the rules of the `lead` at `0ce57291` (`Edit(/<P>/**)`,
   the two `.git` rules and the six `CLAUDE.md` rules; no worktree deny), the
   Bash command `cp -R '<P>/.codegraph-src' '<R>/.codegraph'`, run from `<P>`,
   got "Permission to use Bash with command cp -R ... has been denied".

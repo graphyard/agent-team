@@ -383,7 +383,7 @@ after it.
 | `docs/90-decisions/0037-task-file-templates.md`, `README.md` | the ADR and its index row | round 1 (done); Accepted in the code round |
 | ADR 0007, 0010, 0018, 0019 | status line and index row get "amended by ADR 0037" when 0037 is Accepted (0018: the rubric asks for a red run, and the ruling D15 (`0018:108-112`) moves in part to the core, see the `reviewer.yaml` row; 0019: the General core rule covers templates; `docs/20-config-generator.md` section 7.8 and the tests of A20 say the same) | code round, same commit as the status change |
 | `docs/40-orchestrator.md:351` (section 5.2) | the command `task check <session> <task id>` and its three checks: a pointer says that it is the one command `task check` (T-10). The orchestrator task adds the form and the gate checks and updates this section | fix round 1 (pointer, done); the rest in the orchestrator task |
-| `docs/40-orchestrator.md` section 9 (the delivery order: item 7 "The templates task" and the paragraph "The templates task runs with one developer", tip lines `:703` and `:712-717`), the prerequisite of S2c2 (tip line `:865`), the options of the owner decision (`:1216-1260`) and the line `:94` | progress lines: item 7 "done"; the prerequisite of S2c2 holds. The lines are at the tip `7076ace`; the lines of the base tip differ, so the code round searches for the words | code round (lead or developer, owner decides) |
+| `docs/40-orchestrator.md` section 9 (the delivery order: item 7 "The templates task" and the paragraph "The templates task runs with one developer", tip lines `:703` and `:712-717`), the prerequisite of S2c2 (tip line `:865`), the options of the owner decision (`:1216-1260`) and the line `:94` | progress lines: item 7 "done"; the prerequisite of S2c2 holds. The lines are at the tip `0ce57291`; the lines of the base tip differ, so the code round searches for the words | code round (lead or developer, owner decides) |
 | `docs/40-orchestrator.md` open items (tip line `:1324`) | "once the report shape of R11 exists": it exists | code round |
 | `docs/40-orchestrator.md` delivery order item 8 (tip line `:708-709`) | "the first backport with the protocols of the templates task": the templates task does not build the protocols (T-1), so the sentence says that the protocols come after it | code round |
 | `docs/40-orchestrator.md:464-482`, `:563`, `:570` | `status.md` and `log.md`, R12, M4, M11: still true; the deny rules stay in S2c2 | no change |
@@ -428,7 +428,7 @@ after it.
   the protocols of the templates task" (tip lines `:708-709`), the paragraph "The
   templates task runs with one developer" (tip lines `:712-717`), and the open
   item "once the report shape of R11 exists" (tip line `:1324`). The tip lines
-  are those of commit `7076ace`; the base tip had these at `:697-698`,
+  are those of commit `0ce57291`; the base tip had these at `:697-698`,
   `:706-711` and `:1318`.
 - `docs/80-development/40-backlog.md:64` ("Part (4) is in the templates task",
   "Part (4) in the templates task, then part (3) as G4") and `:81`.
@@ -514,7 +514,7 @@ branch, and a new adversarial reviewer gives the merge verdict.
 ## 10. Search results
 
 Filled in from the commands of section 7.1. The "before" column is the start tip
-`ff0b3e0`. The "after" column is the tree of fix round 4. Both columns leave out
+`0ce57291`. The "after" column is the tree of fix round 4. Both columns leave out
 this plan, because the plan holds the patterns and their counts in its own text,
 and a search that counts the table in itself changes the table. A cell is hits,
 then the number of files. The new hits are in the files of section 9 (this plan

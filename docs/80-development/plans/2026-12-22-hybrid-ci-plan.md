@@ -1,7 +1,7 @@
 # Plan: hybrid CI
 
-Date: 2026-12-22. Branch: `task/2026-12-22-hybrid-ci`. The base is `aa4fae0`
-(`origin/main`). The first commit of the branch, `9712ae3`, adds the item
+Date: 2026-12-22. Branch: `task/2026-12-22-hybrid-ci`. The base is `f5fdaf1a`
+(`origin/main`). The first commit of the branch, `1212c8e8`, adds the item
 `B-219` for the signed proofs.
 
 Design pages: [static analysis](../10-static-analysis.md) ("Where the checks
@@ -39,7 +39,7 @@ Windows.
 | T3 | A test fails when a workflow can start a job off Linux with no person, when a trigger or a runner changes, or when the skip is lost. | W, `timing_test.go`, `internal/tools/go.mod` | `TestOnlyAStartByHandLeavesLinux` names the job `macos` of today's `scheduled.yml`. The fixture tests of section 3.3 fail while their functions have no body |
 | T4 | One section of `CLAUDE.md` says where each CI check runs, when a person starts `platforms.yml`, that each start needs the owner, and what a billing refusal looks like. | `CLAUDE.md` | none: docs only. Check: `git grep -c '^## CI$' -- CLAUDE.md` finds no line on the base and `1` after |
 | T5 | An ADR records the end of the macOS run of each day and the weekly Linux run, with the accepted cost. No text of the docs promises a run each day. | ADR 0048, ADR 0006 (status line), the texts of section 3.6 | none: docs only. Check: the search of section 3.6 |
-| T6 | A backlog item holds the signed proofs, with the decision of the owner on a full run for 5% of the proofs of the team. | `B-219.md` | Done on the start tip: `git log -1 --format=%h -- docs/80-development/backlog/B-219.md` prints `9712ae3` |
+| T6 | A backlog item holds the signed proofs, with the decision of the owner on a full run for 5% of the proofs of the team. | `B-219.md` | Done on the start tip: `git log -1 --format=%h -- docs/80-development/backlog/B-219.md` prints `1212c8e8` |
 | T7 | After the push to GitHub, the owner starts `platforms.yml` one time, and the run is green. | none | Only a run on GitHub can show it. The owner runs the commands of section 6 |
 
 ## 3. Design

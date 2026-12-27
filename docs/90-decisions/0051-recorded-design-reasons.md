@@ -146,4 +146,4 @@ the reviewers have to read it.
 ## Notes
 
 - 2026-12-25: Step 3 of "Upgrade of a project" linked to "Protocols" in the README. That text moved to
-  the user guide, so the link goes there, by commit `95cda73c`.
+  the user guide, so the link goes there, by commit `47219ce6`.

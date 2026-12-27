@@ -62,7 +62,7 @@ below).
 - **`deadcode` runs with `-test`**, so code that only tests reach counts as
   live. It runs with the build tags of the lint run (`live` and
   `sourcescheck`), so code that only a live test or the source checks use
-  counts as live too. On `8b66680` it found no unreachable function, so the
+  counts as live too. On `0ce57291` it found no unreachable function, so the
   change removes no dead code.
 - **The function coverage check measures each package through the tests of
   all packages** (`-coverpkg=./...`), so that the helpers of

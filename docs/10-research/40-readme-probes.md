@@ -11,7 +11,7 @@ U1 to U6 ran in the scratch core `at-test-udsprobe` with scratch XDG
 folders. In their commands, `<t>` is a terminal.
 
 U7 to U9 ran on a scratch copy of the commit
-`544891c1f2461447db678f2de165a3422fef5a7d`, in the core `at-test-p3`, with
+`0ce57291774c8ef972bf3edd6705bfef1d531098`, in the core `at-test-p3`, with
 the shell function of README step 3 and the loop of step 4 as written there,
 with bash 5. bash 3.2 was not tested. All 5 members waited on the trust
 prompt. In their commands, `team` and `app` are the shell functions of the
@@ -22,7 +22,7 @@ members ran. The trust prompt was not accepted.
 
 U11 and U12 ran after the docs run part 3, with hc 0.1.23, herdr-app 0.1.21
 and Claude Code 2.1.348, in the core `at-test-p3`, on a scratch copy of
-`544891c`.
+`0ce57291`.
 
 ## U1: the trust prompt and its keys
 
@@ -131,7 +131,7 @@ Result: the folder of the app must have a short path.
 ## U10: the herdr app block with a short folder
 
 `README.md` lines 263 to 276 of the commit
-`3a899beda7d9853df40dc0cfdb4b92c85ca9e40a` ran as written, in one shell, with
+`0ce57291774c8ef972bf3edd6705bfef1d531098` ran as written, in one shell, with
 `HC_SESSION=at-test-p3` in place of `agent-team-default`. The space and the
 labels were then made in the same shell.
 

@@ -5,7 +5,7 @@
 This page describes how several developers work on separable parts of one
 task at the same time. It rests on D17, D18, D19, D21 and D22 of the run of
 2026-12-12 (`.agent-team/feedback/runs/2026-12-12-agent-team-gitignore.md` at
-commit `838757d`), and on owner decisions of 2026-12-15. The [team workflow](30-team-workflow.md)
+commit `0ce57291`), and on owner decisions of 2026-12-15. The [team workflow](30-team-workflow.md)
 applies until the first trial changes it (section 4).
 
 ## 1. Intent

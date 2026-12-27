@@ -199,7 +199,7 @@ WORKING
   start-stop     developer-2      fix round 11        22 min
   task-cleanup   developer        fix round 2          9 min
 IDLE            reviewer, reviewer-2, process-steward; adversarial-reviewer (restarts before its next brief)
-LAST LANDED     improve-step-7   4e78abfc   05:25
+LAST LANDED     improve-step-7   8ff4ac4b   05:25
 ```
 
 A small step before the command exists: a `WAITING ON OWNER:` field at the top of the `status.md` template, with the time and the exact ask. `task check` can require it.
