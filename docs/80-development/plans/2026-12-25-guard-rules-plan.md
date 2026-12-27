@@ -216,6 +216,7 @@ none of them holds more than the work that the member made there. Each limit fol
 | It is not `/`, the home, a temporary folder, the project, the work root or a worktree, and no folder above one of them | One call takes the work of many tasks |
 | It is not the top of a repository or its `.git`, also not below a temporary folder | It can hold commits that no other place has |
 | The folder where a glob starts is not such a broad folder, and no part of the glob can name `..` | Other sessions have files next to those of the member: `/tmp/Test*` |
+| With a glob, nothing in the call can change what a glob names: no `dotglob`, `globstar`, `nocaseglob`, `globasciiranges` or `GLOBIGNORE` in its text, and nothing that can change a variable out of plain sight | `shopt -s dotglob; rm -r /tmp/x/clone/*` takes the `.git` of a repository |
 
 **A variable that is surely set.** bash must run the assignment before the delete, in the same shell. So the assignment is:
 
@@ -291,6 +292,9 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 | C25 | R2-2 | A call where something can change the variable is refused | `TestGuardBuiltinsAgreeWithBash`: each builtin of `compgen -b` with each option letter, then each way that changes the variable with each spelling of the name | `unset "${N#a}"` and `exec {D}>f` pass |
 | C26 | R2-3 | A word that makes the guard refuse a call counts only as a command | `TestGuardWordCountsOnlyAsCommand`: the words of `compgen -bk` and each text in the code of the guard | `ls .` before the `rm` is refused |
 | C27 | R2-5 | No `..` passes behind a folder of `mktemp`. Each line of the list "Not covered by `destructive`" passes and does what it says | `TestGuardRecursiveRemovalAgreesWithBash`, `TestGuardRecursiveNotCovered` | `rm -r -- "${D:?}/../b"` passes. The list does not exist |
+| C28 | T9, OD-11 | No recursive `rm` that passes takes a path outside the own places, a root, the top of a repository or a `.git` | `TestGuardRandomWordsOfRemoval`: 8,000 random calls from a fixed seed, and bash gives the words of each `rm`. `AGENT_TEAM_RANDOM_RM=<seed>:<count>` makes a longer run | the guard without this rule passes 94 calls that take such a path |
+| C29 | T9 | Each way to change what a glob names, that makes it name more, is refused with a glob | `TestGuardGlobSettingsAgreeWithBash`: each option that `shopt` and `set` list, and each way to set `GLOBIGNORE`, judged by bash | `shopt -u globasciiranges` and `[ -v x[GLOBIGNORE=0] ]` pass |
+| C30 | T8 | The page says which commands of the table "Destructive commands" need an own place | `TestGuardDestructiveOutsideOwnPlaces`: each row with a path in another repository | the page promises the check for `chmod -R` |
 | C17 | T8 | Each line of the two new lists "Not covered by" passes and does what it says | the helper `notCovered`, used by C1, C2, C7 and C8 | the lists do not exist |
 | C18 | T7 | No past call is refused but those that the owner accepts | the trial of section 4, again on the last tip, with the guard of the branch | not a test of the suite: the calls hold data of the user |
 
@@ -563,7 +567,8 @@ own places." The table of the rules gets the rows of section 1 of this plan. The
 commands" (`:2100` and `:2101`) becomes:
 
 ```markdown
-A path that this table allows must also be in an own place of the member (next).
+A path of `rm`, `rsync --delete`, `shred -u` and a `find` that removes files must also be in an
+own place of the member (next). The other commands of the table have no such check.
 
 **Removals.** The rule `removal` holds for each member. A removal is a command
 after which a path that was there is gone: `rm`, `rmdir`, `unlink`, `shred -u`,
@@ -724,6 +729,7 @@ config", the line on an alias says that it holds for a member with no git class.
 | No rule for `gh` for a member with no class (L3) | It works in the project with the user, as with git | A rule for each member: another project loses `gh` for its one member |
 | A recursive `rm` of a known path passes (OD-4) | A member and the lead clean up their own folders. `find <folder> -delete` passed already and takes as much | Refuse all: the member finds another way. Pass each own place, also with an unknown part as in E1: with an empty value, all of the start goes |
 | No variable outside double quotes in a recursive `rm` (OD-11, 2026-12-26) | Three findings had one cause: bash splits and expands a word outside quotes. With quotes, a value is one path | Only a fix for each finding: a second model of bash, and the next review finds the next form |
+| A name of a glob setting anywhere in the text of the call refuses a recursive `rm` with a glob | Arithmetic, an index and an option of a builtin can set `GLOBIGNORE` as an assignment does. No past call is refused for it | Read only the words of `shopt` and the assignments: `[ -v x[GLOBIGNORE=0] ]` passes. A list of the ways: the next version of bash adds one |
 | A brace that adds to the name of a variable is refused for each removal (L110) | `$D{a,b}` is `$Da` and `$Db`, so it means something else than it shows, also for `rm -f` and `mv` | Pass it as `origin/main` does: `rm -f $D{a,b}/*` takes the files of `/` |
 | `"${D:?}"` for each `rm`, also with no `-r` (L66) | Rule 1 asks for this form. `rm -f "$D/x"` passes, so the safer form must pass too. The other limits of `removal` hold | Only for a recursive `rm`: a member learns to leave `:?` out. In each rule: a call passes that another rule refuses today |
 | A `TMPDIR` that holds the home folder is no temporary folder | Each folder of the user would be an own place, and `removal` would stop nothing there | Trust it as it is: one setting turns the rule off |

@@ -2283,7 +2283,9 @@ not.
 | `docker system prune` | always |
 | one of these behind `xargs` | always: the arguments are built when it runs |
 
-A path that this table allows must also be in an own place of the member (**Removals**).
+A path of `rm`, `rsync --delete`, `shred -u` and a `find` that removes files must also be in an
+own place of the member (**Removals**). The other commands of the table have no such check
+(`TestGuardDestructiveOutsideOwnPlaces`).
 
 **A recursive `rm`** passes when the call itself says which paths go, each one is in an
 own place of the member, and none can hold more than the member made there
@@ -2369,8 +2371,10 @@ as `dotglob`. This gap has no line in the list, because the call does not show i
 names commands that write over a file. The guard does not look at the path of `cp`, of a
 redirection such as `>`, and of `tee`, `truncate`, `install`, `ln -f`, `tar -x` and `rsync`
 with no delete option, but for a protected file. A `cd "$D"` before a delete makes the
-path unknown, so the delete is refused and not the `cd`. The text of rule 1 holds for each
-of these all the same.
+path unknown, so the delete is refused and not the `cd`. For `chmod -R`, `chown -R`,
+`chgrp -R`, `find -exec chmod -R`, `git clean`, `dd of=` and `shred` with no `-u`, the guard
+checks only that the path is literal and not broad, so a path in another repository passes.
+The text of rule 1 holds for each of these all the same.
 
 **Removals.** The rule `removal` holds for each member. A removal is a command
 after which a path that was there is gone: `rm`, `rmdir`, `unlink`, `shred -u`,
@@ -2448,9 +2452,10 @@ starts with a command, next to a repository `../repo`):
 - `echo y >../repo/f`: a write over a file.
 - `gzip ../repo/f`: a compressor. The content is in a new file.
 
-These gaps have no line in the list. A variable that the call sets counts as set for a
-plain `rm` with no `"${D:?}"`, also when it has no value then (`B-266`). Each form here
-names `/*` (`TestGuardPlainRemovalOfLostVariable`):
+These gaps have no line in the list. A variable that the call sets counts as set for an
+`rm` with no `-r`, and for `mv`, `unlink`, `rmdir`, `tar --remove-files` and `zip -m`, when
+it is not written as `"${D:?}"`, also when it has no value then (`B-266`). Each form here
+names `/*` for each of these commands (`TestGuardPlainRemovalOfLostVariable`):
 
 - bash skips the assignment: `false && D=/tmp/x; rm -f "$D"/*`,
 - bash runs the assignment in another shell, as a list that `&` ends, a part of a pipe or a

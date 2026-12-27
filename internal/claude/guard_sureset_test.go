@@ -632,33 +632,49 @@ func TestGuardPlainRemovalAfterContinuedLine(t *testing.T) {
 	}
 }
 
+// lostRemovals are the commands of removal that take a variable, with the name that the
+// docs give each one. shred -u, find and rsync take only a literal path.
+func lostRemovals() map[string]string {
+	return map[string]string{
+		"`rm`": `rm -f "$D"/*`, "`mv`": `mv "$D"/* /tmp/x/z`, "`unlink`": `unlink "$D"/a`, "`rmdir`": `rmdir "$D"/a`,
+		"`tar --remove-files`": `tar --remove-files -cf /tmp/x/t.tar "$D"/*`, "`zip -m`": `zip -m /tmp/x/z.zip "$D"/*`,
+	}
+}
+
 // TestGuardPlainRemovalOfLostVariable reads the forms that the docs name for a
-// plain rm of a variable that the call sets and bash loses. bash says, with rec in
-// place of rm, that the variable is empty. Each form passes, and the same form with
-// rm -r, or with ${D:?}, is refused.
+// variable that the call sets and bash loses, and gives each form each of
+// lostRemovals. bash says, with rec in place of the command, that the variable is
+// empty. Each form passes, and the same form with rm -r, or with ${D:?}, is refused.
 //
 // The forms are no list in the docs: TestGuardRemovalNotCovered runs each line of
 // the list before them with the real rm, and these name /*.
 func TestGuardPlainRemovalOfLostVariable(t *testing.T) {
 	t.Parallel()
 	const removal = `rm -f "$D"/*`
+	names := testutil.PagePart(t, designPage, "These gaps have no line in the list.", "also when it has no value then")
 	slips := testutil.PagePart(t, designPage, "also when it has no value then", "stricter, and refuses each of them")
-	commands, forms := []string{}, []string{}
+	commands, want, forms := []string{}, []string{}, []string{}
 	for i, form := range strings.Split(slips, "`") {
 		if i%2 == 0 || !strings.Contains(form, removal) {
 			continue // The text between two forms, or another code.
 		}
 		with := func(command string) string { return strings.Replace(form, removal, command, 1) }
-		commands = append(commands, form, with(`rm -r "$D"/*`), with(`rm -f "${D:?}"/*`))
+		commands, want = append(commands, with(`rm -r "$D"/*`)), append(want, ruleDestructive)
+		for name, command := range lostRemovals() {
+			if !strings.Contains(names, name) {
+				t.Errorf("the docs do not name %s", name)
+			}
+			commands = append(commands, with(command), with(strings.Replace(command, "$D", "${D:?}", 1)))
+			want = append(want, pass, ruleRemoval)
+		}
 		forms = append(forms, strings.ReplaceAll(with(`rec "$D"`), "$(mktemp -d)", keptValue))
 	}
-	if len(forms) != 8 {
-		t.Fatalf("the docs name %d forms, want 8", len(forms))
+	if len(forms) != 8 || len(commands) != 104 {
+		t.Fatalf("the docs name %d forms with %d calls, want 8 with 104", len(forms), len(commands))
 	}
-	want := []string{pass, ruleDestructive, ruleRemoval}
 	for i, got := range manyDecisions(t, commands) {
-		if got != want[i%len(want)] {
-			t.Errorf("%s: decision %q, want %q", commands[i], got, want[i%len(want)])
+		if got != want[i] {
+			t.Errorf("%s: decision %q, want %q", commands[i], got, want[i])
 		}
 	}
 	for i, args := range recorded(t, forms) {
