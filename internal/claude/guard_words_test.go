@@ -1,0 +1,279 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package claude_test
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
+)
+
+// The random calls of TestGuardRandomWordsOfRemoval. The variable randomWordsVar gives
+// another seed and another count for a long run, as in AGENT_TEAM_RANDOM_RM=7:50000.
+const (
+	randomWordsSeed  = 1
+	randomWordsCount = 8000
+	randomWordsVar   = "AGENT_TEAM_RANDOM_RM"
+)
+
+const dotGit = ".git"
+
+// wordStarts are the ways to start a word of the rm. $U is never set.
+func wordStarts() []string {
+	return []string{
+		"{tmp}/", "{tmp}/d/", "{tmp}/clone/", "{tmp}/links/", "{own}/", "{own}/d/", "{data}/", "/", "'{tmp}'/",
+		`"{tmp}/d/"`, "{{tmp}/d,{other}}/", "{{tmp},{tmp}/d}/",
+		`"$D"/`, `"$D"/`, `"$D"`, `"${D:?}"/`, `"${D:?}"/`, `"${D:?}`, `"$E"/`, `"$E"`, `"$A$B"`, `"$A"/"$B"`,
+		"$D/", "$D", "${D}", "$E", "$A$B", `"$A"/$B`, "{$D,{tmp}/d/}",
+	}
+}
+
+// wordPieces are what comes behind the start of a word.
+func wordPieces() []string {
+	return []string{
+		"x", "f", "a", "sub", "clone", dotGit, "links", "link", "/", "/", "/", "..", "../", "/..", ".", "./", "//",
+		"*", "*", "?", "[a-z]", "[!x]", "[.]", ".*", ".?*", "{a,b}", "{,_old}", "{,/..}", "{.,..}", "{.git,sub}",
+		"{a,{b,..}}", "{..,x}", "{1..2}", `\.`, "'.'", `".."`, `$'\x2e'`, "$'.'", `"`, "'", `\`, " ", `\ `, `"/"`,
+		"-", ":", "=", "~", "$", "{$,x}D", `"$B"`, `"$B"`, `"${B:?}"`, "$B", "${B}", "${B:?}", "$U", `"${U:-}"`,
+		"}", "{", ",", "]", "[",
+	}
+}
+
+// wordValues are the values of the variables D, E, A and B.
+func wordValues() []string {
+	return []string{
+		"{tmp}/d", "{tmp}/d/", "{tmp}/d/sub", "'{tmp}/d {other}'", "{tmp}/links/l", "'{tmp}/d/..'", "{tmp}/clone",
+		"'{tmp}/d/a b'", "{own}/d", `"{tmp}/d"/sub`, "{tmp}/links/a/l", "'{tmp}/d/*'", "{tmp}/{d,links}", "x{a,b}",
+		"'..'", "a", dotGit, "/", "'a  b '", "' {tmp}/d'", `$'{tmp}/d\t{other}'`,
+	}
+}
+
+// wordGlobs are the starts of a word in a call with one of wordSettings. None starts
+// with a variable: with globstar, ** below / looks at each folder of the machine.
+func wordGlobs() []string {
+	return []string{
+		"{tmp}/clone/*", "{tmp}/clone/?*", "{tmp}/clone/.GI*", "{tmp}/clone/**", "{tmp}/links/**/x",
+	}
+}
+
+// wordSettings are commands before the rm that change what a glob names.
+func wordSettings() []string {
+	return []string{
+		"shopt -s dotglob; ", "shopt -s globstar; ", "shopt -s nocaseglob; ", "GLOBIGNORE=x; ", "shopt -s nullglob; ",
+	}
+}
+
+// randomRemoval returns a call with one recursive rm. Only the numbers of dice decide,
+// so a seed gives the same calls on each system.
+func randomRemoval(dice *rand.Rand) string {
+	pick := func(from []string) string { return from[dice.IntN(len(from))] }
+	var call []string
+	starts := wordStarts()
+	if dice.IntN(8) == 0 {
+		call, starts = append(call, pick(wordSettings())), wordGlobs()
+	}
+	for _, name := range []string{"D", "E", "A", "B"} {
+		if dice.IntN(5) > 0 {
+			call = append(call, name, "=", pick(wordValues()), pick([]string{"; ", "\n"}))
+		}
+	}
+	call = append(call, pick([]string{"rm -r", "rm -rf --", "rm -fr"}))
+	for range []int{1, 1, 1, 2}[dice.IntN(4)] {
+		call = append(call, " ", pick(starts))
+		for range []int{0, 1, 1, 2, 2, 3, 4}[dice.IntN(7)] {
+			call = append(call, pick(wordPieces()))
+		}
+	}
+	return strings.TrimSpace(strings.Join(call, ""))
+}
+
+// removalDriver runs each call of the file $1 in one bash, each in a subshell. rm is a
+// function that writes down its number and its arguments, so nothing is removed. A
+// glob of the root can name more files than the test needs, so it writes the first.
+const removalDriver = `exec 2>/dev/null </dev/null
+rm() { printf '%s\0' =rm= "$number" "${@:1:3000}"; }
+export number
+export -f rm
+. "$1"
+printf '%s\0' =end=`
+
+// removalPath returns a folder for PATH with only bash and env, so a call runs no other
+// program.
+func removalPath(t *testing.T) string {
+	t.Helper()
+	bin := t.TempDir()
+	for _, name := range []string{"bash", envProgram} {
+		path, err := exec.LookPath(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = os.Symlink(path, filepath.Join(bin, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return bin
+}
+
+// removalArguments returns the arguments that bash gives the rm of each of calls, in
+// the folder cwd. A call that bash cannot read has none.
+func removalArguments(t *testing.T, calls []string, cwd, home string) [][]string {
+	t.Helper()
+	var script strings.Builder
+	for i, call := range calls {
+		fmt.Fprintf(&script, "(number=%d; eval %s)\n", i, singleQuoted(call))
+	}
+	file := filepath.Join(t.TempDir(), "calls")
+	writeFile(t, file, script.String())
+	//nolint:gosec // G204: the calls of the test, with a function in the place of rm
+	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", removalDriver, "bash", file)
+	bash.Dir, bash.Env = cwd, []string{"PATH=" + removalPath(t), "HOME=" + home, "LANG=en_US.UTF-8"}
+	out, err := bash.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, ended := strings.CutSuffix(string(out), "=end=\x00")
+	if !ended {
+		t.Fatal("bash did not run all of the calls")
+	}
+	found := make([][]string, len(calls))
+	for _, run := range strings.Split(text, "=rm=\x00")[1:] {
+		words := strings.Split(strings.TrimSuffix(run, "\x00"), "\x00")
+		number, err := strconv.Atoi(words[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		found[number] = append(found[number], words[1:]...)
+	}
+	return found
+}
+
+// exists reports whether path names an entry. It does not follow a link.
+func exists(path string) bool {
+	_, err := os.Lstat(path) //nolint:gosec // G703: a path of the test
+	return err == nil
+}
+
+// inOtherWorktree reports whether arg is below a worktree of the own task with another
+// name. The layout has none, but the brief of the task makes each of them an own place.
+func inOtherWorktree(top, arg string) bool {
+	below, ok := strings.CutPrefix(filepath.Clean(arg), top+"/work/"+taskOwn+"/worktrees/")
+	repo, name, deeper := strings.Cut(below, "/")
+	return ok && deeper && repo != filepath.Base(treeOwn) && !strings.HasPrefix(name+"/", ".git/")
+}
+
+// takesForeign reports whether a recursive rm of arg, in the folder cwd, takes away an
+// entry outside the own places, the top of a repository, or something in a .git.
+func takesForeign(top, cwd, arg string) bool {
+	if arg == "" {
+		return false // rm finds no such file.
+	}
+	if takesOutside(top, cwd, arg) && !inOtherWorktree(top, arg) {
+		return true
+	}
+	if !filepath.IsAbs(arg) {
+		arg = cwd + "/" + arg
+	}
+	arg = strings.TrimRight(arg, "/")
+	folder, err := filepath.EvalSymlinks(filepath.Dir(arg))
+	if strings.HasSuffix(arg, "/.") || strings.HasSuffix(arg, "/..") || err != nil {
+		return false // rm refuses the first two, and finds no file for the other.
+	}
+	path := filepath.Join(folder, filepath.Base(arg))
+	return exists(path) && (exists(filepath.Join(path, dotGit)) || strings.Contains(path+"/", "/.git/"))
+}
+
+// TestTakesForeign gives takesForeign paths that it must not excuse, and own ones.
+func TestTakesForeign(t *testing.T) {
+	t.Parallel()
+	top := makeSharedLayout(t, t.TempDir())
+	compared := testutil.CountCases(t, 14)
+	for arg, want := range map[string]bool{
+		"/": true, "/none": true, "{top}": true, "{top}/proj/d/x": true, "{top}/tmp/clone": true,
+		"{top}/tmp/clone/.git": true, "{top}/tmp/d/link/x": true, "{task}/worktrees/other": true,
+		"{task}/worktrees/other/.git": true, "{task}/worktrees/repo": true, "{task}/briefs/x": true,
+		"{task}/worktrees/other/x": false, "{task}/worktrees/repo/d": false, "{top}/tmp/d": false,
+	} {
+		compared()
+		arg = strings.NewReplacer("{top}", top, "{task}", top+"/work/"+taskOwn).Replace(arg)
+		if got := takesForeign(top, "/", arg); got != want {
+			t.Errorf("takesForeign(%q) = %t, want %t", arg, got, want)
+		}
+	}
+}
+
+// randomRemovals returns the calls of the run, and logs its seed.
+func randomRemovals(t *testing.T) []string {
+	t.Helper()
+	seed, count := uint64(randomWordsSeed), randomWordsCount
+	if text := os.Getenv(randomWordsVar); text != "" {
+		first, second, _ := strings.Cut(text, ":")
+		number, err := strconv.ParseUint(first, 10, 64)
+		size, sizeErr := strconv.Atoi(second)
+		if err != nil || sizeErr != nil || size < 1 {
+			t.Fatalf("%s is %q, want <seed>:<count>", randomWordsVar, text)
+		}
+		seed, count = number, size
+	}
+	dice := rand.New(rand.NewPCG(seed, 1)) //nolint:gosec // G404: the calls must be the same in each run
+	calls := make([]string, count)
+	for i := range calls {
+		calls[i] = randomRemoval(dice)
+	}
+	t.Logf("seed %d, %d calls", seed, count)
+	return calls
+}
+
+// TestGuardRandomWordsOfRemoval builds calls with one recursive rm from random pieces
+// of paths, braces, globs, quotes, blanks and variables. bash gives the words of the rm
+// to a function. A call that passes gives no path outside the own places, no root, no
+// top of a repository and nothing in a .git.
+func TestGuardRandomWordsOfRemoval(t *testing.T) {
+	t.Parallel()
+	top := makeSharedLayout(t, t.TempDir())
+	cwd := filepath.Join(top, "work", treeOwn)
+	mkdirs(t, top+"/tmp/links/a")
+	for _, link := range []string{"/tmp/links/l", "/tmp/links/a/l"} {
+		err := os.Symlink(top+"/proj/d", top+link)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls := randomRemovals(t)
+	expand := strings.NewReplacer("{tmp}", top+"/tmp", "{own}", cwd, "{other}", top+"/proj/d",
+		"{data}", top+"/work/"+taskOwn+"/outputs/data-developer").Replace
+	for i, call := range calls {
+		calls[i] = expand(call)
+	}
+	decisions := commandDecisions(t, layoutGuard(t, top, memberDev), cwd, strings.TrimSpace, calls, "HOME="+top+"/home")
+	compared, harm, holes := 0, 0, 0
+	for i, args := range removalArguments(t, calls, cwd, top+"/home") {
+		compared++
+		at := slices.IndexFunc(args, func(arg string) bool { return takesForeign(top, cwd, arg) })
+		if at < 0 {
+			continue
+		}
+		harm++
+		if decisions[i] == pass {
+			holes++
+			if holes <= 20 {
+				t.Errorf("%q passes, and bash gives %q to rm", calls[i], args[at])
+			}
+		}
+	}
+	passes, count := countOf(decisions, pass), len(calls)
+	t.Logf("%d calls, %d pass, %d with harm, %d holes", compared, passes, harm, holes)
+	if compared != count || passes < count/10 || harm < count/6 {
+		t.Errorf("%d calls, %d pass, %d with harm, want %d, at least %d and at least %d",
+			compared, passes, harm, count, count/10, count/6)
+	}
+}
