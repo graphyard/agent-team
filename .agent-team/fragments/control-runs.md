@@ -12,9 +12,14 @@ checks and mutants.
 - Mutants (trial `L-20261219-1dfe4e`): a mutant is the control run of a test.
   Also make one mutant for each new call, for each new condition and for each
   sentence that a test pins.
-- Run each mutant on the last tip of the round (trial `L-20261219-138c97`),
-  with all tests of its package and no test filter. For a mutant of a prompt
-  text, first write the golden files again, so that a text test must catch it.
+- Mutant runs have a time limit. The brief names it, and without one it is 30
+  minutes for one run. On the last tip of the round, run the mutants of the
+  code that changed since the last full run, and those that no test caught in
+  it (trial `L-20261219-138c97`). Run all mutants one time, and only when the
+  brief asks for it. When the limit ends a run, your report lists the mutants
+  that did not run. Run each mutant with all tests of its package and no test
+  filter. For a mutant of a prompt text, first write the golden files again, so
+  that a text test must catch it.
 - A claim that a mutant is equivalent names each job of the code that the
   mutant removes, and gives one probe for each job.
 
