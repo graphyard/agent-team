@@ -350,7 +350,7 @@ developer | rm -r /tmp/x/{a,b} | '/tmp/x/{a,b}' has a brace
 developer | rm -r /tmp/x/a} | '/tmp/x/a}' has the character } with no quotes
 developer | rm -r /tmp/x/a? | '/tmp/x/a?' has a wildcard that is no last ~/*~
 developer | rm -r /tmp/x/[ab] | '/tmp/x/[ab]' has a wildcard
-developer | rm -r /tmp/*/a | '/tmp/*/a' has a wildcard
+developer | rm -r /tmp/x/*/a | '/tmp/x/*/a' has a wildcard
 developer | rm -r /tmp/x/$'a' | has a text in ~$'...'~ or ~$"..."~, which bash changes
 developer | rm -r /tmp/x/$"a" | has a text in ~$'...'~ or ~$"..."~, which bash changes
 developer | D=/tmp/x; rm -r "$D$D" | '$D$D' has a variable or a substitution that is not one
