@@ -50,6 +50,7 @@ func wordPieces() []string {
 
 // simpleStarts, simplePieces and simpleEnds make words of the simple form, and near ones.
 // Only an end has a glob: more than one glob below / looks at each folder of the machine.
+// So the quoted * has a letter: the guard also reads a glob in quotes, behind no value.
 func simpleStarts() []string {
 	return []string{
 		quotedD, `"${D}"`, `"${D:?}"`, `"$E"`, `"${E:?no value}"`, `"$D/a"`, `"${D:?}/.."`, "{tmp}/",
@@ -60,7 +61,7 @@ func simpleStarts() []string {
 func simplePieces() []string {
 	return []string{
 		"/a", "/sub", "/clone", "/.git", "/link", "/l", "/", "/..", "/.", "'/d'", `"/x"`, `\/a`, `\ b`,
-		`"/*"`, "'{a,b}'",
+		`"/a*"`, "'{a,b}'",
 	}
 }
 
