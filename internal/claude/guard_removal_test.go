@@ -93,7 +93,7 @@ func removalForms() []string {
 		// Variables, also with a blank and no quotes, and names that a program gives.
 		`P={p}; rm -f "$P/f"`, "P={p}; rm -f $P/*", `for n in f g; do rm -f "{p}/$n"; done`,
 		`F="{tmp}/x {p}/f"; rm -f $F`, `F="{p}/f {tmp}/x"; rm -f $F`, `F="{p}/f {p}/g"; mv $F {tmp}`,
-		`F="{p}/f"; rm -f $F{,x}`, "echo {p}/f | xargs rm -f", "xargs rm -f <<<{p}/f",
+		`F="{p}/f"; rm -f ${F}{,x}`, "echo {p}/f | xargs rm -f", "xargs rm -f <<<{p}/f",
 		// A link that was there before the call.
 		"rm -f {link}/f", "rm -f {link}", "find {link} -name f -delete", "mv {link}/sub {tmp}/gone",
 		`T=$(mktemp -d {tmp}/q-XXXX); rm -f "$T/x"; rmdir "$T"`,
@@ -764,6 +764,33 @@ func builtPathCases() []ownPlaceCase {
 	}
 }
 
+// bracedNameCases are removals with a brace next to a variable. bash expands braces
+// before variables, so $D{a,b} is $Da and $Db, and {$,x}D is $D and xD.
+func bracedNameCases() []ownPlaceCase {
+	return []ownPlaceCase{
+		{memberDev, `D={tmp}/x/; rm -f $D{a,b}/*`, ruleRemoval},
+		{memberDev, `D={tmp}/x/; rm -f $D{1..2}/a`, ruleRemoval},
+		{memberDev, `D={tmp}/x/; rm -f {$D,{tmp}/y/}a`, ruleRemoval},
+		{memberDev, `D={tmp}/x/; rm -f {tmp}/d{$D,/}{b,c}`, ruleRemoval},
+		{memberDev, `D=/../../proj; rm -f {tmp}/{$,x}D/f`, ruleRemoval},
+		{memberDev, `D={tmp}/x/; mv $D{a,b}/* {own}/x`, ruleRemoval},
+		{memberDev, `D={tmp}/x/; unlink $D{a,b}`, ruleRemoval},
+		{memberDev, `D={tmp}/x/; rmdir -p $D{a,b}`, ruleRemoval},
+		{memberDev, `D={tmp}/x/; tar -cf {tmp}/a.tar --remove-files $D{a,b}/*`, ruleRemoval},
+		{memberDev, `D={tmp}/x/; zip -qm {tmp}/a.zip $D{a,b}/*`, ruleRemoval},
+		{memberDev, `D={tmp}/x/; find {tmp}/d -exec mv $D{a,b}/* {tmp}/y \;`, ruleRemoval},
+		// The value has a blank, so the guard splits it before.
+		{memberDev, `F="{tmp}/x/ {tmp}/y/"; rm -f $F{a,b}/*`, ruleRemoval},
+		// The name ends before the brace, or before what the brace gives.
+		{memberDev, `D={tmp}/x/; rm -f ${D}{a,b}`, pass},
+		{memberDev, `D={tmp}/x/; rm -f "$D"{a,b}`, pass},
+		{memberDev, `D={tmp}/x; rm -f $D/{a,b}`, pass},
+		{memberDev, `F={tmp}/x/a; mv $F{,.bak}`, pass},
+		{memberDev, `D={tmp}/x/; echo $D{a,b}; rm -f {tmp}/x/a`, pass},
+		{memberDev, `rm -f {tmp}/a$ {tmp}/{a,b}`, pass},
+	}
+}
+
 // TestGuardRemovalOfBuiltPath checks the paths that the guard cannot know, the
 // two forms that pass, and a near form of each. No command runs.
 func TestGuardRemovalOfBuiltPath(t *testing.T) {
@@ -772,10 +799,10 @@ func TestGuardRemovalOfBuiltPath(t *testing.T) {
 	makeLayout(t, top)
 	expand := strings.NewReplacer("{work}", top+"/work", "{tmp}", top+"/tmp", "{proj}", top+"/proj",
 		"{own}", top+"/work/"+treeOwn, "{task}", top+"/work/"+taskOwn, "{home}", "/nowhere/home").Replace
-	compared := testutil.CountCases(t, 77)
+	compared := testutil.CountCases(t, 95)
 	for _, member := range []string{memberDev, memberLead, memberSolo} {
 		guard := layoutGuard(t, top, member)
-		cases := append(builtPathCases(), guardedPathCases()...)
+		cases := slices.Concat(builtPathCases(), guardedPathCases(), bracedNameCases())
 		checkMemberCases(t, guard, member, cases, filepath.Join(top, "work", treeOwn), expand, compared)
 	}
 }

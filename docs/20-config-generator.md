@@ -2323,8 +2323,6 @@ own place of the member, and none can hold more than the member made there
   `..` is behind it, because `TMPDIR` can name another folder than `/tmp`.
   `:?` takes away only this one reason, so a value from outside the call stays refused.
 - It is no broad path, no top of a repository and no `.git`, also below a temporary folder.
-- No brace adds to the name of a variable. bash expands braces first, so `$D{a,b}` is
-  `$Da` and `$Db`, and `"$D"{a,b}` is what the writer means.
 - A glob starts in a folder that is not broad, because other sessions have files in
   `/tmp`, and it cannot name `..`. No command of the call changes which files a glob
   names, as `shopt -s dotglob`, `shopt -s globstar` and `GLOBIGNORE=x` do. With
@@ -2389,6 +2387,10 @@ a path after `cd "$D"`, and a list of names from a file or the input (`tar -T`,
   `-q` and one fixed template with an absolute path counts.
 - `D=/tmp/x; rm -f -- "${D:?}/a"`: `rm` reads `"${D:?}"` as `"$D"`, also with no `-r`, when
   bash surely sets the variable (see **A recursive `rm`**).
+
+A brace that adds to the name of a variable is refused for each removal. bash expands
+braces before variables, so `rm -f $D{a,b}/*` names `$Da` and `$Db`, and with no value it
+names `/*`. `${D}{a,b}`, `"$D"{a,b}` and `mv $F{,.bak}` pass, because the name ends there.
 
 A variable gets its text from `D=<text>` and not from `export D=<text>`. When `$f` is
 empty, `mv "<worktree>/$f" x` moves the worktree. So for `mv` and `zip`, the start itself

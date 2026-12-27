@@ -75,14 +75,15 @@ class Word:
     variables whose value the call shows (see set_texts). splits holds
     the places in parts of each expansion outside quotes: bash splits its value at
     a blank (see split_words). known is true when the call surely gives each
-    expansion its value (see mark_known).
+    expansion its value (see mark_known). whole is the word as written, when
+    split_words made this one of it.
     """
 
     def __init__(self, value, bare, expanded, quoted, parts, texts, splits=()):
         self.value, self.bare, self.quoted, self.splits = value, bare, quoted, splits
         self.parts, self.texts = parts, texts
         glob = "*" in bare or "?" in bare or "]" in bare[bare.find("[") + 1:] and "[" in bare
-        self.known = not expanded
+        self.known, self.whole = not expanded, self
         self.built = expanded or glob or bool(re.search(r"\{[^{}]*(,|\.\.)[^{}]*\}", bare))
 
     def keyword(self):
@@ -1239,10 +1240,16 @@ def tests_name(args):
 
 
 def joins_name(word):
-    """Report whether braces of word can add to the name of a variable: bash expands
-    them first, so $D{a,b} is $Da and $Db."""
-    return any(at in word.splits and re.fullmatch(r"\$\w+", text) and after in "{,}"
-               for at, ((text, _), (_, after)) in enumerate(zip(word.parts, word.parts[1:])))
+    """Report whether a brace of word adds to the name of a variable: bash expands
+    braces first, so $D{a,b} is $Da and $Db, and {$,x}D is $D and xD."""
+    parts = [(text if kind != UNKNOWN or at in word.splits else "", kind not in ("\0", UNKNOWN))
+             for at, (text, kind) in enumerate(word.parts)]
+    for found in brace_words(parts):
+        for (text, plain), (after, after_plain) in zip(found, found[1:]):
+            longer = after == UNKNOWN or after_plain and re.match(r"\w", after)
+            if plain and text == "$" or longer and re.fullmatch(r"\$\w+", text):
+                return True
+    return False
 
 
 def mark_known(commands, found_at):
@@ -1318,7 +1325,7 @@ def split_words(word):
     words = [Word("".join(text for text, _ in parts), "".join(kind for _, kind in parts).replace(UNKNOWN, "\0"), True,
                   word.quoted, parts, word.texts) for parts in found if parts]
     for part in words:
-        part.known = word.known
+        part.known, part.whole = word.known, word
     return words
 
 
@@ -2742,6 +2749,10 @@ class Call:
                 removed = [unguarded(w) for w in removed]
                 if recursive(args):
                     check_recursive(removed, in_find or "xargs" in wrappers, changes_globs(self.commands))
+            for word in args:
+                if joins_name(word.whole):
+                    raise removal_refusal("the guard cannot know the path '%s': bash expands braces before variables, so "
+                                          "$D{a,b} is $Da and $Db. End the name first, as in `\"$D\"{a,b}`" % shown(word.whole))
             if "xargs" in wrappers:
                 raise removal_refusal("xargs gives the paths when it runs")
             folder = self.removal_folder(command, words[0])
