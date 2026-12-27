@@ -255,6 +255,8 @@ func TestPlanChangesNoRepository(t *testing.T) {
 		git(t, w.project, "repack", "-q", "-d")
 	}
 	git(t, w.project, "config", "gc.autoPackLimit", "1")
+	// Since git 2.54 the default strategy is geometric, which does not read gc.autoPackLimit.
+	git(t, w.project, "config", "maintenance.strategy", "gc")
 	git(t, w.project, "config", "gc.autoDetach", "false")
 	git(t, w.project, "config", "maintenance.autoDetach", "false")
 	git(t, w.project, "config", "protocol.file.allow", "always")
