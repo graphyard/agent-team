@@ -28,7 +28,7 @@ safety.
 
 ## Non-goals
 
-- Analysis that needs a paid service or a public repository.
+- Analysis that needs a paid service.
 - A baseline of accepted findings. The code base is new, so every finding is fixed.
 
 ## Constraints
@@ -43,8 +43,10 @@ safety.
   Node.js runs `markdownlint-cli2`, which is pinned in
   `internal/tools/mdlint/package-lock.json`. The other tools that are not
   written in Go run only in CI.
-- The repository is private on GitHub, on the free plan. GitHub cannot enforce
-  required status checks on this plan, and Actions minutes have a monthly quota.
+- The repository is public since 2026-12-25. Before, it was private on the free
+  plan of GitHub, with no required status checks and a monthly quota of Actions
+  minutes. The choices for CI that were made for these reasons stay until the
+  owner decides them again ([B-282](backlog/B-282.md)).
 
 ## Approaches
 
@@ -61,14 +63,15 @@ safety.
 | `make check` (on demand) | All local checks | Nothing. It reports. |
 | [Commit check](#9-commit-check) (on demand) | Tool build, tests with the coverage ratchet, Markdown lint and `agent-team validate`, on one commit in a new checkout | Nothing. It reports. |
 | Pre-push hook | Format check, lint, Markdown lint, module checks, tests with the coverage ratchet | The push. **The hook is the enforced gate.** |
-| CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks. CI skips the tests for a commit that has a matching tested note from the pre-push hook. | Nothing. CI is advisory on the free plan. A failed run shows on the commit. |
+| CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks. CI skips the tests for a commit that has a matching tested note from the pre-push hook. | Nothing. CI is advisory: `main` requires no status check. A failed run shows on the commit. |
 | CI on pushes to `main` only | Fuzz runs | Nothing |
 | CI weekly schedule, and `scheduled.yml` started by hand | `make sources-check`: the real sources of the core library at their tested and newest versions. `govulncheck`, external link check. All on Linux | Nothing. A failure shows as a failed run. |
 | CI on macOS, only by hand (`platforms.yml`) | The [tests](#5-tests) of the root module, without the coverage ratchet, and `make sources-check` | Nothing. A failure shows as a failed run. |
 
-CI stays light to save Actions minutes. Fuzz runs only on pushes to `main`.
-The weekly jobs are small, and they are in `.github/workflows/scheduled.yml`.
-A minute on macOS costs more than a minute on Linux. So the checks of macOS are
+CI is light, a choice from the time of the quota ([Constraints](#constraints)).
+Fuzz runs only on pushes to `main`. The weekly jobs are small, and they are in
+`.github/workflows/scheduled.yml`. When the owner chose where macOS runs, a
+minute on macOS counted more than a minute on Linux. So the checks of macOS are
 in `.github/workflows/platforms.yml`, which only a person starts
 ([ADR 0048](../90-decisions/0048-macos-runs-only-by-hand.md)). That job does not
 read the tested notes. The [CI section of CLAUDE.md](../../CLAUDE.md#ci) says
@@ -808,8 +811,7 @@ each rule of the scan on small texts.
 - The setup includes source hygiene, test hardening, security and supply chain,
   and docs checks.
 - Every Go file has the short SPDX header with the copyright of David Waltermire.
-- The repository uses the free GitHub plan. CI is advisory, and the pre-push
-  hook is the enforced gate.
+- CI is advisory, and the pre-push hook is the enforced gate.
 - No more linters are turned off. Each finding is fixed, or suppressed on its
   line with `//nolint` and a reason.
 - Coverage has a per-package ratchet. `make test` raises the baseline locally.

@@ -89,10 +89,8 @@ Without a clone, you can install by the module path:
 go install github.com/graphyard/agent-team/cmd/agent-team@latest
 ```
 
-This form needs read access to the repository. Today the repository is
-private and has no tags. For a private repository, set
-`GOPRIVATE=github.com/graphyard/agent-team`, so that `go` does not use the
-public module proxy and checksum database for it (`go help private`).
+The repository has no tags yet, so `@latest` installs the newest commit of
+`main`.
 
 `go install` puts the binary in `$GOBIN`. If `GOBIN` is not set, it puts the
 binary in the `bin` folder of `go env GOPATH`. Make sure that this folder is
