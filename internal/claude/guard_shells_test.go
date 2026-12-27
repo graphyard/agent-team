@@ -4,6 +4,7 @@
 package claude_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"maps"
 	"os/exec"
@@ -50,12 +51,16 @@ type guardLists struct {
 	Readers     map[string]optionTable  `json:"readers"`
 }
 
-// listProgram prints the lists of a guard script as JSON. The script gives the
-// path of the guard as its first argument.
-const listProgram = `import importlib.util, json, sys
+// loadGuard is the start of a program that has the names of the guard script at its first
+// argument in guard.
+const loadGuard = `import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("guard", sys.argv[1])
 guard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guard)
+`
+
+// listProgram prints the lists of a guard script as JSON.
+const listProgram = loadGuard + `
 wrappers = {n: {"short": w[0], "long": list(w[1]), "before": w[2]} for n, w in guard.WRAPPERS.items()}
 tables = lambda table: {n: {"short": w[0], "long": list(w[1])} for n, w in table.items()}
 print(json.dumps({"shells": guard.SHELLS, "shell_values": guard.SHELL_VALUES, "wrappers": wrappers,
@@ -64,19 +69,30 @@ print(json.dumps({"shells": guard.SHELLS, "shell_values": guard.SHELL_VALUES, "w
 
 func readGuardLists(t *testing.T, g guardHook) guardLists {
 	t.Helper()
+	var lists guardLists
+	askGuard(t, g, listProgram, nil, &lists)
+	return lists
+}
+
+// askGuard runs program, which starts with loadGuard, on the guard g with input as JSON, and
+// reads the JSON that it prints into found.
+func askGuard(t *testing.T, g guardHook, program string, input, found any) {
+	t.Helper()
+	data, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
 	//nolint:gosec // G204: python3 on the test hook
-	cmd := exec.CommandContext(t.Context(), python(t), "-I", "-c", listProgram, g.script)
-	cmd.Env = env()
+	cmd := exec.CommandContext(t.Context(), python(t), "-I", "-c", program, g.script)
+	cmd.Env, cmd.Stdin = env(), bytes.NewReader(data)
 	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("read the lists of the guard: %v", err)
+		t.Fatalf("ask the guard: %v", err)
 	}
-	var lists guardLists
-	err = json.Unmarshal(out, &lists)
+	err = json.Unmarshal(out, found)
 	if err != nil {
-		t.Fatalf("lists %q: %v", out, err)
+		t.Fatalf("answer %q: %v", out, err)
 	}
-	return lists
 }
 
 // words returns, for each wrapper, the words that start a command that it

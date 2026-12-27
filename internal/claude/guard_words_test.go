@@ -212,7 +212,7 @@ func TestTakesForeign(t *testing.T) {
 	}
 }
 
-// removalWords returns the words behind the rm of a call of randomRemoval, which ends it.
+// removalWords returns the words behind the last rm of call, which ends it.
 func removalWords(call string) string {
 	return call[strings.LastIndex(call, "rm -")+len("rm "):]
 }

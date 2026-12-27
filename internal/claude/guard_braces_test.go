@@ -4,8 +4,6 @@
 package claude_test
 
 import (
-	"bytes"
-	"encoding/json"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -16,11 +14,7 @@ import (
 // wordsProgram reads a JSON list of words of a command. For each one it prints the texts
 // that the guard script at its first argument reads for it (patterns), and whether the
 // word counts as built.
-const wordsProgram = `import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("guard", sys.argv[1])
-guard = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(guard)
-found = []
+const wordsProgram = loadGuard + `found = []
 for text in json.load(sys.stdin):
     word = guard.parse("p " + text)[0].words[1]
     texts = guard.patterns(word)
@@ -40,21 +34,10 @@ type guardWord struct {
 // guardWordsOf returns how the guard g reads each of words.
 func guardWordsOf(t *testing.T, g guardHook, words []string) []guardWord {
 	t.Helper()
-	data, err := json.Marshal(words)
-	if err != nil {
-		t.Fatal(err)
-	}
-	//nolint:gosec // G204: python3 on the test hook
-	cmd := exec.CommandContext(t.Context(), python(t), "-I", "-c", wordsProgram, g.script)
-	cmd.Env, cmd.Stdin = env(), bytes.NewReader(data)
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
 	var found []guardWord
-	err = json.Unmarshal(out, &found)
-	if err != nil || len(found) != len(words) {
-		t.Fatalf("%d of %d words: %v", len(found), len(words), err)
+	askGuard(t, g, wordsProgram, words, &found)
+	if len(found) != len(words) {
+		t.Fatalf("the guard reads %d of %d words", len(found), len(words))
 	}
 	return found
 }
@@ -116,7 +99,7 @@ func TestGuardBracesAgreeWithBash(t *testing.T) {
 	)
 	g := newGuardHook(t, newGuardFixture(t), memberDev)
 	read := guardWordsOf(t, g, words)
-	compared, unknown, wrong := 0, 0, 0
+	unknown, wrong := 0, 0
 	for i, texts := range bashWordsOf(t, words) {
 		written := strings.NewReplacer(`"{"`, "{", `\}`, "}", `','`, ",").Replace(words[i])
 		plain := len(texts) == 1 && texts[0] == written
@@ -125,15 +108,10 @@ func TestGuardBracesAgreeWithBash(t *testing.T) {
 		if len(seen) == 0 {
 			seen = []string{""}
 		}
-		same := slices.Equal(seen, texts)
-		switch {
-		case read[i].Unknown:
+		if read[i].Unknown {
 			unknown++
-			same = true
-		default:
-			compared++
 		}
-		if !same || !plain && !read[i].Built {
+		if !read[i].Unknown && !slices.Equal(seen, texts) || !plain && !read[i].Built {
 			wrong++
 			if wrong <= 20 {
 				t.Errorf("%s: the guard reads %q, built: %t, and bash gives %q",
@@ -141,6 +119,7 @@ func TestGuardBracesAgreeWithBash(t *testing.T) {
 			}
 		}
 	}
+	compared := len(words) - unknown
 	t.Logf("%d words, %d compared, %d unknown, %d wrong", len(words), compared, unknown, wrong)
 	if compared < 17000 || unknown > 200 {
 		t.Errorf("compared %d of %d words, want at least 17000, and %d are unknown, want at most 200",

@@ -714,14 +714,15 @@ for node in ast.walk(code):
 	if len(programs) != 8 {
 		t.Errorf("removed_words names the programs %q, want 8", programs)
 	}
+	letter, long := regexp.MustCompile(`^[a-zA-Z@]$`), regexp.MustCompile(`^(--)?[a-z]+(-[a-z]+)*$`)
 	var commands []string
 	for _, program := range programs {
 		commands = append(commands, program)
 		for _, word := range words[len(programs):] {
 			switch {
-			case regexp.MustCompile(`^[a-zA-Z@]$`).MatchString(word):
+			case letter.MatchString(word):
 				commands = append(commands, program+" -"+word)
-			case regexp.MustCompile(`^(--)?[a-z]+(-[a-z]+)*$`).MatchString(word):
+			case long.MatchString(word):
 				commands = append(commands, program+" --"+strings.TrimPrefix(word, "--"))
 			default: // A pattern, or a part of the comment.
 			}

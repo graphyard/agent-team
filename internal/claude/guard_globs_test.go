@@ -59,11 +59,8 @@ func globLayout(t *testing.T) string {
 	return top
 }
 
-// lastGlobs is the number of globPaths in the simple form, which come first.
-const lastGlobs = 2
-
-// globPaths are the globs of the test. The guard refuses each one but the first
-// lastGlobs also with no setting.
+// globPaths are the globs of the test. The guard refuses one that is not in the simple
+// form also with no setting.
 func globPaths(top string) []string {
 	return []string{
 		top + "/tmp/clone/*", top + "/tmp/g/*", top + "/tmp/clone/.GI*", top + "/tmp/g/**/sub", top + "/tmp/g/[a-c]*",
@@ -106,7 +103,7 @@ func TestGuardGlobSettingsAgreeWithBash(t *testing.T) {
 			t.Errorf("no glob names more in %q", row)
 		}
 	}
-	harmless := checkHarmlessOptions(t, len(globs), calls, decisions)
+	harmless := checkHarmlessOptions(t, calls, decisions)
 	t.Logf("%d calls, %d ways that add a path, %d calls with a harmless option", len(calls), len(adding), harmless)
 	// Each version of bash has other options, so these are the lowest numbers.
 	if len(calls) < 2000 || len(adding) < 200 || harmless < 200 {
@@ -114,16 +111,15 @@ func TestGuardGlobSettingsAgreeWithBash(t *testing.T) {
 	}
 }
 
-// checkHarmlessOptions checks that the calls with no setting, or with an option that the
-// docs do not list, pass, and returns their number. Each group of globs calls has one
-// form, and only the first lastGlobs of a group are in the simple form.
-func checkHarmlessOptions(t *testing.T, globs int, calls, decisions []string) int {
+// checkHarmlessOptions checks that the calls in the simple form with no setting, or with an
+// option that the docs do not list, pass, and returns their number.
+func checkHarmlessOptions(t *testing.T, calls, decisions []string) int {
 	t.Helper()
 	option := regexp.MustCompile(`^true;|^(shopt|set) [-+]\S \S+\n`)
 	listed := regexp.MustCompile(`dotglob|globasciiranges|globstar|nocaseglob`)
 	count := 0
 	for i, call := range calls {
-		if !option.MatchString(call) || listed.MatchString(call) || i%globs >= lastGlobs {
+		if !option.MatchString(call) || listed.MatchString(call) || !simpleWords(removalWords(call)) {
 			continue
 		}
 		count++

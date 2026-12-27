@@ -5,7 +5,6 @@ package claude_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -156,75 +155,6 @@ func dumpsIntoFile(t *testing.T, forms []string) []bool {
 	return found
 }
 
-// dumpSet is a set of forms, those of them that the docs list as not covered,
-// what the test compares, and the number of the forms that the guard refuses
-// although they write no dump.
-type dumpSet struct {
-	name          string
-	forms, listed []string
-	want          agreement
-	needless      int
-}
-
-// dumpSets returns the sets of TestGuardEnvironmentFormsAgreeWithBash.
-func dumpSets(t *testing.T) []dumpSet {
-	t.Helper()
-	options := make([]string, 0, 2*len(dumpOptions())*len(dumpPrograms()))
-	for _, program := range dumpPrograms() {
-		for _, option := range dumpOptions() {
-			form := strings.TrimSpace(program + " " + option)
-			options = append(options, form)
-			// The rule shell refuses env -S --, so the other forms of env have rows.
-			if program != envProgram {
-				options = append(options, form+" --")
-			}
-		}
-	}
-	options = dumpForms([]string{"{d} >f"}, append(options, otherDumpForms()...))
-	dumps := []string{
-		envProgram, "printenv", "set", "export -p", "declare -x", "typeset -p", "env -u HOME", "env A=1",
-		"timeout 5 printenv",
-	}
-	listed := notCovered(t, ruleEnvironment)
-	return []dumpSet{
-		// env refuses an option that it does not know, or that has no value.
-		{"options", options, nil, agreement{forms: 6696, effects: 67}, 49},
-		{"ways", dumpForms(waysIntoFile(), dumps), nil, agreement{forms: 468, effects: 468}, 0},
-		{"shown", dumpForms(waysToTheScreen(), dumps), nil, agreement{forms: 261, effects: 0}, 0},
-		// The guard does not follow the order of the redirections.
-		{"joined", dumpForms(joinedWays(), []string{envProgram}), nil, agreement{forms: 2233, effects: 428}, 84},
-		{"not covered", listed, listed, agreement{forms: 9, effects: 9, listed: 9}, 0},
-	}
-}
-
-// check compares the forms of s with what they do in bash.
-func (s *dumpSet) check(t *testing.T, g guardHook, folder string) {
-	t.Helper()
-	decisions := commandDecisions(t, g, folder, strings.TrimSpace, s.forms)
-	effects := dumpsIntoFile(t, s.forms)
-	for _, line := range compareEffects(s.want, ruleEnvironment, s.forms, effects, decisions, s.listed) {
-		t.Error(line)
-	}
-	checkNeedless(t, s.needless, ruleEnvironment, s.forms, effects, decisions)
-}
-
-// TestGuardEnvironmentFormsAgreeWithBash runs in bash each builtin and each
-// option letter of it, each other form of a dump, and each way of a dump into a
-// file. The guard refuses a form exactly when a file has each variable of the
-// session, but for the needless refusals that dumpSets counts. The forms that the
-// docs list as not covered write the file and pass.
-func TestGuardEnvironmentFormsAgreeWithBash(t *testing.T) {
-	t.Parallel()
-	f := newGuardFixture(t)
-	g := newGuardHook(t, f, memberDev)
-	for _, set := range dumpSets(t) {
-		t.Run(set.name, func(t *testing.T) {
-			t.Parallel()
-			set.check(t, g, f.worktree)
-		})
-	}
-}
-
 // attributeForms returns declare and typeset with each option that bash takes, alone and
 // with each other one, with - and with +, as one word and as two, and with -- behind it.
 func attributeForms(t *testing.T) []string {
@@ -250,59 +180,76 @@ func attributeForms(t *testing.T) []string {
 	return forms
 }
 
-// printedDumps runs each of forms in one bash that has two made-up variables, and returns
-// whether the form prints both.
-func printedDumps(t *testing.T, forms []string) []bool {
-	t.Helper()
-	file := filepath.Join(t.TempDir(), "forms")
-	writeFile(t, file, "("+strings.Join(forms, ") 2>/dev/null; printf '\\0'\n(")+") 2>/dev/null\n")
-	//nolint:gosec // G204: a script of the test
-	shell := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", file)
-	shell.Dir = filepath.Dir(file)
-	shell.Env = []string{"PATH=" + os.Getenv("PATH"), "PROBE_ONE=" + madeUp + "ONE", "PROBE_TWO=" + madeUp + "TWO"}
-	out, err := shell.Output()
-	if err != nil && !isExit(err) {
-		t.Fatal(err)
-	}
-	texts := strings.Split(string(out), "\x00")
-	if len(texts) != len(forms) {
-		t.Fatalf("bash gives %d texts for %d forms", len(texts), len(forms))
-	}
-	prints := make([]bool, len(forms))
-	for i, text := range texts {
-		prints[i] = strings.Contains(text, madeUp+"ONE") && strings.Contains(text, madeUp+"TWO")
-	}
-	return prints
+// dumpSet is a set of forms, those of them that the docs list as not covered,
+// what the test compares, and the number of the forms that the guard refuses
+// although they write no dump.
+type dumpSet struct {
+	name          string
+	forms, listed []string
+	want          agreement
+	needless      int
 }
 
-// TestGuardEnvironmentAttributesAgreeWithBash compares each of attributeForms with bash: the
-// guard refuses each form that prints the environment. It also refuses 64 forms with no
-// need: -x with -a or -A, and +F with p, or with -x.
-func TestGuardEnvironmentAttributesAgreeWithBash(t *testing.T) {
-	t.Parallel()
-	forms := attributeForms(t)
-	commands := make([]string, len(forms))
-	for i, form := range forms {
-		commands[i] = form + " >f"
-	}
-	decisions, prints := manyDecisions(t, commands), printedDumps(t, forms)
-	dumps, needless := 0, 0
-	for i, got := range decisions {
-		switch {
-		case prints[i]:
-			dumps++
-			if got != ruleEnvironment {
-				t.Errorf("%s prints the environment: decision %q", commands[i], got)
+// dumpSets returns the sets of TestGuardEnvironmentFormsAgreeWithBash.
+func dumpSets(t *testing.T) []dumpSet {
+	t.Helper()
+	options := make([]string, 0, 2*len(dumpOptions())*len(dumpPrograms()))
+	for _, program := range dumpPrograms() {
+		for _, option := range dumpOptions() {
+			form := strings.TrimSpace(program + " " + option)
+			options = append(options, form)
+			// The rule shell refuses env -S --, so the other forms of env have rows.
+			if program != envProgram {
+				options = append(options, form+" --")
 			}
-		case got != pass:
-			needless++
-		default:
 		}
 	}
-	t.Logf("%d forms, %d print the environment, %d refused with no need", len(forms), dumps, needless)
-	if len(forms) < 6000 || dumps < 3000 || needless != 64 {
-		t.Errorf("%d forms, %d print the environment and %d are refused with no need, want 6000, 3000 and 64",
-			len(forms), dumps, needless)
+	options = dumpForms(waysIntoFile()[:1], append(options, otherDumpForms()...))
+	dumps := []string{
+		envProgram, "printenv", "set", "export -p", "declare -x", "typeset -p", "env -u HOME", "env A=1",
+		"timeout 5 printenv",
+	}
+	attributes := dumpForms(waysIntoFile()[:1], attributeForms(t))
+	listed := notCovered(t, ruleEnvironment)
+	return []dumpSet{
+		// env refuses an option that it does not know, or that has no value.
+		{"options", options, nil, agreement{forms: 6696, effects: 67}, 49},
+		// The needless refusals are -x with -a or -A, and +F with p, or with -x.
+		{"attributes", attributes, nil, agreement{forms: 6276, effects: 3056}, 64},
+		{"ways", dumpForms(waysIntoFile(), dumps), nil, agreement{forms: 468, effects: 468}, 0},
+		{"shown", dumpForms(waysToTheScreen(), dumps), nil, agreement{forms: 261, effects: 0}, 0},
+		// The guard does not follow the order of the redirections.
+		{"joined", dumpForms(joinedWays(), []string{envProgram}), nil, agreement{forms: 2233, effects: 428}, 84},
+		{"not covered", listed, listed, agreement{forms: 9, effects: 9, listed: 9}, 0},
+	}
+}
+
+// check compares the forms of s with what they do in bash.
+func (s *dumpSet) check(t *testing.T, g guardHook, folder string) {
+	t.Helper()
+	decisions := commandDecisions(t, g, folder, strings.TrimSpace, s.forms)
+	effects := dumpsIntoFile(t, s.forms)
+	for _, line := range compareEffects(s.want, ruleEnvironment, s.forms, effects, decisions, s.listed) {
+		t.Error(line)
+	}
+	checkNeedless(t, s.needless, ruleEnvironment, s.forms, effects, decisions)
+}
+
+// TestGuardEnvironmentFormsAgreeWithBash runs in bash each builtin and each
+// option letter of it, each pair of options of declare and typeset, each other form
+// of a dump, and each way of a dump into a
+// file. The guard refuses a form exactly when a file has each variable of the
+// session, but for the needless refusals that dumpSets counts. The forms that the
+// docs list as not covered write the file and pass.
+func TestGuardEnvironmentFormsAgreeWithBash(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	g := newGuardHook(t, f, memberDev)
+	for _, set := range dumpSets(t) {
+		t.Run(set.name, func(t *testing.T) {
+			t.Parallel()
+			set.check(t, g, f.worktree)
+		})
 	}
 }
 
