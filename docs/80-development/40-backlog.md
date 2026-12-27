@@ -138,6 +138,7 @@ None.
 | [B-270](backlog/B-270.md) | Bring the numbers on the ready rule up to date | docs | open | docs | Findings V2-1 and V2-2 of the verdict on the task 2026-12-25-start-ready (`B-265`) |
 | [B-271](backlog/B-271.md) | Count a session with an older manifest schema as an old session | bug | blocked | product | report-developer.md of the task 2026-12-26-start-lists-sessions, section "Follow-ups of round 1" |
 | [B-275](backlog/B-275.md) | Name the version of golangci-lint in one place | tooling | open | tooling | Report of the prepared branch for pull request 8, section "Open points", 2026-12-26 |
+| [B-281](backlog/B-281.md) | Small findings of the test helpers | bug | open | tests | review-reviewer-2.md of the task 2026-12-26-git-maintenance-tests, R1-6 |
 
 ## Done
 
