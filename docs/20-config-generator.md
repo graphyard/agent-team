@@ -2304,11 +2304,10 @@ made there ([ADR 0055](90-decisions/0055-own-places-and-shared-git-state.md)):
   `rm -r -- "${D:?}"/*`. Bare text has only letters, digits, `.`, `_`, `-`, `/`, `:`, `=`,
   `@`, `%`, `+`, `,`, `^`, `#`, and a `~` that is not its first character.
 
-  The form is a list of what passes. So the guard refuses each other form, and its reason
-  shows the simple one: a brace, another wildcard, a variable that has no quotes or stands
-  behind text or another variable, a substitution, and `$'...'` and `$"..."`, whose text bash
-  changes. The options of the `rm` have the same limit. To join two variables, use an
-  assignment before the `rm`, such as `D=$A/x`: an assignment has no such limit.
+  The form is a list of what passes. So the guard refuses each other form, such as a brace, a
+  second variable or `$'...'`, and its reason names the part and shows the simple form. The
+  options of the `rm` have the same limit. To join two variables, use an assignment before
+  the `rm`, such as `D=$A/x`: an assignment has no such limit.
   `TestGuardRecursiveSimpleForm` has a path for each part of this rule.
 - The path starts with `/`. A `cd` that fails changes what a relative path names.
 - It is fixed text, or its variable is surely set. A variable is surely set when the
@@ -2343,8 +2342,8 @@ made there ([ADR 0055](90-decisions/0055-own-places-and-shared-git-state.md)):
   `D=$(mktemp -d); rm -r -- "${D:?}"`. bash stops this command when the value is empty. No
   `..` is behind it, because `TMPDIR` can name another folder than `/tmp`.
   `:?` takes away only this one reason, so a value from outside the call stays refused.
-- It is no broad path, no top of a repository, no `.git` and nothing in a `.git`, also below
-  a temporary folder.
+- It is no broad path, no top of a repository, no `.git`, and nothing in a `.git` or in a bare
+  repository, also below a temporary folder.
 - A last `/*` stands behind a folder that is not broad, because other sessions have files in
   `/tmp`. No setting in the call can make it name more. With `dotglob`,
   `/tmp/x/clone/*` names the `.git` of a repository. So the call
@@ -2358,7 +2357,7 @@ made there ([ADR 0055](90-decisions/0055-own-places-and-shared-git-state.md)):
   | Way to change what a glob names | It adds paths | A recursive `rm` with a last `/*` |
   |---|---|---|
   | `shopt -s dotglob`, `globstar` or `nocaseglob`, and `shopt -u globasciiranges` | yes | refused |
-  | each other option of `shopt` and `set`, on or off | no | passes. `extglob` adds paths only to a glob such as `?(.)git`, which is not in the simple form |
+  | each other option of `shopt` and `set`, on or off | no | passes |
   | `bash -O dotglob -c`, and `BASHOPTS=dotglob` for another bash | yes | refused as `shell` |
   | `GLOBIGNORE` by an assignment, a builtin, a loop or arithmetic | yes | refused |
 

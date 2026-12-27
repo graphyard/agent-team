@@ -42,8 +42,8 @@ is the one home of their behavior and limits.
   passes only as `"${D:?}"`, because `:?` stops the command when the value is empty.
   `:?` counts for each `rm`, also with no `-r`: rule 1 asks members to write it, so a safer
   form must not be refused where the plain one passes. Each other result of a program, a
-  relative path, the top of a repository, a path in a `.git`, and a glob in a broad folder stay
-  refused.
+  relative path, the top of a repository, a path in a `.git` or in a bare repository, and a
+  glob in a broad folder stay refused.
 - **Only simple forms of a recursive `rm`** pass (OD-13, 2026-12-27). Each path is written
   out, or starts with one variable in double quotes that the same call sets. It has no brace,
   and no wildcard but a last `/*`. Each other form is refused, with a reason that shows the
@@ -108,9 +108,8 @@ is the one home of their behavior and limits.
 - **A recursive `rm` with an unknown part below a fixed start**, as for `rm -f`. When the
   value is empty, the whole start goes.
 - **Only a tested fix for each form of a recursive `rm` that a review found.** Each form needs
-  one more part of a second model of bash, and the next review finds the next form: quotes
-  around the variable ended two of them, and the next review found the braces and the locale.
-  The fix for the braces is in too, because the same mistake let a plain `rm` and `mv` pass.
+  one more part of a second model of bash, and the next review finds the next form. The fix for
+  the braces is in too, because the same mistake let a plain `rm` and `mv` pass.
 - **No recursive `rm` at all, as before.** A member and the lead clean up their own folders
   with it, and `find <folder> -delete` passes and takes as much (OD-4).
 - **One look at a variable for each rule.** The rule for secrets must count each value

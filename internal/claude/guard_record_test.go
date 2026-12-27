@@ -365,7 +365,7 @@ developer | D=$(mktemp -d); n=$((n+1)); rm -r -- "${D:?}" | Another command of t
 developer | D=$(mktemp -d); [ $? -eq 0 ]; rm -r -- "${D:?}" | Quote the variable there, or put the ~rm~ in a call of
 developer | rm -r {above}/* | '{above}/*' can name the files of other sessions. Write the names out
 developer | rm -r /tmp | '/tmp' holds more than your own files
-developer | rm -r {repo}/.git | is the top of a repository, a .git or in a .git. Remove other files by name
+developer | rm -r {repo}/.git | is the top of a repository or a .git, or is in a .git or a bare repository
 developer | xargs rm -r <l | the paths come when it runs. Write each path in full
 developer | chmod -R u+w $D | literal absolute paths
 developer | git clean -fdx x | literal absolute paths

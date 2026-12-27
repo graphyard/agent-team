@@ -76,10 +76,10 @@ class Word:
     the places in parts of each expansion outside quotes: bash splits its value at
     a blank (see split_words). known is true when the call surely gives each
     expansion its value (see mark_known). whole is the word as written, when
-    split_words made this one of it. raw is the text of the call for the word.
+    split_words made this one of it. raw is the text of the call for the word, or None.
     """
 
-    def __init__(self, value, bare, expanded, quoted, parts, texts, splits=(), raw=""):
+    def __init__(self, value, bare, expanded, quoted, parts, texts, splits=(), raw=None):
         self.value, self.bare, self.quoted, self.splits, self.raw = value, bare, quoted, splits, raw
         self.parts, self.texts = parts, texts
         glob = "*" in bare or "?" in bare or "]" in bare[bare.find("[") + 1:] and "[" in bare
@@ -1649,9 +1649,21 @@ def is_repository(path):
     return any(map(repository_at, files(path)))
 
 
+def git_folder_at(file):
+    """Report whether file is a .git or a bare repository."""
+    return os.path.isfile(os.path.join(file, "HEAD")) or os.path.basename(file) == ".git" and os.path.lexists(file)
+
+
+def in_git_folder(file):
+    while os.path.dirname(file) != file:
+        file = os.path.dirname(file)
+        if git_folder_at(file):
+            return True
+    return False
+
+
 def repository_at(file):
-    return (os.path.lexists(os.path.join(file, ".git")) or os.path.isfile(os.path.join(file, "HEAD"))
-            or os.path.basename(file) == ".git" and os.path.lexists(file))
+    return os.path.lexists(os.path.join(file, ".git")) or git_folder_at(file)
 
 
 def init_paths(options, args, folder):
@@ -2472,8 +2484,8 @@ QUOTED_TEXT = r'(?:[^"$`\\]|\\[^\n])*'
 # quotes, plain text, and a last /*. It lists what passes, so each other form is refused.
 SIMPLE_WORD = re.compile(
     r'(?:"\$(?:%(name)s|\{%(name)s(?::\?[^"\'$`\\{}]*)?\})%(text)s")?'
-    r'(?:[\w.:=@%%+,^#-]|/(?!\*\Z)|(?<=.)~|\\[^\n]|\'[^\']*\'|"%(text)s")*(?:/\*\Z)?'
-    % {"name": r"[A-Za-z_][A-Za-z0-9_]*(?![A-Za-z0-9_])", "text": QUOTED_TEXT}, re.S)
+    r'(?:[\w.:=@%%+,^#-]|/(?!\*\Z)|(?<=.)~|\\[^\n]|\'[^\']*\'|"%(text)s")*(?:/\*)?'
+    % {"name": r"[A-Za-z_][A-Za-z0-9_]*", "text": QUOTED_TEXT}, re.S)
 
 
 def check_simple(word):
@@ -2507,8 +2519,8 @@ def check_recursive(args, words, behind, globs_change):
     for word in args:
         check_simple(word.whole)
     for word in words:
-        # The simple form gives one path.
-        path = patterns(word)[0]
+        # The simple form gives one path. An error here ends the guard, which refuses the call.
+        [path] = patterns(word)
         if not word.known or UNKNOWN in path:
             raise Refusal("destructive", "the guard cannot know the path '%s': its value can be empty. Write the path out, or "
                           "set the variable before, one time, with `NAME=<text>` as a command of its own. For a folder of "
@@ -2535,8 +2547,9 @@ def check_wide(word, path):
     for target in map(entry, files(path)):
         if holds_much(target):
             raise path_refusal(word, "holds more than your own files. Remove what is in it by name")
-        if repository_at(target) or ".git" in target.split("/"):
-            raise path_refusal(word, "is the top of a repository, a .git or in a .git. Remove other files by name")
+        if repository_at(target) or in_git_folder(target):
+            raise path_refusal(word, "is the top of a repository or a .git, or is in a .git or a bare repository. Remove other "
+                               "files by name")
 
 
 def entry(path):

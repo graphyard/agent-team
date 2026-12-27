@@ -214,7 +214,7 @@ none of them holds more than the work that the member made there. Each limit fol
 | The path starts with `/` | A `cd` that fails changes what a relative path names. An unquoted `~` is refused too: with an empty `HOME` it is `/` |
 | Each path is in an own place, after links and `..` are resolved | The path names the work of another person |
 | It is not `/`, the home, a temporary folder, the project, the work root or a worktree, and no folder above one of them | One call takes the work of many tasks |
-| It is not the top of a repository, its `.git` or something in a `.git`, also not below a temporary folder | It can hold commits that no other place has: `/tmp/x/clone/.git/*` takes them all |
+| It is not the top of a repository, its `.git`, or something in a `.git` or a bare repository, also not below a temporary folder | It can hold commits that no other place has: `/tmp/x/clone/.git/*` takes them all |
 | The folder of a last `/*` is not such a broad folder | Other sessions have files next to those of the member: `/tmp/*` |
 | With a glob, nothing in the call can change what a glob names: no `dotglob`, `globstar`, `nocaseglob`, `globasciiranges` or `GLOBIGNORE` in its text, and nothing that can change a variable out of plain sight | `shopt -s dotglob; rm -r /tmp/x/clone/*` takes the `.git` of a repository |
 
@@ -738,7 +738,7 @@ config", the line on an alias says that it holds for a member with no git class.
 | The locale has no rule (L127) | It cannot change what a last `/*` names | `LC_ALL`, `LC_CTYPE` and `LANG` as settings of globs: `LC_ALL=C sort a > b; rm -rf /tmp/x/out/*` is refused, and it is normal work |
 | The settings of globs stay as they are, also those that cannot change a last `/*` (L128) | This change makes nothing pass that was refused | Take `globstar`, `nocaseglob` and `globasciiranges` out: a call that was refused passes, for a rare gain |
 | `declare` and `typeset` are read by what an option picks, and not by a list of whole words (L129) | `declare -g +a >f` and `declare -cx >f` print the environment, and the list did not have them | More words in the list: the pairs of options have no end. The rule also refuses 64 harmless forms such as `declare -ax >f`, and no past call has one |
-| Something in a `.git` counts as the `.git` | `rm -rf /tmp/x/clone/.git/*` takes each commit, as `rm -rf /tmp/x/clone/.git` does | Only the `.git` itself: the random test found this call |
+| Something in a `.git` or in a bare repository counts as the repository | `rm -rf /tmp/x/clone/.git/*` takes each commit, as `rm -rf /tmp/x/clone/.git` does | Only the `.git` itself: the random test found this call |
 | A name of a glob setting anywhere in the text of the call refuses a recursive `rm` with a glob | Arithmetic, an index and an option of a builtin can set `GLOBIGNORE` as an assignment does. No past call is refused for it | Read only the words of `shopt` and the assignments: `[ -v x[GLOBIGNORE=0] ]` passes. A list of the ways: the next version of bash adds one |
 | A brace that adds to the name of a variable is refused for each removal (L110) | `$D{a,b}` is `$Da` and `$Db`, so it means something else than it shows, also for `rm -f` and `mv` | Pass it as `origin/main` does: `rm -f $D{a,b}/*` takes the files of `/` |
 | `"${D:?}"` for each `rm`, also with no `-r` (L66) | Rule 1 asks for this form. `rm -f "$D/x"` passes, so the safer form must pass too. The other limits of `removal` hold | Only for a recursive `rm`: a member learns to leave `:?` out. In each rule: a call passes that another rule refuses today |

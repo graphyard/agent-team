@@ -566,9 +566,6 @@ func recursiveCases() []ownPlaceCase {
 		{memberDev, `rm -rf {own}`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/clone`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/clone/.git`, ruleDestructive},
-		{memberDev, `rm -rf {tmp}/clone/.git/HEAD`, ruleDestructive},
-		{memberDev, `rm -rf {tmp}/clone/.git/*`, ruleDestructive},
-		{memberDev, `rm -rf {tmp}/clone/x/../.git/HEAD`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/clone/x`, pass},
 		{memberDev, `rm -rf {tmp}/clon*`, ruleDestructive},
 		{memberDev, `rm -rf {tmpdir}/*`, ruleDestructive},
@@ -648,17 +645,33 @@ func recursiveWordCases() []ownPlaceCase {
 	}
 }
 
-// TestGuardRecursiveRemoval checks the decision for each of recursiveCases and of
-// recursiveWordCases. No command runs.
+// gitFolderCases take away something in a .git, in a bare repository, and in a .git with
+// no HEAD, which can still hold commits.
+func gitFolderCases() []ownPlaceCase {
+	return []ownPlaceCase{
+		{memberDev, `rm -rf {tmp}/clone/.git/HEAD`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/clone/.git/*`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/clone/x/../.git/HEAD`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/bare/refs/heads`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/bare/*`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/broken/.git/objects`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/broken/objects`, pass},
+	}
+}
+
+// TestGuardRecursiveRemoval checks the decision for each of recursiveCases, of
+// recursiveWordCases and of gitFolderCases. No command runs.
 func TestGuardRecursiveRemoval(t *testing.T) {
 	t.Parallel()
 	top := makeSharedLayout(t, t.TempDir())
-	mkdirs(t, top+"/work/2026-12-06-empty/worktrees", top+"/work/archive")
+	mkdirs(t, top+"/work/2026-12-06-empty/worktrees", top+"/work/archive", top+"/tmp/bare/refs/heads",
+		top+"/tmp/broken/.git/objects", top+"/tmp/broken/objects")
+	writeFile(t, top+"/tmp/bare/HEAD", "x\n")
 	expand := strings.NewReplacer("{home}", "/nowhere/home", "{work}", top+"/work", "{tmp}", top+"/tmp",
 		"{tmpdir}", filepath.Dir(top), "{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn,
 		"{task}", top+"/work/"+taskOwn).Replace
-	cases := append(recursiveCases(), recursiveWordCases()...)
-	compared := testutil.CountCases(t, 113)
+	cases := slices.Concat(recursiveCases(), recursiveWordCases(), gitFolderCases())
+	compared := testutil.CountCases(t, 117)
 	for member, cwd := range map[string]string{
 		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
 	} {
