@@ -121,8 +121,19 @@ func TestGuardBracesAgreeWithBash(t *testing.T) {
 	}
 	compared := len(words) - unknown
 	t.Logf("%d words, %d compared, %d unknown, %d wrong", len(words), compared, unknown, wrong)
-	if compared < 17000 || unknown > 200 {
-		t.Errorf("compared %d of %d words, want at least 17000, and %d are unknown, want at most 200",
+	// The guard alone decides which words are unknown. bash has no part in this number.
+	if compared < 17000 || unknown != 34 {
+		t.Errorf("compared %d of %d words, want at least 17000, and %d are unknown, want 34",
 			compared, len(words), unknown)
+	}
+}
+
+// TestGuardBracesLimit gives the guard a word with some open braces and one with so many
+// that the search for their ends would take long.
+func TestGuardBracesLimit(t *testing.T) {
+	t.Parallel()
+	calls := []string{"rm -f /tmp/x/" + strings.Repeat("{", 100), "rm -f /tmp/x/" + strings.Repeat("{", 2000)}
+	if got := manyDecisions(t, calls); !slices.Equal(got, []string{pass, ruleParse}) {
+		t.Errorf("decisions %q, want %q for 100 braces and %q for 2000", got, pass, ruleParse)
 	}
 }
