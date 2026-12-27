@@ -208,7 +208,7 @@ none of them holds more than the work that the member made there. Each limit fol
 
 | Limit | What fails without it |
 |---|---|
-| The variable at the start is surely set (below) | With an empty value, `rm -r "$D"/*` takes `/*`, and `rm -r "/tmp/x/$f"` takes all of `/tmp/x` |
+| The variable at the start is surely set (below) | With an empty value, `rm -r "$D"/*` takes `/*` |
 | Each path has the simple form (OD-13): written out, or one variable in double quotes at the start, then plain text, then at most one bare `/*` as the last two characters | bash splits a value, joins names, and expands braces and globs: `rm -rf $D{a,b}/*` takes `/*`, `rm -rf /tmp/{x},../proj}` leaves `/tmp`, and `LC_ALL=C; rm -rf /tmp/r/??` takes a repository `é` |
 | No result of a program in any place of the path. Only the result of `mktemp` passes, as `"${D:?}"` in quotes (L59) | The program can fail, and its result is empty then. `:?` stops the command for an empty value. It accepts `/` or a value from outside, so each other limit holds |
 | The path starts with `/` | A `cd` that fails changes what a relative path names. An unquoted `~` is refused too: with an empty `HOME` it is `/` |
@@ -292,13 +292,13 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 | C25 | R2-2 | A call where something can change the variable is refused | `TestGuardBuiltinsAgreeWithBash`: each builtin of `compgen -b` with each option letter, then each way that changes the variable with each spelling of the name | `unset "${N#a}"` and `exec {D}>f` pass |
 | C26 | R2-3 | A word that makes the guard refuse a call counts only as a command | `TestGuardWordCountsOnlyAsCommand`: the words of `compgen -bk` and each text in the code of the guard | `ls .` before the `rm` is refused |
 | C27 | R2-5 | No `..` passes behind a folder of `mktemp`. Each line of the list "Not covered by `destructive`" passes and does what it says | `TestGuardRecursiveRemovalAgreesWithBash`, `TestGuardRecursiveNotCovered` | `rm -r -- "${D:?}/../b"` passes. The list does not exist |
-| C31 | T9, OD-13 | A recursive `rm` passes only with words in the simple form, and the reason shows it | `TestGuardRecursiveSimpleForm`: a table with a passing and a refused path for each part of the form. `TestGuardRandomWordsOfRemoval` decides the form a second time with code of its own | `rm -r "$D"/{a,b}` passes |
-| C32 | T2, T9 | The guard and bash make the same words of a brace, for each rule | `TestGuardBracesAgreeWithBash`: each word of up to 6 characters, and with quoted ones up to 4 pieces | 359 of 17,196 words differ |
-| C34 | T1 | Each option of `declare` and `typeset`, alone and in pairs, counts as a dump when bash prints the environment | `TestGuardEnvironmentFormsAgreeWithBash`, the set `attributes` | 2,412 of 3,056 forms that print it pass |
-| C33 | T9 | The locale does not change what a last `/*` names | `TestGuardRecursiveLocale` | `LC_ALL=C; rm -rf /tmp/r/??` passes |
-| C28 | T9, OD-11 | No recursive `rm` that passes takes a path outside the own places, a root, the top of a repository or a `.git` | `TestGuardRandomWordsOfRemoval`: 8,000 random calls from a fixed seed, and bash gives the words of each `rm`. `AGENT_TEAM_RANDOM_RM=<seed>:<count>` makes a longer run | the guard without this rule passes 94 calls that take such a path |
+| C28 | T9, OD-13 | No recursive `rm` that passes takes a path outside the own places, a root, the top of a repository or a `.git` | `TestGuardRandomWordsOfRemoval`: 8,000 random calls from a fixed seed, and bash gives the words of each `rm`. `AGENT_TEAM_RANDOM_RM=<seed>:<count>` makes a longer run | the guard without this rule passes 94 calls that take such a path |
 | C29 | T9 | Each way to change what a glob names, that makes it name more, is refused with a glob | `TestGuardGlobSettingsAgreeWithBash`: each option that `shopt` and `set` list, and each way to set `GLOBIGNORE`, judged by bash | `shopt -u globasciiranges` and `[ -v x[GLOBIGNORE=0] ]` pass |
 | C30 | T8 | The page says which commands of the table "Destructive commands" need an own place | `TestGuardDestructiveOutsideOwnPlaces`: each row with a path in another repository | the page promises the check for `chmod -R` |
+| C31 | T9, OD-13 | A recursive `rm` passes only with words in the simple form, and the reason shows it | `TestGuardRecursiveSimpleForm`: a table with a passing and a refused path for each part of the form. `TestGuardRandomWordsOfRemoval` decides the form a second time with code of its own | `rm -r "$D"/{a,b}` passes |
+| C32 | T2, T9 | The guard and bash make the same words of a brace, for each rule | `TestGuardBracesAgreeWithBash`: each word of up to 6 characters, and with quoted ones up to 4 pieces | 359 of 17,196 words differ |
+| C33 | T9 | The locale does not change what a last `/*` names | `TestGuardRecursiveLocale` | `LC_ALL=C; rm -rf /tmp/r/??` passes |
+| C34 | T1 | Each option of `declare` and `typeset`, alone and in pairs, counts as a dump when bash prints the environment | `TestGuardEnvironmentFormsAgreeWithBash`, the set `attributes` | 2,412 of 3,056 forms that print it pass |
 | C17 | T8 | Each line of the two new lists "Not covered by" passes and does what it says | the helper `notCovered`, used by C1, C2, C7 and C8 | the lists do not exist |
 | C18 | T7 | No past call is refused but those that the owner accepts | the trial of section 4, again on the last tip, with the guard of the branch | not a test of the suite: the calls hold data of the user |
 
