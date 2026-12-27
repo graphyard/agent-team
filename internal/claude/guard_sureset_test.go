@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -638,11 +639,15 @@ func TestGuardPlainRemovalAfterContinuedLine(t *testing.T) {
 }
 
 // lostRemovals are the commands of removal that take a variable, with the name that the
-// docs give each one. shred -u, find and rsync take only a literal path.
+// docs give each one. shred -u, rsync --delete and the start folders of find take only a
+// literal path.
 func lostRemovals() map[string]string {
 	return map[string]string{
 		"`rm`": `rm -f "$D"/*`, "`mv`": `mv "$D"/* /tmp/x/z`, "`unlink`": `unlink "$D"/a`, "`rmdir`": `rmdir "$D"/a`,
 		"`tar --remove-files`": `tar --remove-files -cf /tmp/x/t.tar "$D"/*`, "`zip -m`": `zip -m /tmp/x/z.zip "$D"/*`,
+		"`rsync --remove-source-files`": `rsync -a --remove-source-files "$D"/* /tmp/x/z`,
+		"`rsync --force`":               `rsync -a --force /tmp/x/z/ "$D"/a`,
+		"`tar --recursive-unlink`":      `tar --recursive-unlink -xf /tmp/x/t.tar -C "$D"/a`,
 	}
 }
 
@@ -674,8 +679,8 @@ func TestGuardPlainRemovalOfLostVariable(t *testing.T) {
 		}
 		forms = append(forms, strings.ReplaceAll(with(`rec "$D"`), "$(mktemp -d)", keptValue))
 	}
-	if len(forms) != 8 || len(commands) != 104 {
-		t.Fatalf("the docs name %d forms with %d calls, want 8 with 104", len(forms), len(commands))
+	if len(forms) != 8 || len(commands) != 152 {
+		t.Fatalf("the docs name %d forms with %d calls, want 8 with 152", len(forms), len(commands))
 	}
 	for i, got := range manyDecisions(t, commands) {
 		if got != want[i] {
@@ -686,6 +691,83 @@ func TestGuardPlainRemovalOfLostVariable(t *testing.T) {
 		if !slices.Equal(args, []string{""}) {
 			t.Errorf("%s: bash gives %q, want one empty value", forms[i], args)
 		}
+	}
+}
+
+// removalCommands returns each program that removed_words of the guard has as a text, alone
+// and with each option that stands there.
+func removalCommands(t *testing.T) []string {
+	t.Helper()
+	const script = `python3 -I -c '
+import ast
+tree = ast.parse(open("guard.py", encoding="utf-8").read())
+code = next(node for node in tree.body if getattr(node, "name", "") == "removed_words")
+for node in ast.walk(code):
+    if isinstance(node, ast.Compare) and getattr(node.left, "id", "") == "name":
+        print(*[word.value for word in ast.walk(node) if isinstance(word, ast.Constant)])
+print("=")
+for node in ast.walk(code):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        print(node.value)'`
+	words := bashWords(t, script)
+	programs := words[:max(slices.Index(words, "="), 0)]
+	if len(programs) != 8 {
+		t.Errorf("removed_words names the programs %q, want 8", programs)
+	}
+	var commands []string
+	for _, program := range programs {
+		commands = append(commands, program)
+		for _, word := range words[len(programs):] {
+			switch {
+			case regexp.MustCompile(`^[a-zA-Z@]$`).MatchString(word):
+				commands = append(commands, program+" -"+word)
+			case regexp.MustCompile(`^(--)?[a-z]+(-[a-z]+)*$`).MatchString(word):
+				commands = append(commands, program+" --"+strings.TrimPrefix(word, "--"))
+			default: // A pattern, or a part of the comment.
+			}
+		}
+	}
+	slices.Sort(commands)
+	return slices.Compact(commands)
+}
+
+// TestGuardLostRemovalsComeFromCode gives each of removalCommands a path in no own place and
+// a variable that bash loses. A command that the guard refuses for the path and passes for
+// the variable has a row in lostRemovals.
+func TestGuardLostRemovalsComeFromCode(t *testing.T) {
+	t.Parallel()
+	// Three options have a second name. tar takes the start of a long option.
+	names := strings.NewReplacer("--remove-sent-files`", "--remove-source-files`", "zip --move`", "zip -m`",
+		"tar --remove`", "tar --remove-files`")
+	arguments := []string{
+		"{p}", "{p} /tmp/x/z", "/tmp/x/z {p}", "-cf /tmp/x/z {p}", "-xf /tmp/x/z -C {p}",
+	}
+	removals := removalCommands(t)
+	commands := make([]string, 0, 2*len(removals)*len(arguments))
+	for _, removal := range removals {
+		for _, argument := range arguments {
+			call := "false && D=/tmp/x; " + removal + " " + argument
+			commands = append(commands, strings.ReplaceAll(call, "{p}", "/usr/x/a"),
+				strings.ReplaceAll(call, "{p}", `"$D"/a`))
+		}
+	}
+	decisions, lost := manyDecisions(t, commands), map[string]bool{}
+	for i, removal := range removals {
+		// A program that needs no option comes before its options.
+		program, _, _ := strings.Cut(removal, " ")
+		for j := i * len(arguments); j < (i+1)*len(arguments); j++ {
+			passes := decisions[2*j] == ruleRemoval && decisions[2*j+1] == pass
+			if passes && (program == removal || !lost["`"+program+"`"]) {
+				lost[names.Replace("`"+removal+"`")] = true
+			}
+		}
+	}
+	got, want := slices.Sorted(maps.Keys(lost)), slices.Sorted(maps.Keys(lostRemovals()))
+	if !slices.Equal(got, want) {
+		t.Errorf("the guard passes a lost variable for %q, and lostRemovals has %q", got, want)
+	}
+	if len(commands) < 1500 {
+		t.Errorf("%d calls, want at least 1500", len(commands))
 	}
 }
 

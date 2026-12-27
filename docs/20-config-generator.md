@@ -2471,9 +2471,11 @@ starts with a command, next to a repository `../repo`):
 - `gzip ../repo/f`: a compressor. The content is in a new file.
 
 These gaps have no line in the list. A variable that the call sets counts as set for an
-`rm` with no `-r`, and for `mv`, `unlink`, `rmdir`, `tar --remove-files` and `zip -m`, when
-it is not written as `"${D:?}"`, also when it has no value then (`B-266`). Each form here
-names `/*` for each of these commands (`TestGuardPlainRemovalOfLostVariable`):
+`rm` with no `-r`, and for `mv`, `unlink`, `rmdir`, `tar --remove-files`,
+`tar --recursive-unlink`, `zip -m`, `rsync --remove-source-files` and `rsync --force`, when it
+is not written as `"${D:?}"`, also when it has no value then (`B-266`). Each form here
+gives each of these commands a path right below `/`
+(`TestGuardPlainRemovalOfLostVariable`):
 
 - bash skips the assignment: `false && D=/tmp/x; rm -f "$D"/*`,
 - bash runs the assignment in another shell, as a list that `&` ends, a part of a pipe or a
