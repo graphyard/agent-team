@@ -104,6 +104,14 @@ func cdNoWrites() []string {
 	}
 }
 
+// cdLimits returns the calls that write a protected file and pass, as the docs say.
+func cdLimits() []string {
+	return []string{
+		"(cd none; cd .claude && echo x > settings.json)",
+		"Da=.claude; (cd $D{a,b} && echo x > settings.json)",
+	}
+}
+
 // protectedTree is a throwaway project: the path of each folder in braces.
 type protectedTree map[string]string
 
@@ -172,7 +180,7 @@ func writesProtected(t *testing.T, forms []string) []bool {
 // TestGuardProtectedFormsAgreeWithBash runs each way of a direct write into each
 // kind of protected file, with no cd and after each kind of cd, in a throwaway
 // project, and compares what bash wrote with the decision of the guard. A call
-// that writes none of them passes.
+// that writes none of them passes, and so does each call of cdLimits.
 //
 //nolint:tparallel // The group of the forms ends when each form ran, and the test then compares them.
 func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
@@ -188,7 +196,7 @@ func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 	}
 	writes := append(places(protectedWrites(), protectedFiles()), cdWrites()...)
 	forms := slices.Concat(writes, places(protectedReads(), protectedFiles()), places(protectedWrites(), openFiles()),
-		cdNoWrites())
+		cdNoWrites(), cdLimits())
 	f := newGuardFixture(t)
 	config := t.TempDir()
 	p := protectedTree{
@@ -202,13 +210,14 @@ func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 	if want := 1538; len(writes) != want {
 		t.Errorf("%d forms write, want %d", len(writes), want)
 	}
-	compared := testutil.CountCases(t, 2266)
+	compared := testutil.CountCases(t, 2268)
 	for i, form := range forms {
 		compared()
-		write, want := i < len(writes), pass
-		if write {
+		refused, want := i < len(writes), pass
+		if refused {
 			want = ruleProtected
 		}
+		write := refused || i >= len(forms)-len(cdLimits())
 		if effects[i] != write || decisions[i] != want {
 			t.Errorf("%s: it writes = %t, want %t; decision = %q, want %q", form, effects[i], write, decisions[i], want)
 		}

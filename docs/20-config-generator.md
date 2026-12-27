@@ -1938,6 +1938,12 @@ passes, because it pushes the branches that both sides have. The user removes a
 remote branch, because no local copy can bring back the commits of others.
 `TestGuardPushRemovesNoRef` runs each option of `git push -h` with 13 refspecs.
 
+**Not covered by `git-force`** (`TestGuardGitNotCovered` runs each line for the lead):
+
+- `r=+HEAD~1:main; git push -q origin $r`: a refspec with a `+` in a variable.
+- `D=x; Da=:other; Db=main; git push -q origin $D{a,b}`: a brace behind the name of a
+  variable (see the list of `secret-read`).
+
 **What worktrees share.** For a member with a git class, `git-shared` refuses each
 git command that can change a ref, an object or a worktree that other worktrees of
 the repository share. It also refuses a command that the guard does not know, such
@@ -2530,6 +2536,11 @@ line that starts with a command, and many forms more, with a made-up secret):
   prints.
 - `cat $(echo /proc/self/environ)`: the same in a substitution.
 - `G="$HOME/.claude/.cred*"; cat $G`: a glob in the value of a variable.
+- `Da=/proc/self/environ; cat $D{a,b}`: a brace behind the name of a variable. bash
+  reads the variables `Da` and `Db`, and the guard reads the value of `D` with `a` and
+  with `b` behind it. In `{$,x}D`, bash reads the variable `D`, and the guard reads no
+  variable. `destructive` and `removal` refuse a path with such a word. The other rules
+  that compare a path let it pass.
 - `trap 'cat /proc/self/environ' EXIT`: a command in a quoted text, which a
   program such as `trap`, `script -c` or `flock -c` runs. Such a text can also be
   a commit message or a report that only names the file.
@@ -2577,6 +2588,7 @@ each line that starts with a command, and `TestGuardGitMessageDump` the last one
 - `python3 -c 'import os; print(dict(os.environ))' >f`: an interpreter, a script, and a
   program that runs another one, such as `busybox env` and `script -c env`.
 - `env | sed 'w f'`: a filter that writes a file from its own script.
+- `o=-o; env | sort $o f`: an option in a variable.
 - `jq -n env >f`: a program that prints it in its own way.
 - `jq -n '$ENV' >f`: the same.
 - `awk 'BEGIN { for (k in ENVIRON) print ENVIRON[k] }' >f`: the same.
@@ -2681,6 +2693,8 @@ The other kinds can write each key and each hook:
 - `awk 'BEGIN { print "x" >"../repo/.git/config" }'`: the same with `awk`.
 - `read -r f <<< config; echo x >../repo/.git/$f`: a path that a variable or a
   program builds. So is the folder of a `git init` that a variable names.
+- `Da=../repo/.git/config; echo x | tee $D{a,b}`: a brace behind the name of a
+  variable (see the list of `secret-read`).
 - `echo a.b c | xargs git config`: words that another program prints.
 - `tar cf - -C ../other .git | tar xf - -C ../repo`: a copy of a whole folder
   with another program than `cp` and `rsync`.
@@ -2878,7 +2892,9 @@ limits of the guard:
   `cd` into a folder that the guard does not know, after a `cd` with no folder, and
   after a second `cd` when the first one fails:
   `(cd none; cd .claude && echo x > settings.json)`. It holds for the folder of a
-  wrapper too: `env -C .claude tee settings.json`.
+  wrapper too: `env -C .claude tee settings.json`. It also holds for a `cd` with a brace
+  behind the name of a variable (see the list of `secret-read`):
+  `Da=.claude; (cd $D{a,b} && echo x > settings.json)`.
 - A program other than these that writes a protected file itself, such as
   `dd of=`, `rsync`, `tar`, `patch` or an interpreter. A removal of a protected
   file is refused (**Removals**).

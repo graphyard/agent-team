@@ -192,7 +192,7 @@ func dumpSets(t *testing.T) []dumpSet {
 		{"shown", dumpForms(waysToTheScreen(), dumps), nil, agreement{forms: 261, effects: 0}, 0},
 		// The guard does not follow the order of the redirections.
 		{"joined", dumpForms(joinedWays(), []string{envProgram}), nil, agreement{forms: 2233, effects: 428}, 84},
-		{"not covered", listed, listed, agreement{forms: 8, effects: 8, listed: 8}, 0},
+		{"not covered", listed, listed, agreement{forms: 9, effects: 9, listed: 9}, 0},
 	}
 }
 

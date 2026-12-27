@@ -747,13 +747,19 @@ origin "${e}other" | 62 | true
 origin "main:$o" | 12 | false
 `
 
+// remoteHeads returns the branches of the remote of g, each with its commit.
+func (g gitTop) remoteHeads(t *testing.T) map[string]string {
+	t.Helper()
+	remote := filepath.Join(g.top, "origin.git")
+	return filesBelow(t, remote, filepath.Join(remote, "refs", "heads"))
+}
+
 // pushRemoves runs form in a copy of g in the new folder top, and reports
 // whether a branch of the remote is gone.
 func pushRemoves(t *testing.T, g gitTop, top, form string) bool {
 	t.Helper()
 	made := g.clone(t, top)
-	remote := filepath.Join(top, "origin.git")
-	before := filesBelow(t, remote, filepath.Join(remote, "refs", "heads"))
+	before := made.remoteHeads(t)
 	if len(before) != 3 {
 		t.Fatalf("the remote has %d branches, want 3", len(before))
 	}
@@ -762,7 +768,7 @@ func pushRemoves(t *testing.T, g gitTop, top, form string) bool {
 	if err != nil && !isExit(err) {
 		t.Fatalf("%s: %v\n%s", form, err, out)
 	}
-	after := filesBelow(t, remote, filepath.Join(remote, "refs", "heads"))
+	after := made.remoteHeads(t)
 	err = os.RemoveAll(top)
 	if err != nil {
 		t.Fatal(err)
@@ -1012,13 +1018,14 @@ lead | project | git -C {top}/scratch fetch --upload-pack 'rm -rf {second}' orig
 `
 
 // TestGuardGitNotCovered runs each form that the docs list as not covered by
-// git-shared, in the own worktree with no changed file, and by git-discard, in the
-// worktree of another task. Each one has its effect, and passes.
+// git-shared, in the own worktree with no changed file, by git-discard, in the
+// worktree of another task, and by git-force, for the lead in the project. Each one
+// has its effect, and passes.
 func TestGuardGitNotCovered(t *testing.T) {
 	t.Parallel()
 	g := newGitTop(t)
 	guard := layoutGuard(t, g.top, memberDev)
-	compared := testutil.CountCases(t, 12)
+	compared := testutil.CountCases(t, 14)
 	for _, form := range notCovered(t, ruleGitShared) {
 		made := g.clone(t, filepath.Join(t.TempDir(), "top"))
 		writeFile(t, filepath.Join(made.own(), "f.txt"), "2\n")
@@ -1038,6 +1045,18 @@ func TestGuardGitNotCovered(t *testing.T) {
 		got := commandDecisions(t, guard, g.other(), g.expand, []string{form})[0]
 		if changed := loses(before, treeFiles(t, made.other())); !changed || got != pass {
 			t.Errorf("%s: it throws a change away: %t, decision = %q", form, changed, got)
+		}
+	}
+	lead := layoutGuard(t, g.top, memberLead)
+	for _, form := range notCovered(t, ruleGitForce) {
+		made := g.clone(t, filepath.Join(t.TempDir(), "top"))
+		testutil.Git(t, made.project(), "push", "-q", "origin", "other")
+		before := made.remoteHeads(t)
+		runBash(t, made.project(), gitTopEnv(made.top), made.expand(form))
+		compared()
+		got := commandDecisions(t, lead, g.project(), g.expand, []string{form})[0]
+		if changed := loses(before, made.remoteHeads(t)); !changed || got != pass {
+			t.Errorf("%s: it changes the remote: %t, decision = %q", form, changed, got)
 		}
 	}
 }

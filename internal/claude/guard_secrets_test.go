@@ -683,7 +683,7 @@ func TestGuardSecretReadAgreesWithBash(t *testing.T) {
 	decisions, plainDecisions := f.decisions(t, append(forms, listed...)), f.decisions(t, plain)
 	plainLeaks, effects := f.leaks(t, plain), f.leaks(t, forms)
 	effects = append(effects, f.leaks(t, listed)...)
-	want := agreement{forms: 1389, effects: 1278, listed: 17}
+	want := agreement{forms: 1390, effects: 1279, listed: 18}
 	wrong := compareEffects(want, ruleSecret, append(forms, listed...), effects, decisions, listed)
 	compared := testutil.CountCases(t, 269)
 	for i, leaked := range plainLeaks {
