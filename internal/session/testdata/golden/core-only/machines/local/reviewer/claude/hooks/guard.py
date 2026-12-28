@@ -172,12 +172,11 @@ class Command:
     goes into a file. filed is true when a redirection sends its output into a
     file or an open descriptor. lent is true when a redirection sends its output
     to descriptor 0 or 2, and strays when one sends descriptor 0 or 2 into a file.
-    readers holds the commands of the same call that get its output, each of them
-    later in the call. assigned holds the assignments before its first word. lists
-    names the lists of commands that hold it. sure is false when bash can skip it,
-    or runs it in another shell, although it runs its list. globs is true when
-    the text of its call names a setting of globs, or can change a variable that it
-    does not name (see set_texts).
+    readers holds the commands of the same call that get its output. assigned holds
+    the assignments before its first word. lists names the lists of commands that
+    hold it. sure is false when bash can skip it, or runs it in another shell,
+    although it runs its list. globs is true when the text of its call names a
+    setting of globs, or can change a variable that it does not name (see set_texts).
     """
 
     def __init__(self, scope):
@@ -430,9 +429,11 @@ class Parser:
     def redirections(self, first, scope):
         """Read the redirections after a compound command, which hold the
         commands from first on."""
-        command = Command(scope)
+        command, end = Command(scope), len(self.commands)
         while self.redirect(command):
             pass
+        for inner in self.commands[end:]:
+            inner.readers += self.commands[first:end]
         if command.redirects:
             if any(op in READS for op, _ in command.redirects):
                 self.feed(first)

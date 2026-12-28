@@ -89,6 +89,43 @@ func waysToTheScreen() []string {
 	}
 }
 
+// compoundReaders are the compound commands around a command that reads its input. They
+// write it into a file, or show it.
+func compoundReaders() []string {
+	forms := make([]string, 0, 24)
+	for _, output := range []string{" >>f", ""} {
+		for _, compound := range []string{
+			"{ {c}; }", "({c})", "{ ({c}); }", "{ {c} | cat; }", "if true; then {c}; fi", "if {c}; then :; fi",
+			"for i in 1; do {c}; done", "for ((i = 0; i < 1; i++)); do {c}; done", "while {c}; do break; done",
+			"until {c}; do :; done", "case x in x) {c};; esac",
+		} {
+			forms = append(forms, strings.ReplaceAll(compound, "{c}", "cat"+output))
+		}
+		forms = append(forms, `while read -r l; do echo "$l"`+output+"; done")
+	}
+	return forms
+}
+
+// inputWays gives {d} to each of compoundReaders, in each way but a heredoc.
+func inputWays() []string {
+	return crossReaders([]string{
+		"{d} | {r}", "{r} < <({d})", "{r} 0< <({d})", `{r} <<<"$({d})"`, "{r} <<<`{d}`", "{d} >x; {r} <x",
+		"{ {r}; } < <({d})", "{r} < <({d}) | cat",
+	})
+}
+
+// crossReaders puts each of compoundReaders into each of ways.
+func crossReaders(ways []string) []string {
+	readers := compoundReaders()
+	forms := make([]string, 0, len(ways)*len(readers))
+	for _, way := range ways {
+		for _, reader := range readers {
+			forms = append(forms, strings.ReplaceAll(way, "{r}", reader))
+		}
+	}
+	return forms
+}
+
 // joinedWays joins each two of waysToTheScreen, and each of them with each
 // redirection of a descriptor into a file: around it, of the dump in it, and by
 // an exec before it. Each part has a file of its own: two programs of a pipe that
@@ -220,6 +257,8 @@ func dumpSets(t *testing.T) []dumpSet {
 		{"shown", dumpForms(waysToTheScreen(), dumps), nil, agreement{forms: 261, effects: 0}, 0},
 		// The guard does not follow the order of the redirections.
 		{"joined", dumpForms(joinedWays(), []string{envProgram}), nil, agreement{forms: 2233, effects: 428}, 84},
+		// The guard takes break for a program that can write its input.
+		{"inputs", dumpForms(inputWays(), []string{envProgram, "echo a"}), nil, agreement{forms: 384, effects: 108}, 7},
 		{"not covered", listed, listed, agreement{forms: 9, effects: 9, listed: 9}, 0},
 	}
 }
@@ -250,6 +289,20 @@ func TestGuardEnvironmentFormsAgreeWithBash(t *testing.T) {
 			t.Parallel()
 			set.check(t, g, f.worktree)
 		})
+	}
+}
+
+// TestGuardCompoundHeredoc gives each of compoundReaders a heredoc. The rule heredoc
+// refuses it, so the rule environment never sees one.
+func TestGuardCompoundHeredoc(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 24)
+	calls := crossReaders([]string{"{r} <<E\n$(env)\nE"})
+	for i, decision := range manyDecisions(t, calls) {
+		compared()
+		if decision != "heredoc" {
+			t.Errorf("%q: decision %q, want heredoc", calls[i], decision)
+		}
 	}
 }
 

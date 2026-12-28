@@ -2597,7 +2597,8 @@ other variables, and `-f` and `-F` pick functions, so such a form passes
 
 - a redirection of the command, or of a group or a loop around it;
 - an `exec >f` before it, or a descriptor such as `>&3`;
-- a pipe or a substitution to a command that is not known to write no file.
+- a pipe or a substitution to a command that is not known to write no file, also in a group
+  or a loop: `while read -r l; do echo "$l" >>f; done < <(env)`.
 
 `/dev/null`, the terminal and the descriptors 0 to 2 are no files, and each
 other path below `/dev/` is one: `/dev/shm` holds files. Descriptors 0 and 2 count as
