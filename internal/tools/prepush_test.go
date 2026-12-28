@@ -60,6 +60,14 @@ func (f *fixture) commitFile(t *testing.T, path string) {
 	f.git(t, "commit", "-q", "-m", "add "+path)
 }
 
+// hideChanges gives the repository settings of a user with which a plain git diff
+// --quiet finds no change.
+func (f *fixture) hideChanges(t *testing.T) {
+	t.Helper()
+	f.git(t, "config", "diff.external", "true")
+	f.git(t, "config", "diff.trustExitCode", "true")
+}
+
 // checkRuns returns the calls of make test and of the live tests in the run.
 func (f *fixture) checkRuns(t *testing.T) []string {
 	t.Helper()
@@ -91,6 +99,13 @@ func pushCases() []pushCase {
 			t.Helper()
 			f.commitFile(t, guardFile)
 			f.commitFile(t, "other")
+
+			return []string{origin, mainBranch}
+		}, liveCall},
+		{"the guard changes and the user has a diff program", func(t *testing.T, f *fixture) []string {
+			t.Helper()
+			f.commitFile(t, guardFile)
+			f.hideChanges(t)
 
 			return []string{origin, mainBranch}
 		}, liveCall},
@@ -145,7 +160,7 @@ func pushCases() []pushCase {
 func TestPrePushHookRunsLiveGuardTests(t *testing.T) {
 	t.Parallel()
 
-	compared := countCases(t, 8)
+	compared := countCases(t, 9)
 
 	for _, tc := range pushCases() {
 		t.Run(tc.name, func(t *testing.T) {
@@ -256,11 +271,17 @@ func TestPrePushHookStopsBeforeLiveGuardTests(t *testing.T) {
 
 	const baseline = ".coverage-baseline.json"
 
-	cases := []struct{ name, code, want string }{
-		{"a check failed", `[ "$target" != test ] || exit 3`, "the checks failed"},
-		{"the coverage went up", `[ "$target" != test ] || echo up >>` + baseline, "coverage baseline raised"},
+	const raise, raised = `[ "$target" != test ] || echo up >>` + baseline, "coverage baseline raised"
+
+	cases := []struct {
+		name, code, want string
+		hidden           bool
+	}{
+		{"a check failed", `[ "$target" != test ] || exit 3`, "the checks failed", false},
+		{"the coverage went up", raise, raised, false},
+		{"the coverage went up and the user has a diff program", raise, raised, true},
 	}
-	compared := countCases(t, 2)
+	compared := countCases(t, 3)
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -271,6 +292,10 @@ func TestPrePushHookStopsBeforeLiveGuardTests(t *testing.T) {
 			f.fake(t, fakeMake, tc.code)
 			f.commitFile(t, baseline)
 			f.commitFile(t, guardFile)
+
+			if tc.hidden {
+				f.hideChanges(t)
+			}
 
 			got := f.check(t, f.repo, origin, mainBranch)
 			if got.status == 0 || !strings.Contains(got.out, tc.want) {
