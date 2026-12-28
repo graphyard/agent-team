@@ -738,18 +738,20 @@ test covers. They run in
     `sourcescheck`) is not in the profile, so the check does not see its
     functions. The linters and `deadcode` read those files.
 
-### 14. Message check and same-kind search
+### 14. Message check, same-kind search and limits
 
 Three scripts of this repository serve the definition of done of the developer
 ([process feedback design, section 4.1](50-process-feedback.md#41-the-definition-of-done-of-the-developer),
 checks 6 and 8) and the landing of a task. They are not part of `make check`.
 Each runs in the git repository of the current folder, prints its error as
-`<script>: <message>` on standard error, and exits 1 for each failure.
+`<script>: <message>` on standard error, and exits 1 for each failure. The fourth,
+`bounded.sh`, runs a command in limits, and has exit codes of its own.
 
 ```sh
 sh scripts/check-messages.sh <base>
 sh scripts/same-kind.sh '<pattern>'
 sh scripts/check-closes.sh <base> <file>
+sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
 ```
 
 - `check-messages.sh` checks each commit in `<base>..HEAD`. It fails for a
@@ -790,6 +792,36 @@ sh scripts/check-closes.sh <base> <file>
   the Perl command that the definition of done gave before the script. That
   command opens a name as Perl's two-argument `open` reads it, so it is run only
   on the fixed names of the test.
+- `bounded.sh` runs a command with a limit on the memory, on the number of
+  processes and on the time of the command and all its children together, for
+  example `sh scripts/bounded.sh 4G 400 600 <command>`. The memory is a number of
+  bytes, or a number with `K`, `M`, `G` or `T`.
+  The reason is a probe with no limit, which probably
+  stopped the whole team on 2026-12-28. `ulimit -v` is no way to do this, because it
+  counts for each process and not for the group.
+  - The command runs in a scope of the user manager of systemd. systemd kills each
+    process of the scope when the memory limit is reached, and ends each one when
+    the time limit is reached. The limit on the processes kills nothing: a new
+    process then does not start.
+  - At the end, and after `HUP`, `INT` or `TERM` to the script, it kills each
+    process that is left in the scope.
+  - It prints the peak of the memory and of the processes, how often a limit was
+    reached, and the number of processes that were left. After a kill it names the
+    limit, and a number that is gone is `unknown`.
+  - It exits with the code of the command. A run that systemd ended has the code of
+    the signal, 137 or 143. The code is 2 with the usage for wrong arguments. It is 1
+    when there is no scope with these limits, for example with no `systemd-run` or no
+    user manager. The command then does not run, because a run with no limit is what
+    the script must prevent. So the script does not work on macOS.
+  - It does not use `--collect` of `systemd-run`. systemd then forgets the scope
+    after a kill, and nothing can name the limit. The script removes the failed
+    scope itself.
+  - The numbers have limits of their own. A command can end with 137 or 143 for
+    another reason, so read the text and not only the code. The peak of the
+    processes includes the shell that starts the command.
+  - `bounded_test.go` of `internal/tools` reaches each limit, and looks for processes
+    in the group itself. It skips the cases with a scope only on a system with no
+    user manager.
 
 ### 15. Phrase test
 

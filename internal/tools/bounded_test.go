@@ -1,0 +1,446 @@
+// Copyright 2026 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package tools_test
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+const (
+	boundedScript = repoRoot + "/scripts/bounded.sh"
+
+	// Each run with no scope says didNotRun at its end, and noScope before it when
+	// systemd-run is there.
+	didNotRun = ", and the command did not run"
+	noScope   = "systemd made no scope with these limits"
+
+	// Two limits on the memory. The second one is easy to reach.
+	enough = "256M"
+	small  = "64M"
+
+	// noteGroup is shell code that writes the scope of the command into the file
+	// group of its folder.
+	noteGroup = `while IFS=: read -r id _ path; do echo "$path"; done </proc/self/cgroup >group; `
+)
+
+var errNoManager = errors.New("the system has no user manager of systemd")
+
+// runtimeDir is the folder in which systemd-run finds the manager of the user.
+func runtimeDir() string {
+	return "/run/user/" + strconv.Itoa(os.Getuid())
+}
+
+// userManager returns an error when no manager of the user answers in the folder
+// dir. It does not use the script.
+func userManager(t *testing.T, dir string) error {
+	t.Helper()
+
+	cmd := exec.CommandContext(t.Context(), "systemctl", "--user", "show-environment")
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "XDG_RUNTIME_DIR=" + dir}
+
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%w: %w: %s", errNoManager, err, out)
+	}
+
+	return nil
+}
+
+// TestUserManager checks the reason of the skip of the live cases: a folder with
+// no manager gives it, and a system on which the manager has its socket does not.
+func TestUserManager(t *testing.T) {
+	t.Parallel()
+
+	err := userManager(t, t.TempDir())
+	if !errors.Is(err, errNoManager) {
+		t.Errorf("an empty folder: err = %v, want %v", err, errNoManager)
+	}
+
+	_, err = os.Stat(runtimeDir() + "/systemd/private")
+	if err != nil {
+		t.Skipf("no socket of a manager: %v", err)
+	}
+
+	err = userManager(t, runtimeDir())
+	if err != nil {
+		t.Errorf("the socket of the manager is there: %v", err)
+	}
+}
+
+// needManager skips a test that needs a scope.
+func needManager(t *testing.T) {
+	t.Helper()
+
+	err := userManager(t, runtimeDir())
+	if err != nil {
+		t.Skip(err)
+	}
+}
+
+// boundedCommand is a run of the script in a new folder, with the environment of
+// scripts/clean-env.sh, which has no XDG_RUNTIME_DIR.
+func boundedCommand(t *testing.T, args ...string) *exec.Cmd {
+	t.Helper()
+
+	//nolint:gosec // The test runs the script of this repository.
+	cmd := exec.CommandContext(t.Context(), "/bin/sh", append([]string{absPath(t, boundedScript)}, args...)...)
+	cmd.Dir = t.TempDir()
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + cmd.Dir, "TMPDIR=" + cmd.Dir}
+
+	return cmd
+}
+
+// assertNoneLeft fails t unless the scope that the command noted has no process,
+// and systemd has no unit of it. It looks at the group itself.
+func assertNoneLeft(t *testing.T, dir string) {
+	t.Helper()
+
+	group := strings.TrimSpace(readText(t, filepath.Join(dir, "group")))
+	if !strings.HasSuffix(group, ".scope") || !strings.Contains(group, "/bounded-") {
+		t.Fatalf("the command ran in the group %q, want a scope of the script", group)
+	}
+
+	if left := readText(t, "/sys/fs/cgroup"+group+"/cgroup.procs"); left != "" {
+		t.Errorf("the scope %s still has the processes %q", group, left)
+	}
+
+	//nolint:gosec // The name of a unit of the script.
+	show := exec.CommandContext(t.Context(), "systemctl", "--user", "show", "-p", "LoadState", "--value",
+		filepath.Base(group))
+	show.Env = []string{"PATH=" + os.Getenv("PATH"), "XDG_RUNTIME_DIR=" + runtimeDir()}
+
+	out, err := show.CombinedOutput()
+	if err != nil || string(out) != "not-found\n" {
+		t.Errorf("systemd says %q, %v about the scope, want not-found", out, err)
+	}
+
+	reports, err := filepath.Glob(filepath.Join(dir, "tmp.*"))
+	if err != nil || len(reports) != 0 {
+		t.Errorf("the script left the files %q, %v", reports, err)
+	}
+}
+
+// boundedCase is a run of a shell command below the limits.
+type boundedCase struct {
+	name, memory, processes, seconds, code string
+	status                                 int
+	// want is a pattern of the whole output.
+	want string
+}
+
+func boundedCases() []boundedCase {
+	const (
+		numbers  = `peak of the memory: \d+ MB, peak of the processes: \d+` + "\n"
+		killed   = `peak of the memory: \d+ MB, peak of the processes: unknown` + "\n"
+		noHits   = `bounded: the limit on the memory was reached 0 times, the limit on the processes 0 times` + "\n"
+		noneLeft = "bounded: processes left behind and killed: 0\n"
+		plain    = numbers + noHits + noneLeft
+	)
+
+	return []boundedCase{
+		{"passes", enough, "50", "60", "echo out", 0, "out\nbounded: exit 0, " + plain},
+		{"fails", enough, "50", "60", "exit 7", 7, "bounded: exit 7, " + plain},
+		{
+			"no such command", enough, "50", "60", "exec no-such-command", 127,
+			".*not found\nbounded: exit 127, " + plain,
+		},
+		{"input", enough, "50", "60", "cat", 0, "the input\nbounded: exit 0, " + plain},
+		// A shell cannot trap a signal that it got as ignored.
+		{
+			"signals are not ignored", enough, "50", "60", "trap 'echo int' INT; kill -INT $$", 0,
+			"int\nbounded: exit 0, " + plain,
+		},
+		{
+			"the clean environment stays clean", enough, "50", "60", `echo "[${XDG_RUNTIME_DIR-}]"`, 0,
+			"\\[\\]\nbounded: exit 0, " + plain,
+		},
+		{
+			"memory", small, "50", "60", "exec python3 -c 'x = bytearray(256 * 1024 * 1024)'", 137,
+			"(Killed\n)?bounded: exit 137, " + killed +
+				"bounded: the limit on the memory, 64M, was reached, and each process was killed\n",
+		},
+		{
+			"time", enough, "50", "1", "trap '' TERM; sleep 600 & while :; do sleep 600; done", 143,
+			"(Terminated\n)?bounded: exit 143, " + killed +
+				"bounded: the limit on the time, 1 seconds, was reached, and each process was killed\n",
+		},
+		{
+			"processes", enough, "6", "60", "for i in 1 2 3 4 5 6 7 8; do sleep 600 & done", 2,
+			"(?s:.*)bounded: exit 2, " + numbers +
+				"bounded: the limit on the memory was reached 0 times, the limit on the processes [1-9]\\d* times\n" +
+				"bounded: processes left behind and killed: 4\n",
+		},
+		{
+			"processes left behind", enough, "50", "60", "sleep 600 & sleep 600 & exit 3", 3,
+			"bounded: exit 3, " + numbers + noHits + "bounded: processes left behind and killed: 2\n",
+		},
+	}
+}
+
+// TestBounded runs the script with a real scope.
+func TestBounded(t *testing.T) {
+	t.Parallel()
+	needManager(t)
+
+	compared := countCases(t, 10)
+
+	for _, c := range boundedCases() {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			cmd := boundedCommand(t, c.memory, c.processes, c.seconds, "/bin/dash", "-c", noteGroup+c.code)
+			cmd.Stdin = strings.NewReader("the input\n")
+
+			out, err := cmd.CombinedOutput()
+			if cmd.ProcessState == nil {
+				t.Fatalf("run the script: %v", err)
+			}
+
+			if got := cmd.ProcessState.ExitCode(); got != c.status {
+				t.Errorf("exit %d, want %d", got, c.status)
+			}
+
+			if !regexp.MustCompile("^" + c.want + "$").Match(out) {
+				t.Errorf("the output is\n%s\nwant\n%s", out, c.want)
+			}
+
+			assertNoneLeft(t, cmd.Dir)
+		})
+	}
+}
+
+// TestBoundedSignal ends the script with a signal while its command runs.
+func TestBoundedSignal(t *testing.T) {
+	t.Parallel()
+	needManager(t)
+
+	compared := countCases(t, 3)
+
+	for _, signal := range []syscall.Signal{syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM} {
+		t.Run(signal.String(), func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			cmd := boundedCommand(t, enough, "50", "60", "sh", "-c",
+				noteGroup+"trap '' HUP INT TERM; sleep 600 >/dev/null 2>&1 & echo ready; "+
+					"exec sleep 600 >/dev/null 2>&1")
+
+			stderr := signalWhenReady(t, cmd, signal)
+
+			if got := cmd.ProcessState.ExitCode(); got != 128+int(signal) {
+				t.Errorf("exit %d, want %d", got, 128+int(signal))
+			}
+
+			if !strings.Contains(stderr, "bounded: stopped by ") {
+				t.Errorf("the output %q does not name the signal", stderr)
+			}
+
+			assertNoneLeft(t, cmd.Dir)
+		})
+	}
+}
+
+// signalWhenReady starts cmd, sends it the signal after its line "ready", and waits
+// for its end. It returns the error output.
+func signalWhenReady(t *testing.T, cmd *exec.Cmd, signal syscall.Signal) string {
+	t.Helper()
+
+	var stderr strings.Builder
+
+	cmd.Stderr = &stderr
+
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = cmd.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	line, err := bufio.NewReader(stdout).ReadString('\n')
+	if err != nil || line != "ready\n" {
+		t.Fatalf("the command printed %q, %v", line, err)
+	}
+
+	err = cmd.Process.Signal(signal)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = cmd.Wait() //nolint:errcheck // The caller checks the exit code.
+
+	return stderr.String()
+}
+
+// assertDidNotRun runs cmd, whose command makes the file ran, and fails t unless the
+// script exits with status and prints want, and the command did not run.
+func assertDidNotRun(t *testing.T, cmd *exec.Cmd, status int, want string) {
+	t.Helper()
+
+	out, _ := cmd.CombinedOutput() //nolint:errcheck // The exit code is checked.
+	if got := cmd.ProcessState.ExitCode(); got != status || !strings.Contains(string(out), want) {
+		t.Errorf("exit %d and %q, want exit %d with %q", got, out, status, want)
+	}
+
+	_, err := os.Stat(filepath.Join(cmd.Dir, "ran"))
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the command ran: %v", err)
+	}
+}
+
+// TestBoundedNoScope checks that the command does not run when there is no scope
+// with the limits. The PATH holds the programs of the script, and in place of
+// systemd-run a stand-in or nothing.
+func TestBoundedNoScope(t *testing.T) {
+	t.Parallel()
+
+	// runs is a systemd-run that runs the command in no scope.
+	const runs = `while [ "$1" != env ]; do shift; done; while [ "$1" != sh ]; do shift; done; exec "$@"`
+
+	cases := []struct{ name, systemdRun, want string }{
+		{"no systemd-run", "", "there is no systemd-run, so there is no limit"},
+		{"systemd-run fails", "echo 'Failed to connect' >&2; exit 1", noScope},
+		{"a run in another group", runs, noScope},
+	}
+	compared := countCases(t, 3)
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			cmd := boundedCommand(t, small, "20", "20", "/bin/sh", "-c", ": >ran")
+			bin := filepath.Join(cmd.Dir, "bin")
+			cmd.Env = append(cmd.Env, "PATH="+bin)
+
+			writeFile(t, filepath.Join(bin, "systemctl"), "#!/bin/sh\nexit 1\n", 0o700)
+
+			if c.systemdRun != "" {
+				writeFile(t, filepath.Join(bin, "systemd-run"), "#!/bin/sh\n"+c.systemdRun+"\n", 0o700)
+			}
+
+			for _, name := range []string{"sh", "id", "date", "mktemp", "rm", "env"} {
+				path, err := exec.LookPath(name)
+				if err == nil {
+					err = os.Symlink(path, filepath.Join(bin, name))
+				}
+
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			assertDidNotRun(t, cmd, 1, c.want+didNotRun)
+		})
+	}
+}
+
+// standIn puts a stand-in for the program name first on the PATH of cmd. In its
+// code, $real is the program.
+func standIn(t *testing.T, cmd *exec.Cmd, name, code string) {
+	t.Helper()
+
+	path, err := exec.LookPath(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bin := filepath.Join(cmd.Dir, "bin")
+	writeFile(t, filepath.Join(bin, name), "#!/bin/sh\nreal='"+path+"'\n"+code+"\n", 0o700)
+	cmd.Env = append(cmd.Env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// TestBoundedMissingLimit checks that the command does not run in a scope that has
+// not each limit. systemd makes such a scope when the system cannot set a limit.
+func TestBoundedMissingLimit(t *testing.T) {
+	t.Parallel()
+	needManager(t)
+
+	cases := []struct{ name, drop string }{
+		{"memory", "MemoryMax=*"},
+		{"processes", "TasksMax=*"},
+	}
+	compared := countCases(t, 2)
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			// The value infinity is a scope with no limit.
+			cmd := boundedCommand(t, small, "20", "20", "touch", "ran")
+			standIn(t, cmd, "systemd-run", `n=$#; while [ "$n" -gt 0 ]; do case $1 in `+c.drop+
+				`) set -- "$@" "${1%%=*}=infinity";; *) set -- "$@" "$1";; esac; `+
+				`shift; n=$((n - 1)); done; exec "$real" "$@"`)
+
+			assertDidNotRun(t, cmd, 1, noScope+didNotRun)
+		})
+	}
+}
+
+// TestBoundedWaitsForTheResult gives the script a systemctl that says one time that
+// the scope still ends, and has no result before the script asks again.
+func TestBoundedWaitsForTheResult(t *testing.T) {
+	t.Parallel()
+	needManager(t)
+
+	cmd := boundedCommand(t, enough, "50", "1", "sleep", "600")
+	standIn(t, cmd, "systemctl", `case "$*" in`+
+		` *ActiveState*) [ -e asked ] && : >settled; : >asked; [ -e settled ] || { echo deactivating; exit; };;`+
+		` *'-p Result'*) [ -e settled ] || { echo success; exit; };; esac; exec "$real" "$@"`)
+
+	out, _ := cmd.CombinedOutput() //nolint:errcheck // The output is checked.
+	if !strings.Contains(string(out), "the limit on the time, 1 seconds, was reached") {
+		t.Errorf("the output does not name the limit:\n%s", out)
+	}
+}
+
+func TestBoundedArguments(t *testing.T) {
+	t.Parallel()
+
+	cases := [][]string{
+		{},
+		{small, "20", "20"},
+		{"", "20", "20"},
+		{"0", "20", "20"},
+		{"64X", "20", "20"},
+		{"50%", "20", "20"},
+		{"infinity", "20", "20"},
+		{small, "", "20"},
+		{small, "0", "20"},
+		{small, "1", "20"},
+		{small, "infinity", "20"},
+		{small, "20", ""},
+		{small, "20", "0"},
+		{small, "20", "10min"},
+	}
+	compared := countCases(t, 14)
+
+	for i, args := range cases {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			// The first two have too few arguments, and the others a bad limit.
+			if i > 1 {
+				args = append(args, "touch", "ran")
+			}
+
+			assertDidNotRun(t, boundedCommand(t, args...), 2, "usage: bounded.sh ")
+		})
+	}
+}
