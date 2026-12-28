@@ -91,7 +91,6 @@ None.
 | [B-274](backlog/B-274.md) | Give the model calls of TokenEconomizer a login in a member | bug | planned | product | Report of the switchgraph team, passed on by the owner, 2026-12-26; confirmed in the state folder of this team. Scope: the owner wants a fix that turns no function off, 2026-12-26. Owner decisions of 2026-12-26: the choice of the service, and the place in the order (task 2026-12-26-improve-step-9); owner decision Q5 of 2026-12-28, task 2026-12-28-improve-step-10 (`B-287` comes first) |
 | [B-277](backlog/B-277.md) | Give a library with two @ in its git value one cache folder | bug | open | product | Task 2026-12-26-code-review-defects, finding N1, from the report of the developer, deferred by the lead, 2026-12-26 |
 | [B-286](backlog/B-286.md) | Close the last gaps of the guard rules | bug | open | product | Task 2026-12-24-guard-rules, findings V6-1 to V6-5 of verdict 6 and N23 of the lead, deferred by the lead and approved by the owner, 2026-12-28; owner decision Q5 of 2026-12-28, task 2026-12-28-improve-step-10 (point 6 moves to `B-287`) |
-| [B-287](backlog/B-287.md) | Let a check fail only for a fault in the change | tooling | planned | tooling | Owner decisions Q5, Q7 and Q8 (question 8, part 9) of 2026-12-28, task 2026-12-28-improve-step-10; it takes in `B-217`, `B-263`, `B-278` and `B-283`, and point 6 of `B-286`; lead rulings L10, L13 and L14 of the same task (`B-282`, the order, and part 9) |
 | [B-288](backlog/B-288.md) | Make the tests pass on macOS, and check the guard there | tooling | planned | tests | Run 52310391667 of `platforms.yml` on `834156cb`, and the analysis of its log by the lead; owner decision of 2026-12-28 (question 9 of the task 2026-12-28-improve-step-10): a task of its own, after `B-242` |
 
 ### P3
@@ -135,7 +134,6 @@ None.
 | [B-275](backlog/B-275.md) | Name the version of golangci-lint in one place | tooling | open | tooling | Report of the prepared branch for pull request 8, section "Open points", 2026-12-26 |
 | [B-279](backlog/B-279.md) | Return an error for a nil context in each exported function | bug | open | product | Task 2026-12-26-code-review-defects, findings N4 and N5, from the review and the report of the developer, deferred by the lead, 2026-12-26 |
 | [B-281](backlog/B-281.md) | Small findings of the test helpers | bug | open | tests | review-reviewer-2.md of the task 2026-12-26-git-maintenance-tests, R1-6; report-developer-2.md of the same task, section "Fix round 2"; verdict-1-adversarial-reviewer.md of the same task, V1-1 |
-| [B-282](backlog/B-282.md) | Decide which checks of GitHub the public repository uses | decision | planned | owner | Point 3 of `B-267` ("check if the choice that stands on the reason still holds"); owner decision of 2026-12-26, task 2026-12-26-public-repository-texts; owner decision Q7 of 2026-12-28, task 2026-12-28-improve-step-10, and lead ruling L10 of the same task (`B-287` closes the item) |
 | [B-284](backlog/B-284.md) | Say in the ADR index that `0ce57291` stands for older commits | docs | open | docs | Task 2026-12-27-commit-ids, finding V1-1 of the verdict, deferred by the lead and approved by the owner, 2026-12-27 |
 | [B-285](backlog/B-285.md) | Read a command directly behind an assignment with a blank in its index | bug | open | product | Task 2026-12-24-guard-rules, O1 of the report of the developer on fix round 24, deferred by the lead, 2026-12-28 |
 
@@ -181,6 +179,8 @@ None.
 | [B-265](backlog/done/B-265.md) | Say that a member is ready only when it accepts a message | done | 2026-12-25 2026-12-25-start-ready: `start` waits until each member accepts a message (ADR 0056). In two live checks, `hc` accepted 55 of 55 messages right after 14 starts. The version before the change had 8 of 8 refused |
 | [B-268](backlog/done/B-268.md) | List the sessions when agent-team start gets no folder | done | 2026-12-26 2026-12-26-start-lists-sessions: `start` with no session folder lists the sessions of the project, the newest last, and starts nothing (ADR 0057) |
 | [B-280](backlog/done/B-280.md) | Turn off the automatic maintenance of git in the test repositories | done | 2026-12-26 2026-12-26-git-maintenance-tests: `testutil.GitEnv` and the tools module give git the file `internal/testutil/testdata/gitconfig`, which turns the maintenance off |
+| [B-282](backlog/done/B-282.md) | Decide which checks of GitHub the public repository uses | done | 2026-12-28 2026-12-28-checks-repair: `docs/80-development/10-static-analysis.md` ("Decided by the user") has the four decisions, and CI always runs the tests |
+| [B-287](backlog/done/B-287.md) | Let a check fail only for a fault in the change | done | 2026-12-28 2026-12-28-checks-repair: the nine parts, the decision of `B-282` and section 13.8 of the process page are done |
 
 ## Closed
 

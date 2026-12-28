@@ -45,8 +45,8 @@ safety.
   written in Go run only in CI.
 - The repository is public since 2026-12-25. Before, it was private on the free
   plan of GitHub, with no required status checks and a monthly quota of Actions
-  minutes. The choices for CI that were made for these reasons stay until the
-  owner decides them again ([B-282](backlog/B-282.md)).
+  minutes. [Decided by the user](#decided-by-the-user) says which choices of that
+  time stay.
 
 ## Approaches
 
@@ -68,15 +68,14 @@ safety.
 | CI weekly schedule, and `scheduled.yml` started by hand | `make sources-check`: the real sources of the core library at their tested and newest versions. `govulncheck`, external link check. All on Linux | Nothing. A failure shows as a failed run. |
 | CI on macOS, only by hand (`platforms.yml`) | The [tests](#5-tests) of the root module, without the coverage ratchet, and `make sources-check` | Nothing. A failure shows as a failed run. |
 
-CI is light, a choice from the time of the quota ([Constraints](#constraints)).
+CI is light ([Decided by the user](#decided-by-the-user)).
 Fuzz runs only on pushes to `main`. The weekly jobs are small, and they are in
 `.github/workflows/scheduled.yml`. When the owner chose where macOS runs, a
 minute on macOS counted more than a minute on Linux. So the checks of macOS are
 in `.github/workflows/platforms.yml`, which only a person starts
 ([ADR 0048](../90-decisions/0048-macos-runs-only-by-hand.md)). The
-[CI section of CLAUDE.md](../../CLAUDE.md#ci) says when a person starts it. No
-workflow reads the [tested notes](#tested-notes): CI runs the tests for each
-commit. A test of `internal/tools` pins the events, the permissions, the jobs and
+[CI section of CLAUDE.md](../../CLAUDE.md#ci) says when a person starts it.
+A test of `internal/tools` pins the events, the permissions, the jobs and
 the steps that run checks of the three workflows. It also refuses a job off Linux
 that an event other than a start by hand can start, a workflow that reads a
 secret, a condition on the step of `ci.yml` that runs the tests, a second such
@@ -893,9 +892,19 @@ each rule of the scan on small texts.
   The pre-push hook stops the push until the raised file is committed. CI only
   checks.
 - The checks run before a push, not before each commit.
-- CI always runs `make test` (2026-12-28). Before, it skipped the tests for a
-  commit with a tested note. The reason for the change is in
-  [Tested notes](#tested-notes).
+- Four decisions on CI (2026-12-28), after the repository became public:
+  - No code scanning of GitHub. `zizmor` uploads no SARIF file, and the default
+    setup, which runs CodeQL, stays off. A finding of `zizmor` then fails its job.
+    With an upload it would not, and the job would need the permission
+    `security-events: write`.
+  - No required status check. CI advises, and the pre-push hook is the gate. Each
+    landing is a direct push of a commit that has no run of CI yet, and a required
+    check could stop such a push. Nobody has tested that.
+  - Fuzz runs only on pushes to `main`, the checks of the sources run one time each
+    week, and macOS runs only when a person starts it. These runs were left out to
+    save minutes of Actions, and the owner kept the choice.
+  - CI always runs `make test`. Before, it skipped the tests for a commit with a
+    tested note. The reason for the change is in [Tested notes](#tested-notes).
 - The clean environment of the hook sets `GOWORK=off`, so the checks of the
   hook run in module mode, as in CI, also when a `go.work` file exists. Plain
   `make` commands do not change.
