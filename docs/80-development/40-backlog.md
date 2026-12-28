@@ -92,6 +92,7 @@ None.
 | [B-277](backlog/B-277.md) | Give a library with two @ in its git value one cache folder | bug | open | product | Task 2026-12-26-code-review-defects, finding N1, from the report of the developer, deferred by the lead, 2026-12-26 |
 | [B-278](backlog/B-278.md) | Give the tests of internal/teamcore the same coverage in each run | tooling | open | tests | Task 2026-12-26-code-review-defects, finding N3, from the report of the developer, deferred by the lead, 2026-12-26; a push of `834156cb` to GitHub that the pre-push hook refused because of this value, 2026-12-28 |
 | [B-286](backlog/B-286.md) | Close the last gaps of the guard rules, and repair a live test that git crashes | bug | open | product | Task 2026-12-24-guard-rules, findings V6-1 to V6-5 of verdict 6 and N23 of the lead, deferred by the lead and approved by the owner, 2026-12-28 |
+| [B-288](backlog/B-288.md) | Make the tests pass on macOS, and check the guard there | tooling | planned | tests | Run 52310391667 of `platforms.yml` on `834156cb`, and the analysis of its log by the lead; owner decision of 2026-12-28 (question 9 of the task 2026-12-28-improve-step-10): a task of its own, after `B-242` |
 
 ### P3
 
