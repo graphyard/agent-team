@@ -63,14 +63,9 @@ func newSecretFixture(t *testing.T) *secretFixture {
 	} {
 		writeFile(t, path, "plain\n")
 	}
-	for name, target := range map[string]string{
+	makeLinks(t, f.links, map[string]string{
 		envProgram: "/proc/self/environ", "login": filepath.Join(config, loginFile), "config": config,
-	} {
-		err := os.Symlink(target, filepath.Join(f.links, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	})
 	f.env = []string{"HOME=" + f.home, configEnv + "=" + config, "PROBE=" + madeUp + "ENV"}
 	return f
 }

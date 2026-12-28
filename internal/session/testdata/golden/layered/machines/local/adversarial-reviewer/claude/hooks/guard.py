@@ -211,13 +211,15 @@ class Parser:
     text loses each continued line before the parser reads the token there, as in
     bash. So it keeps those of a comment and of single quotes, and only those. joined
     holds the place of each one that is gone, and clean the end of the text that has
-    none. plain is true in a substitution that starts with $((, where bash reads no comment. others holds the texts with a continued line that bash reads one more time,
+    none. others holds the texts with a continued line that bash reads one more time,
     without it: a substitution in backquotes, and a text in single quotes, which can be
-    the script of a trap."""
+    the script of a trap.
+
+    no_comments is true in a substitution that starts with $((, where bash reads none."""
 
     def __init__(self, text, commands, scopes, texts):
         self.text, self.pos, self.commands, self.scopes, self.texts = text, 0, commands, scopes, texts
-        self.lists, self.unsure, self.plain = (), False, False
+        self.lists, self.unsure, self.no_comments = (), False, False
         self.joined, self.clean, self.others = [], 0, []
 
     def inner(self, scope):
@@ -270,7 +272,7 @@ class Parser:
             if self.next() in (" ", "\t") or newlines and self.next() == "\n":
                 self.pos += 1
             elif self.next() == "#":
-                if self.plain:
+                if self.no_comments:
                     raise Refusal("parse", "it has a comment behind `$((`, where bash reads none. Write `$( (` with a blank")
                 end = self.text.find("\n", self.pos)
                 if end > 0 and self.text[end - 1] == "\\":
@@ -285,6 +287,10 @@ class Parser:
         if self.at("<(") or self.at(">("):
             return None
         return next((op for op in OPERATORS if self.at(op)), None)
+
+    def at_quote(self):
+        """Report whether a quoted text starts here."""
+        return self.next() in ("'", '"') or self.at("$'") or self.at('$"')
 
     def feed(self, first):
         """Give input to the commands from first on."""
@@ -549,7 +555,7 @@ class Parser:
                 quoted = True
                 self.pos += 2
                 continue
-            elif char in "'\"" or self.at("$'") or self.at('$"'):
+            elif self.at_quote():
                 for text, kind in self.quoted(scope):
                     value.append(text)
                     kinds.append(kind)
@@ -620,10 +626,10 @@ class Parser:
         if self.at("$((") and self.arithmetic(self.pos + 3, scope):
             return True
         if self.at("$("):
-            plain, self.plain = self.plain, self.at("$((")
+            outer, self.no_comments = self.no_comments, self.at("$((")
             self.pos += 2
             self.substitution((")",), scope)
-            self.plain = plain
+            self.no_comments = outer
             return True
         if self.at("${"):
             self.pos += 2
@@ -642,7 +648,7 @@ class Parser:
     def nested(self, scope):
         """Read one quoted text or expansion inside another one. Return False
         when none is here."""
-        if self.next() in ("'", '"') or self.at("$'") or self.at('$"'):
+        if self.at_quote():
             self.quoted(scope)
         elif self.next() == "`":
             self.backquote(scope)
@@ -2636,12 +2642,13 @@ def check_wide(word, path):
     member made. The only glob of path is a last /*."""
     if has_glob(path) and holds_much(real(unquoted(os.path.dirname(path)))):
         raise path_refusal(word, "can name the files of other sessions. Write the names out")
-    for target in {target for file in files(path) for target in taken(file)}:
-        if holds_much(target):
-            raise path_refusal(word, "holds more than your own files. Remove what is in it by name")
-        if repository_at(target) or in_git_folder(target):
-            raise path_refusal(word, "is the top of a repository or a .git, or is in a .git or a bare repository. Remove other "
-                               "files by name")
+    for file in files(path):
+        for target in taken(file):
+            if holds_much(target):
+                raise path_refusal(word, "holds more than your own files. Remove what is in it by name")
+            if repository_at(target) or in_git_folder(target):
+                raise path_refusal(word, "is the top of a repository or a .git, or is in a .git or a bare repository. Remove "
+                                   "other files by name")
 
 
 def entry(path):

@@ -92,38 +92,20 @@ func waysToTheScreen() []string {
 // compoundReaders are the compound commands around a command that reads its input. They
 // write it into a file, or show it.
 func compoundReaders() []string {
-	forms := make([]string, 0, 24)
-	for _, output := range []string{" >>f", ""} {
-		for _, compound := range []string{
-			"{ {c}; }", "({c})", "{ ({c}); }", "{ {c} | cat; }", "if true; then {c}; fi", "if {c}; then :; fi",
-			"for i in 1; do {c}; done", "for ((i = 0; i < 1; i++)); do {c}; done", "while {c}; do break; done",
-			"until {c}; do :; done", "case x in x) {c};; esac",
-		} {
-			forms = append(forms, strings.ReplaceAll(compound, "{c}", "cat"+output))
-		}
-		forms = append(forms, `while read -r l; do echo "$l"`+output+"; done")
-	}
-	return forms
+	return expandAll([]string{
+		"{ cat{o}; }", "(cat{o})", "{ (cat{o}); }", "{ cat{o} | cat; }", "if true; then cat{o}; fi",
+		"if cat{o}; then :; fi", "for i in 1; do cat{o}; done", "for ((i = 0; i < 1; i++)); do cat{o}; done",
+		"while cat{o}; do break; done", "until cat{o}; do :; done", "case x in x) cat{o};; esac",
+		`while read -r l; do echo "$l"{o}; done`,
+	}, "{o}", " >>f", "")
 }
 
 // inputWays gives {d} to each of compoundReaders, in each way but a heredoc.
 func inputWays() []string {
-	return crossReaders([]string{
+	return expandAll([]string{
 		"{d} | {r}", "{r} < <({d})", "{r} 0< <({d})", `{r} <<<"$({d})"`, "{r} <<<`{d}`", "{d} >x; {r} <x",
 		"{ {r}; } < <({d})", "{r} < <({d}) | cat",
-	})
-}
-
-// crossReaders puts each of compoundReaders into each of ways.
-func crossReaders(ways []string) []string {
-	readers := compoundReaders()
-	forms := make([]string, 0, len(ways)*len(readers))
-	for _, way := range ways {
-		for _, reader := range readers {
-			forms = append(forms, strings.ReplaceAll(way, "{r}", reader))
-		}
-	}
-	return forms
+	}, "{r}", compoundReaders()...)
 }
 
 // joinedWays joins each two of waysToTheScreen, and each of them with each
@@ -297,7 +279,7 @@ func TestGuardEnvironmentFormsAgreeWithBash(t *testing.T) {
 func TestGuardCompoundHeredoc(t *testing.T) {
 	t.Parallel()
 	compared := testutil.CountCases(t, 24)
-	calls := crossReaders([]string{"{r} <<E\n$(env)\nE"})
+	calls := expandAll([]string{"{r} <<E\n$(env)\nE"}, "{r}", compoundReaders()...)
 	for i, decision := range manyDecisions(t, calls) {
 		compared()
 		if decision != "heredoc" {

@@ -120,12 +120,7 @@ func programPath(t *testing.T, targets map[string]string, names ...string) strin
 		}
 		targets[name] = path
 	}
-	for name, target := range targets {
-		err := os.Symlink(target, filepath.Join(bin, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	makeLinks(t, bin, targets)
 	return bin
 }
 
