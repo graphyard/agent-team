@@ -29,7 +29,7 @@ None.
 | [B-005](backlog/B-005.md) | Probe whether the launch also needs --no-chrome (probe PB9) | safety | blocked | probe | Owner decision of 2026-12-18, task 2026-12-18-builtin-plugins; `/plugin` in a running member with Claude Code 2.1.351; question of the owner of 2026-12-20, with Claude Code 2.1.353; owner decision of 2026-12-21 to skip PB9 at the restart |
 | [B-007](backlog/B-007.md) | Reserve more env names in the persona env (XDG_*, HOME, TMPDIR) | safety | planned | product | S1 final review (M3, D3); the answers of the owner of 2026-12-25 |
 | [B-008](backlog/B-008.md) | Load no settings.local.json in a member | safety | planned | product | S1 final review (D2); the answers of the owner of 2026-12-25 |
-| [B-014](backlog/B-014.md) | Fix the flaky TestPathWithSpacesAndQuotes (text file busy) | bug | open | tests | Owner decision of 2026-12-15, task 2026-12-15-general-core |
+| [B-014](backlog/B-014.md) | Fix the tests that fail now and then on a busy machine | bug | open | tests | Owner decision of 2026-12-15, task 2026-12-15-general-core; report-developer.md of the task 2026-12-28-checks-repair, "Follow-ups" and "Fix round 2" |
 | [B-018](backlog/B-018.md) | Let build prepare only the tool sources that the members use | bug | planned | product | ADR 0006 (`docs/90-decisions/0006-tool-source-follow-ups.md`), owner decision, 2026-12-11; owner request of 2026-12-23; owner decision LN-1 of 2026-12-23, task 2026-12-23-improve-step-6 (the two lanes) |
 | [B-029](backlog/B-029.md) | Unset the TE_* variables of the user in the launch script | safety | open | product | Core tools plan review (M7), ADR 0002 (`docs/90-decisions/0002-core-tools.md`) |
 | [B-032](backlog/B-032.md) | Let member commands run the pinned codegraph binary | bug | open | codegraph-use | Owner decision D3, 2026-12-16, ADR 0032 (`docs/90-decisions/0032-codegraph-commands-of-members.md`) |
@@ -44,7 +44,7 @@ None.
 | [B-075](backlog/B-075.md) | Probe the settings Edit rules on a project opened through a symlink | safety | open | probe | Member messages fix wave 3 (F), owner decision 2026-12-13 |
 | [B-076](backlog/B-076.md) | Probe the Edit rules on a file system that ignores case (macOS) | safety | blocked | probe | Member messages fix wave 3 (F), owner decision 2026-12-13 |
 | [B-081](backlog/B-081.md) | Give the auto mode a stricter boundary for code that a member runs | safety | planned | S2f | Member messages fix wave 6, owner decision 2026-12-13 |
-| [B-092](backlog/B-092.md) | Make the pre-push hook refuse any uncommitted change | tooling | open | tooling | Task 2026-12-14-commit-check-script, Fix round 1 open question 1, owner decision 2026-12-14; Task 2026-12-15-review-rules-backport, verdict 3 (V3-P2-2), owner decision 2026-12-15; task 2026-12-22-hybrid-ci, verdict 1 (V1-3) |
+| [B-092](backlog/B-092.md) | Make the pre-push hook refuse any uncommitted change | tooling | open | tooling | Task 2026-12-14-commit-check-script, Fix round 1 open question 1, owner decision 2026-12-14; Task 2026-12-15-review-rules-backport, verdict 3 (V3-P2-2), owner decision 2026-12-15; task 2026-12-22-hybrid-ci, verdict 1 (V1-3); report-developer.md of the task 2026-12-28-checks-repair, "Follow-ups" |
 | [B-119](backlog/B-119.md) | Remove old session folders (stop removes, prune proposed) | feature | planned | S2a1 | Owner, 2026-12-16, task 2026-12-16-backport-g1 (S11); owner request of 2026-12-23 (`B-226`) |
 | [B-126](backlog/B-126.md) | Probe the worktree settings deny rules against the worktree steps of the lead | safety | open | probe | Owner decision G2b-19 of 2026-12-16, task 2026-12-16-backport-g2b (open question 2 of the developer report, fix round 1) |
 | [B-127](backlog/B-127.md) | Let the orchestrator prepare the code search index of each task worktree | feature | open | S2b | Owner decision G2b-31 and owner note of 2026-12-16, task 2026-12-16-backport-g2b (probe row N1) |
@@ -92,6 +92,7 @@ None.
 | [B-277](backlog/B-277.md) | Give a library with two @ in its git value one cache folder | bug | open | product | Task 2026-12-26-code-review-defects, finding N1, from the report of the developer, deferred by the lead, 2026-12-26 |
 | [B-286](backlog/B-286.md) | Close the last gaps of the guard rules | bug | open | product | Task 2026-12-24-guard-rules, findings V6-1 to V6-5 of verdict 6 and N23 of the lead, deferred by the lead and approved by the owner, 2026-12-28; owner decision Q5 of 2026-12-28, task 2026-12-28-improve-step-10 (point 6 moves to `B-287`) |
 | [B-288](backlog/B-288.md) | Make the tests pass on macOS, and check the guard there | tooling | planned | tests | Run 52310391667 of `platforms.yml` on `834156cb`, and the analysis of its log by the lead; owner decision of 2026-12-28 (question 9 of the task 2026-12-28-improve-step-10): a task of its own, after `B-242` |
+| [B-289](backlog/B-289.md) | Do not skip the live git tests of the guard for a change that they never tested | tooling | open | tooling | report-developer.md of the task 2026-12-28-checks-repair, "Follow-ups" |
 
 ### P3
 
