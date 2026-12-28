@@ -81,7 +81,12 @@ func writeFile(t *testing.T, path, text string, mode os.FileMode) {
 
 	err := os.MkdirAll(filepath.Dir(path), 0o750)
 	if err == nil {
+		// A process that another test starts now has a copy of each open file until
+		// its exec. The system does not run a program that is open for writing: "text
+		// file busy". So no process starts while the file is open.
+		syscall.ForkLock.RLock()
 		err = os.WriteFile(path, []byte(text), mode)
+		syscall.ForkLock.RUnlock()
 	}
 
 	if err != nil {
