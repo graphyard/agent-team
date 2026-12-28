@@ -187,24 +187,28 @@ func gone(tb testing.TB, w *world, _ *taskclean.Options, _ *taskclean.Hooks) {
 	w.moveAway(tb, w.task)
 }
 
+// socket makes a socket at p. The path that a socket is bound to has at most 107
+// bytes on Linux and 103 on macOS, and TMPDIR alone can be longer. So the bind
+// goes through a link in /tmp to the folder of p.
+func socket(p string) error {
+	fd, err := syscall.Socket(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		return err //nolint:wrapcheck // the test prints it
+	}
+	dir, err := os.MkdirTemp("/tmp", "s")
+	if err != nil {
+		return errors.Join(err, syscall.Close(fd))
+	}
+	link := filepath.Join(dir, "l")
+	return errors.Join(os.Symlink(filepath.Dir(p), link),
+		syscall.Bind(fd, &syscall.SockaddrUnix{Name: filepath.Join(link, filepath.Base(p))}),
+		syscall.Close(fd), os.Remove(link), os.Remove(dir))
+}
+
 // entryRefusals are the refusals for what is in the task folder.
 func entryRefusals() []refusal {
 	const x = taskID + "/outputs/x"
 	pipe := func(p string) error { return syscall.Mkfifo(p, 0o600) }
-	socket := func(p string) error {
-		fd, err := syscall.Socket(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
-		if err != nil {
-			return err //nolint:wrapcheck // the test prints it
-		}
-		// The path of a socket has at most about 100 bytes, so it moves later.
-		dir, err := os.MkdirTemp("", "s")
-		if err != nil {
-			return err //nolint:wrapcheck // the test prints it
-		}
-		short := filepath.Join(dir, "s")
-		return errors.Join(syscall.Bind(fd, &syscall.SockaddrUnix{Name: short}), syscall.Close(fd),
-			os.Rename(short, p), os.Remove(dir))
-	}
 	return []refusal{
 		{"the task folder is a link", []int{6}, taskID + " is a link to " + otherID, placed(taskID, linkTo(otherID))},
 		{"the task folder is a file", []int{6}, taskID + " is a file", placed(taskID, holding("x"))},
@@ -350,6 +354,22 @@ func TestRefusals(t *testing.T) {
 				checkRefused(t, w, &cases[i], opts, h)
 			})
 		}
+	}
+}
+
+// TestSocketAtALongPath checks that the socket of the test cases does not need a
+// short TMPDIR.
+func TestSocketAtALongPath(t *testing.T) {
+	t.Parallel()
+	p := filepath.Join(t.TempDir(), strings.Repeat("d", 200), "x")
+	check(t, os.Mkdir(filepath.Dir(p), 0o750))
+	check(t, socket(p))
+	info, err := os.Lstat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Type() != os.ModeSocket {
+		t.Errorf("the mode is %v, want a socket", info.Mode())
 	}
 }
 
