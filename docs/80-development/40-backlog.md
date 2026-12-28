@@ -90,7 +90,8 @@ None.
 | [B-273](backlog/B-273.md) | Find out how hc reads the header of a template, and write each value so | bug | planned | product | Points 2 and 7 of `B-247` (findings P2-3 and D2 of `docs/10-research/50-reviews-2026-12-24/go-code-review.md`), split off by the lead, 2026-12-26 |
 | [B-274](backlog/B-274.md) | Give the model calls of TokenEconomizer a login in a member | bug | planned | product | Report of the switchgraph team, passed on by the owner, 2026-12-26; confirmed in the state folder of this team. Scope: the owner wants a fix that turns no function off, 2026-12-26. Owner decisions of 2026-12-26: the choice of the service, and the place in the order (task 2026-12-26-improve-step-9) |
 | [B-277](backlog/B-277.md) | Give a library with two @ in its git value one cache folder | bug | open | product | Task 2026-12-26-code-review-defects, finding N1, from the report of the developer, deferred by the lead, 2026-12-26 |
-| [B-278](backlog/B-278.md) | Give the tests of internal/teamcore the same coverage in each run | tooling | open | tests | Task 2026-12-26-code-review-defects, finding N3, from the report of the developer, deferred by the lead, 2026-12-26 |
+| [B-278](backlog/B-278.md) | Give the tests of internal/teamcore the same coverage in each run | tooling | open | tests | Task 2026-12-26-code-review-defects, finding N3, from the report of the developer, deferred by the lead, 2026-12-26; a push of `834156cb` to GitHub that the pre-push hook refused because of this value, 2026-12-28 |
+| [B-286](backlog/B-286.md) | Close the last gaps of the guard rules, and repair a live test that git crashes | bug | open | product | Task 2026-12-24-guard-rules, findings V6-1 to V6-5 of verdict 6 and N23 of the lead, deferred by the lead and approved by the owner, 2026-12-28 |
 
 ### P3
 
@@ -139,6 +140,7 @@ None.
 | [B-281](backlog/B-281.md) | Small findings of the test helpers | bug | open | tests | review-reviewer-2.md of the task 2026-12-26-git-maintenance-tests, R1-6; report-developer-2.md of the same task, section "Fix round 2"; verdict-1-adversarial-reviewer.md of the same task, V1-1 |
 | [B-282](backlog/B-282.md) | Decide which checks of GitHub the public repository uses | decision | decision | owner | Point 3 of `B-267` ("check if the choice that stands on the reason still holds"); owner decision of 2026-12-26, task 2026-12-26-public-repository-texts |
 | [B-283](backlog/B-283.md) | Let the guard tests pass on a very busy machine | bug | open | tests | report-developer.md of the task 2026-12-26-public-repository-texts, "The failed full checks", and finding N5 of the same task; report of the coordinator, 2026-12-26: the first push of the improve step 9 to GitHub failed in the checks of the pre-push hook at a load of about 250, and the second push of the same commit passed |
+| [B-284](backlog/B-284.md) | Say in the ADR index that `0ce57291` stands for older commits | docs | open | docs | Task 2026-12-27-commit-ids, finding V1-1 of the verdict, deferred by the lead and approved by the owner, 2026-12-27 |
 | [B-285](backlog/B-285.md) | Read a command directly behind an assignment with a blank in its index | bug | open | product | Task 2026-12-24-guard-rules, O1 of the report of the developer on fix round 24, deferred by the lead, 2026-12-28 |
 
 ## Done
