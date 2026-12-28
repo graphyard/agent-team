@@ -41,15 +41,24 @@ func runtimeDir() string {
 	return "/run/user/" + strconv.Itoa(os.Getuid())
 }
 
+// systemctl is a command to the manager of the user that has its socket in the folder
+// dir.
+func systemctl(t *testing.T, dir string, args ...string) *exec.Cmd {
+	t.Helper()
+
+	//nolint:gosec // The arguments are of this file, or the name of a unit of the script.
+	cmd := exec.CommandContext(t.Context(), "systemctl", append([]string{"--user"}, args...)...)
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "XDG_RUNTIME_DIR=" + dir}
+
+	return cmd
+}
+
 // userManager returns an error when no manager of the user answers in the folder
 // dir. It does not use the script.
 func userManager(t *testing.T, dir string) error {
 	t.Helper()
 
-	cmd := exec.CommandContext(t.Context(), "systemctl", "--user", "show-environment")
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "XDG_RUNTIME_DIR=" + dir}
-
-	out, err := cmd.CombinedOutput()
+	out, err := systemctl(t, dir, "show-environment").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%w: %w: %s", errNoManager, err, out)
 	}
@@ -118,10 +127,7 @@ func assertNoneLeft(t *testing.T, dir string) {
 		t.Errorf("the scope %s still has processes", group)
 	}
 
-	//nolint:gosec // The name of a unit of the script.
-	show := exec.CommandContext(t.Context(), "systemctl", "--user", "show", "-p", "LoadState", "--value",
-		filepath.Base(group))
-	show.Env = []string{"PATH=" + os.Getenv("PATH"), "XDG_RUNTIME_DIR=" + runtimeDir()}
+	show := systemctl(t, runtimeDir(), "show", "-p", "LoadState", "--value", filepath.Base(group))
 
 	out, err := show.CombinedOutput()
 	if err != nil || string(out) != "not-found\n" {
@@ -354,18 +360,14 @@ func TestBoundedNoScope(t *testing.T) {
 			bin := filepath.Join(cmd.Dir, "bin")
 			cmd.Env = append(cmd.Env, "PATH="+bin)
 
-			writeFile(t, filepath.Join(bin, "systemctl"), "#!/bin/sh\nexit 1\n", 0o700)
+			writeProgram(t, bin, "systemctl", "exit 1")
 
 			if c.systemdRun != "" {
-				writeFile(t, filepath.Join(bin, "systemd-run"), "#!/bin/sh\n"+c.systemdRun+"\n", 0o700)
+				writeProgram(t, bin, "systemd-run", c.systemdRun)
 			}
 
 			for _, name := range []string{"sh", "id", "date", "mktemp", "rm", "env"} {
-				path, err := exec.LookPath(name)
-				if err == nil {
-					err = os.Symlink(path, filepath.Join(bin, name))
-				}
-
+				err := linkProgram(t, bin, name)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -387,52 +389,40 @@ func standIn(t *testing.T, cmd *exec.Cmd, name, code string) {
 	}
 
 	bin := filepath.Join(cmd.Dir, "bin")
-	writeFile(t, filepath.Join(bin, name), "#!/bin/sh\nreal='"+path+"'\n"+code+"\n", 0o700)
+	writeProgram(t, bin, name, "real='"+path+"'\n"+code)
 	cmd.Env = append(cmd.Env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
+// changeArg is the code of a systemd-run that runs the real one with one argument
+// changed. The change is an arm of a case.
+func changeArg(arm string) string {
+	return `n=$#; while [ "$n" -gt 0 ]; do case $1 in ` + arm +
+		`;; *) set -- "$@" "$1";; esac; shift; n=$((n - 1)); done; exec "$real" "$@"`
+}
+
 // TestBoundedWrongScope checks that the command does not run in a scope that has not
-// each limit, which systemd makes when the system cannot set a limit, and not in a
-// scope that is not the one of the script.
+// each limit, which systemd makes when the system cannot set a limit, not in a scope
+// that is not the one of the script, and not without a group of its own.
 func TestBoundedWrongScope(t *testing.T) {
 	t.Parallel()
 	needManager(t)
 
-	// The value infinity is no limit.
-	cases := []struct{ name, change string }{
-		{"no limit on the memory", `MemoryMax=*) set -- "$@" MemoryMax=infinity`},
-		{"no limit on the processes", `TasksMax=*) set -- "$@" TasksMax=infinity`},
-		{"another scope", `--unit=*) set -- "$@" "--unit=bounded-other-$$.scope"`},
-	}
-	compared := countCases(t, 3)
+	const (
+		run   = "systemd-run"
+		mkdir = "mkdir"
+	)
 
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			defer compared()
-
-			cmd := boundedCommand(t, small, "20", "20", "touch", "ran")
-			standIn(t, cmd, "systemd-run", `n=$#; while [ "$n" -gt 0 ]; do case $1 in `+c.change+
-				`;; *) set -- "$@" "$1";; esac; shift; n=$((n - 1)); done; exec "$real" "$@"`)
-
-			assertDidNotRun(t, cmd, 1, noScope+didNotRun)
-		})
-	}
-}
-
-// TestBoundedNoGroup checks that the command does not run when it cannot get a group
-// of its own.
-func TestBoundedNoGroup(t *testing.T) {
-	t.Parallel()
-	needManager(t)
-
-	cases := []struct{ name, mkdir string }{
-		{"no folder", "exit 1"},
+	cases := []struct{ name, program, code string }{
+		// The value infinity is no limit.
+		{"no limit on the memory", run, changeArg(`MemoryMax=*) set -- "$@" MemoryMax=infinity`)},
+		{"no limit on the processes", run, changeArg(`TasksMax=*) set -- "$@" TasksMax=infinity`)},
+		{"another scope", run, changeArg(`--unit=*) set -- "$@" "--unit=bounded-other-$$.scope"`)},
+		{"no folder for the group", mkdir, "exit 1"},
 		// The system refuses to give the memory to the groups below a group that has
 		// a process.
-		{"no memory for the group", `"$real" "$@" && { sleep 600 >/dev/null 2>&1 & }`},
+		{"no memory for the group", mkdir, `"$real" "$@" && { sleep 600 >/dev/null 2>&1 & }`},
 	}
-	compared := countCases(t, 2)
+	compared := countCases(t, 5)
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -440,7 +430,7 @@ func TestBoundedNoGroup(t *testing.T) {
 			defer compared()
 
 			cmd := boundedCommand(t, small, "20", "20", "touch", "ran")
-			standIn(t, cmd, "mkdir", c.mkdir)
+			standIn(t, cmd, c.program, c.code)
 			assertDidNotRun(t, cmd, 1, noScope+didNotRun)
 		})
 	}

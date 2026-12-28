@@ -120,20 +120,18 @@ if [ -n "$(git status --porcelain --untracked-files=all)" ] ||
 	clean_before=no
 fi
 rc_file=$(mktemp)
-live_file=$(mktemp)
-trap 'rm -f "$rc_file" "$live_file"' EXIT
+trap 'rm -f "$rc_file"' EXIT
 
 # live_tests runs the two live git tests of the guard. go test also passes when
 # its pattern matches no test and when a test skips itself, so count the passes.
 live_tests() {
 	echo "pre-push: the push can change internal/claude, so run the live git tests of the guard"
-	clean go test -tags live -count=1 -timeout 30m -v -run '^TestLiveGuardGit(Commands|Forms)$' \
-		./internal/claude >"$live_file" 2>&1 || {
-		cat "$live_file"
-		return 1
-	}
-	cat "$live_file"
-	passes=$(grep -c '^--- PASS: TestLiveGuardGit' "$live_file") || true
+	live_rc=0
+	live_out=$(clean go test -tags live -count=1 -timeout 30m -v \
+		-run '^TestLiveGuardGit(Commands|Forms)$' ./internal/claude 2>&1) || live_rc=$?
+	printf '%s\n' "$live_out"
+	[ "$live_rc" -eq 0 ] || return 1
+	passes=$(printf '%s\n' "$live_out" | grep -c '^--- PASS: TestLiveGuardGit') || true
 	[ "$passes" -eq 2 ] || {
 		echo "pre-push: $passes of the 2 live git tests of the guard ran and passed"
 		return 1
@@ -143,7 +141,9 @@ live_tests() {
 	stamp "HEAD $head at"
 	rc=0
 	clean make --no-print-directory fmt-check lint mdlint modcheck test 2>&1 || rc=$?
-	if [ "$rc" -eq 0 ] && [ "$guard_changed" = yes ]; then
+	# A raised baseline stops the push below, so do not run the slow tests first.
+	if [ "$rc" -eq 0 ] && [ "$guard_changed" = yes ] &&
+		git diff --quiet HEAD -- .coverage-baseline.json; then
 		live_tests || rc=$?
 	fi
 	stamp "exit $rc at"

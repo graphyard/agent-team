@@ -543,7 +543,8 @@ a commit that passed them, and does not run them again for that commit.
   - `go test` passes when its pattern matches no test, and when a test skips itself.
     So the hook also stops the push unless the two tests passed.
 - If `make test` raised the baseline, the hook stops the push and tells you to
-  commit `.coverage-baseline.json`. The hook does not stage files.
+  commit `.coverage-baseline.json`. The hook does not stage files. It does not run
+  the live git tests first, because the next push runs each check again.
 - The hook does not run `govulncheck`, because its result depends on a remote
   database and not on the change.
 - If a check fails, the hook stops the push and shows the findings.

@@ -5,6 +5,7 @@ package tools_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -92,6 +93,30 @@ func writeFile(t *testing.T, path, text string, mode os.FileMode) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// writeProgram writes a program of shell code into the folder bin.
+func writeProgram(t *testing.T, bin, name, code string) {
+	t.Helper()
+	writeFile(t, filepath.Join(bin, name), "#!/bin/sh\n"+code+"\n", 0o700)
+}
+
+// linkProgram puts a program of the system into the folder bin. It returns an error
+// when the system does not have the program.
+func linkProgram(t *testing.T, bin, name string) error {
+	t.Helper()
+
+	path, err := exec.LookPath(name)
+	if err != nil {
+		return fmt.Errorf("the system has no %s: %w", name, err)
+	}
+
+	err = os.Symlink(path, filepath.Join(bin, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return nil
 }
 
 func TestCleanEnv(t *testing.T) {
@@ -849,7 +874,7 @@ func TestPrePushHookRunsInCleanEnv(t *testing.T) {
 	t.Parallel()
 
 	f := newHookFixture(t)
-	f.fake(t, "go", liveOutput)
+	f.fake(t, "go", onLiveRun(liveOutput))
 
 	got := f.hook(t)
 	if got.status != 0 || !strings.Contains(got.out, "recorded the tested note") {
@@ -870,10 +895,7 @@ func TestPrePushHookRunsInCleanEnv(t *testing.T) {
 	compared := 0
 
 	for _, record := range slices.Concat(made, readRecords(t, f.goCalls)) {
-		got := []string{record["GOFLAGS"], record["MAKEFLAGS"], record["CI"], record["GOENV"], record["GOWORK"]}
-		if !slices.Equal(got, []string{"", "", "", off, off}) {
-			t.Errorf("%s: GOFLAGS, MAKEFLAGS, CI, GOENV and GOWORK are %q", record["call"], got)
-		}
+		assertCleanEnv(t, record)
 
 		compared++
 	}
@@ -882,6 +904,16 @@ func TestPrePushHookRunsInCleanEnv(t *testing.T) {
 	// upstream, and go env for the line of the note.
 	if compared != 4 {
 		t.Errorf("compared %d calls, want 4", compared)
+	}
+}
+
+// assertCleanEnv fails t unless the recorded call got the environment of clean.
+func assertCleanEnv(t *testing.T, record map[string]string) {
+	t.Helper()
+
+	got := []string{record["GOFLAGS"], record["MAKEFLAGS"], record["CI"], record["GOENV"], record["GOWORK"]}
+	if !slices.Equal(got, []string{"", "", "", off, off}) {
+		t.Errorf("%s: GOFLAGS, MAKEFLAGS, CI, GOENV and GOWORK are %q", record["call"], got)
 	}
 }
 

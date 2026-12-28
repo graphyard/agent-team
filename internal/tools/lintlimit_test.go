@@ -50,21 +50,16 @@ func newLintRun(t *testing.T, linter string) lintRun {
 // program writes a program of the PATH.
 func (r lintRun) program(t *testing.T, name, code string) {
 	t.Helper()
-	writeFile(t, filepath.Join(r.dir, "bin", name), "#!/bin/sh\n"+code+"\n", 0o700)
+	writeProgram(t, filepath.Join(r.dir, "bin"), name, code)
 }
 
 // link puts a program of the system on the PATH.
 func (r lintRun) link(t *testing.T, name string) {
 	t.Helper()
 
-	path, err := exec.LookPath(name)
+	err := linkProgram(t, filepath.Join(r.dir, "bin"), name)
 	if err != nil {
-		t.Skipf("the system has no %s: %v", name, err)
-	}
-
-	err = os.Symlink(path, filepath.Join(r.dir, "bin", name))
-	if err != nil {
-		t.Fatal(err)
+		t.Skip(err)
 	}
 }
 

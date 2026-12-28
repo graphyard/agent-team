@@ -16,11 +16,17 @@ const (
 	liveCall = `go test -tags live -count=1 -timeout 30m -v -run ^TestLiveGuardGit(Commands|Forms)$ ./internal/claude`
 
 	// liveOutput is the code of the fake go for a run in which the two tests pass.
-	liveOutput = `[ "$target" = env ] || printf -- '--- PASS: TestLiveGuardGit%s (0.01s)\n' Commands Forms`
+	liveOutput = `printf -- '--- PASS: TestLiveGuardGit%s (0.01s)\n' Commands Forms`
 
 	origin     = "origin"
 	mainBranch = "main"
 )
+
+// onLiveRun is the code of the fake go that runs code for the live tests, and not for
+// the go env of the hook.
+func onLiveRun(code string) string {
+	return `[ "$target" = env ] || { ` + code + `; }`
+}
 
 // newPushFixture is a hook fixture with a remote that has its main branch and the
 // branch old.
@@ -36,7 +42,7 @@ func newPushFixture(t *testing.T) *fixture {
 
 	f.script = filepath.Join(f.root, "push")
 	writeFile(t, f.script, "exec git push \"$@\"\n", 0o600)
-	f.fake(t, "go", liveOutput)
+	f.fake(t, "go", onLiveRun(liveOutput))
 
 	remote := filepath.Join(f.root, "remote.git")
 	f.git(t, "init", "-q", "--bare", "-b", mainBranch, remote)
@@ -159,7 +165,7 @@ func TestPrePushHookRunsLiveGuardTests(t *testing.T) {
 }
 
 // assertLive fails t unless the hook ran the tests one time, and then the live tests
-// when live is their call. The live tests get the clean environment, and the hook leaves no
+// when live is their call. Each run gets the clean environment, and the hook leaves no
 // temporary file.
 func (f *fixture) assertLive(t *testing.T, live string) {
 	t.Helper()
@@ -174,9 +180,7 @@ func (f *fixture) assertLive(t *testing.T, live string) {
 	}
 
 	for _, record := range readRecords(t, f.calls) {
-		if record["GOFLAGS"] != "" || record["GOENV"] != off {
-			t.Errorf("%s: GOFLAGS is %q and GOENV %q", record["call"], record["GOFLAGS"], record["GOENV"])
-		}
+		assertCleanEnv(t, record)
 	}
 
 	left, err := filepath.Glob(filepath.Join(f.tmp, "tmp.*"))
@@ -246,20 +250,36 @@ func TestPrePushHookSkipsLiveGuardTests(t *testing.T) {
 }
 
 // TestPrePushHookStopsBeforeLiveGuardTests checks that the live tests do not run when
-// an earlier check failed.
+// the push already has to stop.
 func TestPrePushHookStopsBeforeLiveGuardTests(t *testing.T) {
 	t.Parallel()
 
-	f := newPushFixture(t)
-	f.fake(t, fakeMake, `[ "$target" != test ] || exit 3`)
-	f.commitFile(t, guardFile)
+	const baseline = ".coverage-baseline.json"
 
-	got := f.check(t, f.repo, origin, mainBranch)
-	if got.status == 0 || !strings.Contains(got.out, "the checks failed") {
-		t.Errorf("exit %d, want a stop:\n%s", got.status, got.out)
+	cases := []struct{ name, code, want string }{
+		{"a check failed", `[ "$target" != test ] || exit 3`, "the checks failed"},
+		{"the coverage went up", `[ "$target" != test ] || echo up >>` + baseline, "coverage baseline raised"},
 	}
+	compared := countCases(t, 2)
 
-	f.assertLive(t, "")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			f := newPushFixture(t)
+			f.fake(t, fakeMake, tc.code)
+			f.commitFile(t, baseline)
+			f.commitFile(t, guardFile)
+
+			got := f.check(t, f.repo, origin, mainBranch)
+			if got.status == 0 || !strings.Contains(got.out, tc.want) {
+				t.Errorf("exit %d, want a stop with %q:\n%s", got.status, tc.want, got.out)
+			}
+
+			f.assertLive(t, "")
+		})
+	}
 }
 
 // TestPrePushHookStopsForLiveGuardTests checks that the hook stops the push unless
@@ -267,20 +287,14 @@ func TestPrePushHookStopsBeforeLiveGuardTests(t *testing.T) {
 func TestPrePushHookStopsForLiveGuardTests(t *testing.T) {
 	t.Parallel()
 
-	const one = `[ "$target" = env ] || echo '--- PASS: TestLiveGuardGitCommands (0.01s)'; `
+	const one = `echo '--- PASS: TestLiveGuardGitCommands (0.01s)'`
 
 	cases := []struct{ name, code, want string }{
-		{"a test fails", liveOutput + `; [ "$target" = env ] || { echo "seeded failure"; exit 1; }`, "seeded failure"},
+		{"a test fails", liveOutput + `; echo "seeded failure"; exit 1`, "seeded failure"},
 		{"one test ran", one, "1 of the 2 live git tests"},
-		{
-			"a test was skipped", one + `[ "$target" = env ] || echo '--- SKIP: TestLiveGuardGitForms (0.01s)'`,
-			"1 of the 2",
-		},
-		{"no test ran", `[ "$target" = env ] || echo "testing: warning: no tests to run"`, "0 of the 2"},
-		{
-			"only cases passed",
-			one + `[ "$target" = env ] || echo '    --- PASS: TestLiveGuardGitForms/add (0.01s)'`, "1 of the 2",
-		},
+		{"a test was skipped", one + `; echo '--- SKIP: TestLiveGuardGitForms (0.01s)'`, "1 of the 2"},
+		{"no test ran", `echo "testing: warning: no tests to run"`, "0 of the 2"},
+		{"only cases passed", one + `; echo '    --- PASS: TestLiveGuardGitForms/add (0.01s)'`, "1 of the 2"},
 	}
 	compared := countCases(t, 5)
 
@@ -290,7 +304,7 @@ func TestPrePushHookStopsForLiveGuardTests(t *testing.T) {
 			defer compared()
 
 			f := newPushFixture(t)
-			f.fake(t, "go", tc.code)
+			f.fake(t, "go", onLiveRun(tc.code))
 			f.commitFile(t, guardFile)
 
 			before := f.git(t, "ls-remote", origin)
