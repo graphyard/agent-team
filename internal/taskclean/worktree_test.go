@@ -362,7 +362,7 @@ func TestListedFileMustBeIgnored(t *testing.T) {
 		listedPatterns(t, "../../.agent-team/project.yaml"), listedPatterns(t, "../../docs/20-config-generator.md"),
 		[]string{"coverage*", "*.md", "*.codegraph/"},
 	)
-	compared := testutil.CountCases(t, 2*9)
+	compared := testutil.CountCases(t, 2*10)
 	for n, pattern := range patterns {
 		// A file that the pattern names: "bin/" gives bin/made.
 		file := strings.ReplaceAll(strings.TrimPrefix(pattern, "/"), "*", "x")
@@ -391,6 +391,20 @@ func TestListedFileMustBeIgnored(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestPythonCacheInASubfolder uses the list and the .gitignore of this
+// repository: a probe that loads a Python file of a subfolder leaves a cache
+// there.
+func TestPythonCacheInASubfolder(t *testing.T) {
+	t.Parallel()
+	tc := treeCase{extra: map[string]string{
+		projectFile: text(t, "../../"+projectFile), gitIgnore: text(t, "../../"+gitIgnore),
+	}, make: func(tb testing.TB, w *world) {
+		tb.Helper()
+		put(tb, w.tree("src/sub/__pycache__/guard.cpython-314.pyc"), "cache\n")
+	}}
+	runTree(t, &tc, nil, branchRef)
 }
 
 // TestLateChangeInAWorktree changes a file of the commit right before its
