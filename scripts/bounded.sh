@@ -155,7 +155,6 @@ fi
 
 peak=unknown tasks=unknown memory_kills=unknown process_hits=unknown left=unknown
 while read -r key value; do
-	[ -n "$value" ] || continue
 	case $key in
 	memory) peak=$value ;;
 	processes) tasks=$value ;;
@@ -180,11 +179,13 @@ fi
 case $memory_kills in
 0 | unknown)
 	say "the limit on the memory was reached $memory_kills times, the limit on the processes $process_hits times"
+	say "processes left behind and killed: $left"
 	;;
 *)
+	# No number of the processes left: a killed process can still be there for a
+	# moment.
 	say "the limit on the memory, $memory, was reached, and each process of the command was killed"
 	say "the limit on the processes was reached $process_hits times"
 	;;
 esac
-say "processes left behind and killed: $left"
 exit "$code"

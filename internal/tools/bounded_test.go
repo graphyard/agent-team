@@ -149,6 +149,10 @@ func boundedCases() []boundedCase {
 		noHits   = `bounded: the limit on the memory was reached 0 times, the limit on the processes 0 times` + "\n"
 		noneLeft = "bounded: processes left behind and killed: 0\n"
 		plain    = numbers + noHits + noneLeft
+
+		noNumbers = "peak of the memory: unknown, peak of the processes: unknown\n" +
+			"bounded: the limit on the memory was reached unknown times, the limit on the processes unknown times\n" +
+			"bounded: processes left behind and killed: unknown\n"
 	)
 
 	return []boundedCase{
@@ -174,14 +178,15 @@ func boundedCases() []boundedCase {
 			"memory", small, "50", "60", "sleep 600 & python3 -c 'x = bytearray(256 * 1024 * 1024)'; exit 9", 137,
 			"(Killed\n)?bounded: exit 137, " + numbers +
 				"bounded: the limit on the memory, 64M, was reached, and each process of the command was killed\n" +
-				"bounded: the limit on the processes was reached 0 times\n" + noneLeft,
+				"bounded: the limit on the processes was reached 0 times\n",
 		},
 		{
-			"no numbers", enough, "50", "60", "kill -KILL $PPID; exec sleep 600", 137,
-			"(Killed\n)?bounded: exit 137, peak of the memory: unknown, peak of the processes: unknown\n" +
-				"bounded: the limit on the memory was reached unknown times, " +
-				"the limit on the processes unknown times\n" +
-				"bounded: processes left behind and killed: unknown\n",
+			"no part that reports", enough, "50", "60", "kill -KILL $PPID; exec sleep 600", 137,
+			"(Killed\n)?bounded: exit 137, " + noNumbers,
+		},
+		{
+			"no report", enough, "50", "60", "chmod 400 tmp.*; exit 4", 4,
+			".*Permission denied\nbounded: exit 4, " + noNumbers,
 		},
 		{
 			"time", enough, "50", "1", "trap '' TERM; sleep 600 & while :; do sleep 600; done", 143,
@@ -206,7 +211,7 @@ func TestBounded(t *testing.T) {
 	t.Parallel()
 	needManager(t)
 
-	compared := countCases(t, 11)
+	compared := countCases(t, 12)
 
 	for _, c := range boundedCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -386,28 +391,29 @@ func standIn(t *testing.T, cmd *exec.Cmd, name, code string) {
 	cmd.Env = append(cmd.Env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
-// TestBoundedMissingLimit checks that the command does not run in a scope that has
-// not each limit. systemd makes such a scope when the system cannot set a limit.
-func TestBoundedMissingLimit(t *testing.T) {
+// TestBoundedWrongScope checks that the command does not run in a scope that has not
+// each limit, which systemd makes when the system cannot set a limit, and not in a
+// scope that is not the one of the script.
+func TestBoundedWrongScope(t *testing.T) {
 	t.Parallel()
 	needManager(t)
 
-	cases := []struct{ name, drop string }{
-		{"memory", "MemoryMax=*"},
-		{"processes", "TasksMax=*"},
+	// The value infinity is no limit.
+	cases := []struct{ name, change string }{
+		{"no limit on the memory", `MemoryMax=*) set -- "$@" MemoryMax=infinity`},
+		{"no limit on the processes", `TasksMax=*) set -- "$@" TasksMax=infinity`},
+		{"another scope", `--unit=*) set -- "$@" "--unit=bounded-other-$$.scope"`},
 	}
-	compared := countCases(t, 2)
+	compared := countCases(t, 3)
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 
-			// The value infinity is a scope with no limit.
 			cmd := boundedCommand(t, small, "20", "20", "touch", "ran")
-			standIn(t, cmd, "systemd-run", `n=$#; while [ "$n" -gt 0 ]; do case $1 in `+c.drop+
-				`) set -- "$@" "${1%%=*}=infinity";; *) set -- "$@" "$1";; esac; `+
-				`shift; n=$((n - 1)); done; exec "$real" "$@"`)
+			standIn(t, cmd, "systemd-run", `n=$#; while [ "$n" -gt 0 ]; do case $1 in `+c.change+
+				`;; *) set -- "$@" "$1";; esac; shift; n=$((n - 1)); done; exec "$real" "$@"`)
 
 			assertDidNotRun(t, cmd, 1, noScope+didNotRun)
 		})

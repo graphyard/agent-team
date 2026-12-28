@@ -816,8 +816,9 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     reached, and the number of processes that were left. The part of the script that
     reads the numbers is outside the group of the command, so it reports after a kill
     by the memory limit too. It says that this limit was reached only when the kernel
-    killed a process. A number that it did not read is `unknown`, for example after
-    the time limit.
+    killed a process, and then gives no number of the processes left, because a
+    killed process can still be there for a moment. A number that it did not read is
+    `unknown`, for example after the time limit.
   - It exits with the code of the command. A run that systemd ended has the code of
     the signal, 137 or 143. The code is 2 with the usage for wrong arguments. It is 1
     when there is no scope with these limits and no group for the command, for example
