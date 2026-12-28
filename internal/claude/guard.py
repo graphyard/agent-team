@@ -125,6 +125,8 @@ class Command:
 INDEX = re.compile(r"\w*\[(?![@*]\]|\d+\])[^\]]*\]?.*=", re.S)
 PLACE = re.compile(r"[!#]?\w+(?:\[(?![@*]\]|\d+\])|:(?![-=?+]|\s*\d+(?::\d+)?\}))|!\w+(?!\w|\[|[*@]\})|.*@P\}", re.S)
 CALCULATES = ("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-v")
+# The words of [[ ]] with an operand behind them: ! and the operators with one operand.
+UNARY = re.compile("!|-[abcdefghknoprstuvwxzGLNORS]")
 CONTINUED = "\\\n"
 # A text in which each continued line is one for bash: it has no start of a comment or of single quotes, and no other
 # escape.
@@ -556,7 +558,7 @@ class Parser:
     def nested(self, scope):
         """Read one quoted text or expansion inside another one. Return False
         when none is here."""
-        if self.next() in ("'", '"'):
+        if self.next() in ("'", '"') or self.at("$'") or self.at('$"'):
             self.quoted(scope)
         elif self.next() == "`":
             self.backquote(scope)
@@ -644,25 +646,28 @@ class Parser:
             self.pos += 1
 
     def condition(self, scope):
-        """Read [[ ]], whose operators are not commands or redirections."""
-        before = ""
+        """Read [[ ]], whose operators are not commands or redirections. operand is true when the
+        next word is an operand, also when it looks like an operator."""
+        operand = True
         while True:
             self.skip(newlines=True)
             if not self.next():
                 raise unreadable("[[ is open")
-            if before in ("=~", "==", "=", "!="):
-                self.pattern(scope, before == "=~")
-                before = ""
-                continue
-            if self.operator():
-                self.pos += len(self.operator())
+            op = self.operator()
+            if op:
+                self.pos += len(op)
+                operand = True
                 continue
             word = self.word(scope)
-            if word.keyword() == "]]":
+            keyword = word.keyword()
+            if keyword == "]]":
                 return
             if word.value in CALCULATES:
                 self.unsure = True
-            before = word.value
+            if not operand and keyword in ("=~", "==", "=", "!="):
+                self.skip(newlines=True)
+                self.pattern(scope, keyword == "=~")
+            operand = not operand or bool(UNARY.fullmatch(keyword or ""))
 
     def case(self, scope):
         self.skip()

@@ -2104,9 +2104,11 @@ substitutions `$( )`, backquotes, `<( )` and `>( )`; arithmetic `$(( ))` and
 assignments and shell keywords and finds the program. It reads each
 substitution as a command too, also inside double quotes, where `\"` in backquotes is a
 quote. It refuses `${ command; }` and `${| command; }`, which bash 5.3 runs in the same
-shell, as `parse`, because nothing needs them. In the pattern behind `=~`, `==`, `=` and
-`!=` of `[[ ]]`, a `#` starts no comment, as in `[[ $l =~ ^(#|$) ]]`. `$'...'` ends at a NUL
-character. `TestGuardReadsFormsAsBash` has these forms, and
+shell, as `parse`, because nothing needs them. The operator of a test in `[[ ]]` is its
+second word, and a word behind a unary operator such as `-f` or `-n` is its operand, so the
+`=` of `[[ -f = ]]` is no operator. In the pattern behind `=~`, `==`, `=` and `!=`, a `#`
+starts no comment, as in `[[ $l =~ ^(#|$) ]]`. `$'...'` ends at a NUL character, and
+`$'\''` is a whole quote in each place, also in a pattern and in `${ }`. `TestGuardReadsFormsAsBash` has these forms, and
 `TestGuardRandomCallsAgreeWithBash` crosses random parts of calls: bash says which
 programs each call runs, and the guard refuses a call when it refuses one of them alone.
 
