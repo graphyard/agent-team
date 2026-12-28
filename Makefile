@@ -40,13 +40,16 @@ mdlint: $(MDLINT)
 	git -c core.quotePath=false ls-files -z --cached --others --exclude-standard -- '*.md' | \
 		xargs -0 printf ':%s\0' | xargs -0 $(MDLINT)
 
-# ./... does not enter the nested tools module, so lint it separately.
-# deadcode checks the core module only. -test makes a function that only a
-# test calls count as used. The tags are those of the lint run, so a function
-# that only a live test or the source checks call counts as used too.
+# The seconds that the linter has for its wait for another golangci-lint run and
+# for its two runs together.
+LINT_LIMIT := 900
+
+# ./... does not enter the nested tools module, so the script lints it
+# separately. deadcode checks the core module only. -test makes a function that
+# only a test calls count as used. The tags are those of the lint run, so a
+# function that only a live test or the source checks call counts as used too.
 lint: $(LINT) $(DEADCODE)
-	$(LINT) run ./...
-	cd internal/tools && ../../$(LINT) run --config ../../.golangci.yml ./...
+	sh scripts/lint.sh $(LINT) $(LINT_LIMIT)
 	sh scripts/deadcode-check.sh $(DEADCODE) -test -tags $(LINT_TAGS) ./...
 
 # fmt walks all directories, including the nested tools module.

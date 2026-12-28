@@ -4,6 +4,9 @@ version: "2"
 run:
   # Lint the live tests and the source checks too.
   build-tags: [live, sourcescheck]
+  # Wait for the golangci-lint run of another project, and do not fail after 5
+  # seconds. The wait has no limit, so scripts/lint.sh sets one.
+  allow-serial-runners: true
 
 linters:
   default: all

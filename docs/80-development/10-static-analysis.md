@@ -284,6 +284,24 @@ a commit that passed them, and does not run them again for that commit.
 - **Formatters**: `gofumpt` and `goimports`. Imports of the module itself are in a
   separate group.
 - **Output**: no limit on the number of issues for each linter. No baseline.
+- **Another run on the same computer.** golangci-lint holds a lock in the
+  temporary folder, `golangci-lint.lock`, so only one run works at a time. With
+  `run.allow-serial-runners: true`, a run waits for the lock. Without it, a run
+  fails after 5 seconds with "parallel golangci-lint is running", for a reason
+  that is not in the change.
+  - The wait of golangci-lint has no limit, and `run.timeout` starts only after
+    it. So `scripts/lint.sh`, which `make lint` runs, gives the wait and the two
+    runs of the linter 900 seconds together (`LINT_LIMIT` in the `Makefile`).
+    `TestLintConfigCatchesSeededViolations` has 5 minutes, because `go test` ends
+    a package after 10. At the limit the check fails and names this section.
+  - `scripts/lint.sh` needs `timeout`, which macOS does not have. Without it, the
+    linter runs with no limit, and the script says so.
+  - **When a check fails at the limit**, look which run holds the lock:
+    `ps -eo pid,etime,args | grep -E '[g]olangci-lint|[a]gent-team-lint'`. When the
+    other run works, wait for its end and run the check again. When it hangs, tell
+    its owner. In a team, a member tells the lead, and the lead asks the user. Stop
+    only a run that you started. Do not remove the lock file: a new run then makes
+    another file, and two runs work at the same time.
 
 ### 4. Module checks
 
@@ -598,7 +616,7 @@ sh scripts/check-commit.sh <commit>
 |---|---|
 | `make tools` | Build the custom lint binary and `bin/deadcode`, and install `markdownlint-cli2` with `npm ci`. |
 | `make fmt` | Format the code. |
-| `make lint` | Run golangci-lint with NilAway, then `deadcode` on the core module. |
+| `make lint` | Run golangci-lint with NilAway on both modules, in the [limit of its time](#3-lint-configuration-golangciyml), then `deadcode` on the core module. |
 | `make mdlint` | Run `markdownlint-cli2` on all Markdown files. |
 | `make modcheck` | Run the module checks. |
 | `make test` | Run the tests with race detection, shuffle, and coverage, then the coverage ratchet and the function coverage check. |

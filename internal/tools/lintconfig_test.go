@@ -4,12 +4,27 @@
 package tools_test
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
 	"os/exec"
 	"testing"
+	"time"
 )
 
-const lintBinary = "../../bin/agent-team-lint"
+const (
+	lintBinary = "../../bin/agent-team-lint"
+
+	// lintLimit is the time for the wait for another golangci-lint run and the
+	// run of the test together. go test ends the package after 10 minutes, with
+	// no word on the lock.
+	lintLimit = 5 * time.Minute
+)
+
+var errLintLimit = errors.New("the linter did not end")
 
 // lintReport is the part of the golangci-lint JSON output that the test reads.
 type lintReport struct {
@@ -20,22 +35,50 @@ type lintIssue struct {
 	FromLinter string `json:"FromLinter"` //nolint:tagliatelle // golangci-lint writes this key in PascalCase.
 }
 
-func TestLintConfigCatchesSeededViolations(t *testing.T) {
-	t.Parallel()
+// lintViolations runs the linter on testdata/violations and returns its report.
+// The error has the error output of the linter. env is added to the environment.
+func lintViolations(t *testing.T, limit time.Duration, env ...string) ([]byte, error) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), limit)
+	defer cancel()
 
 	// make test builds the lint binary first.
 	//nolint:gosec // The binary is the fixed path of the lint build.
-	cmd := exec.CommandContext(t.Context(), requireBinary(t, lintBinary), "run",
+	cmd := exec.CommandContext(ctx, requireBinary(t, lintBinary), "run",
 		"--config", "../../.golangci.yml",
 		"--issues-exit-code", "0",
 		"--output.json.path", "stdout",
 		"--output.text.path", "stderr",
 		"--show-stats=false",
 		"./testdata/violations/...")
+	cmd.Env = append(os.Environ(), env...)
+	// A child of the linter can hold the output open after the limit.
+	cmd.WaitDelay = time.Second
+
+	var stderr bytes.Buffer
+
+	cmd.Stderr = &stderr
 
 	out, err := cmd.Output()
+
+	switch {
+	case ctx.Err() != nil:
+		return nil, fmt.Errorf("%w in %v. Another golangci-lint run can hold the lock: see %s\n%s",
+			errLintLimit, limit, waitHelp, stderr.String())
+	case err != nil:
+		return nil, fmt.Errorf("run the linter: %w\n%s%s", err, out, stderr.String())
+	default:
+		return out, nil
+	}
+}
+
+func TestLintConfigCatchesSeededViolations(t *testing.T) {
+	t.Parallel()
+
+	out, err := lintViolations(t, lintLimit)
 	if err != nil {
-		t.Fatalf("lint run failed: %v\n%s", err, out)
+		t.Fatal(err)
 	}
 
 	var report lintReport
