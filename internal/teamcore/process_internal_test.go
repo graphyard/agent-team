@@ -5,13 +5,63 @@ package teamcore
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/testutil"
 )
+
+// TestProcessesEndDuringTheRead ends a core after the read of its arguments and
+// before the read of its environment. The tests that read the real /proc meet
+// this order only in some runs. The file with the arguments is a pipe, which
+// holds the read there.
+func TestProcessesEndDuringTheRead(t *testing.T) {
+	t.Parallel()
+	const ends, stays = 7, 8
+	proc := t.TempDir()
+	args := []string{"/usr/bin/" + progCore, roleServe}
+	writeProcess(proc, ends, args, nil)
+	writeProcess(proc, stays, args, nil)
+	folder := filepath.Join(proc, strconv.Itoa(ends))
+	pipe := filepath.Join(folder, "cmdline")
+	// The status names this user, so only the missing environment tells that the
+	// process is gone, and not that this user cannot read it.
+	status := fmt.Appendf(nil, "Uid:\t%d\n", os.Getuid())
+	err := errors.Join(os.Remove(pipe), syscall.Mkfifo(pipe, filePerm),
+		os.WriteFile(filepath.Join(folder, "status"), status, filePerm))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		found []Process
+		err   error
+	}
+	done := make(chan result)
+	go func() {
+		found, scanErr := Processes(proc)
+		done <- result{found, scanErr}
+	}()
+	// The open waits until the scan opens the pipe.
+	f, err := os.OpenFile(pipe, os.O_WRONLY, 0) //nolint:gosec // G304: a file of the test.
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString(strings.Join(args, "\x00") + "\x00")
+	err = errors.Join(err, os.Remove(filepath.Join(folder, "environ")), f.Close())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := <-done
+	if got.err != nil || len(got.found) != 1 || got.found[0].PID != stays {
+		t.Errorf("Processes = %v, %v; want only the process %d", got.found, got.err, stays)
+	}
+}
 
 // TestParent reads the proc file with the parent of a process.
 func TestParent(t *testing.T) {
