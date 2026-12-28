@@ -139,6 +139,7 @@ None.
 | [B-281](backlog/B-281.md) | Small findings of the test helpers | bug | open | tests | review-reviewer-2.md of the task 2026-12-26-git-maintenance-tests, R1-6; report-developer-2.md of the same task, section "Fix round 2"; verdict-1-adversarial-reviewer.md of the same task, V1-1 |
 | [B-282](backlog/B-282.md) | Decide which checks of GitHub the public repository uses | decision | decision | owner | Point 3 of `B-267` ("check if the choice that stands on the reason still holds"); owner decision of 2026-12-26, task 2026-12-26-public-repository-texts |
 | [B-283](backlog/B-283.md) | Let the guard tests pass on a very busy machine | bug | open | tests | report-developer.md of the task 2026-12-26-public-repository-texts, "The failed full checks", and finding N5 of the same task; report of the coordinator, 2026-12-26: the first push of the improve step 9 to GitHub failed in the checks of the pre-push hook at a load of about 250, and the second push of the same commit passed |
+| [B-285](backlog/B-285.md) | Read a command directly behind an assignment with a blank in its index | bug | open | product | Task 2026-12-24-guard-rules, O1 of the report of the developer on fix round 24, deferred by the lead, 2026-12-28 |
 
 ## Done
 
