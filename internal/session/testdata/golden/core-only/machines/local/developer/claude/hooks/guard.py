@@ -215,7 +215,7 @@ class Parser:
     without it: a substitution in backquotes, and a text in single quotes, which can be
     the script of a trap.
 
-    no_comments is true in a substitution that starts with $((, where bash reads none."""
+    no_comments is true in a substitution that starts with ((, where bash reads none."""
 
     def __init__(self, text, commands, scopes, texts):
         self.text, self.pos, self.commands, self.scopes, self.texts = text, 0, commands, scopes, texts
@@ -273,7 +273,7 @@ class Parser:
                 self.pos += 1
             elif self.next() == "#":
                 if self.no_comments:
-                    raise Refusal("parse", "it has a comment behind `$((`, where bash reads none. Write `$( (` with a blank")
+                    raise Refusal("parse", "it has a comment behind `((`, where bash reads none. Write `( (` with a blank")
                 end = self.text.find("\n", self.pos)
                 if end > 0 and self.text[end - 1] == "\\":
                     raise Refusal("parse", "a comment ends in a backslash, so the next line looks like a part of it, and in "
@@ -308,6 +308,14 @@ class Parser:
         first = len(self.commands)
         (parser or self).read_list(ends, self.inner(scope))
         self.hide(first)
+
+    def parenthesized(self, scope, no_comments):
+        """Read a substitution whose first two characters are here, up to its )."""
+        outer = self.no_comments
+        self.pos += 2
+        self.no_comments = no_comments or self.next() == "("
+        self.substitution((")",), scope)
+        self.no_comments = outer
 
     def read_list(self, ends, scope):
         """Read the commands of a list up to one of ends, and return it. None is
@@ -542,8 +550,7 @@ class Parser:
             here = self.pos
             char = self.next()
             if char in "<>" and self.text.startswith("(", self.pos + 1):
-                self.pos += 2
-                self.substitution((")",), scope)
+                self.parenthesized(scope, self.no_comments)
             elif char == "(" and arrays and ASSIGNMENT_WORD.fullmatch("".join(kinds)):
                 self.pos += 1
                 self.array(scope)
@@ -626,10 +633,7 @@ class Parser:
         if self.at("$((") and self.arithmetic(self.pos + 3, scope):
             return True
         if self.at("$("):
-            outer, self.no_comments = self.no_comments, self.at("$((")
-            self.pos += 2
-            self.substitution((")",), scope)
-            self.no_comments = outer
+            self.parenthesized(scope, False)
             return True
         if self.at("${"):
             self.pos += 2
