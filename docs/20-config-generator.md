@@ -2104,13 +2104,17 @@ substitutions `$( )`, backquotes, `<( )` and `>( )`; arithmetic `$(( ))` and
 assignments and shell keywords and finds the program. It reads each
 substitution as a command too, also inside double quotes, where `\"` in backquotes is a
 quote. It refuses `${ command; }` and `${| command; }`, which bash 5.3 runs in the same
-shell, as `parse`, because nothing needs them. The operator of a test in `[[ ]]` is its
+shell, as `parse`, because nothing needs them. It refuses `$[ ]` as `parse` too: this is
+an old form of arithmetic that the manual of bash calls deprecated, `$(( ))` does the same,
+and a second reader for it costs more. The operator of a test in `[[ ]]` is its
 second word, and a word behind a unary operator such as `-f` or `-n` is its operand, so the
 `=` of `[[ -f = ]]` is no operator. In the pattern behind `=~`, `==`, `=` and `!=`, a `#`
 starts no comment, as in `[[ $l =~ ^(#|$) ]]`. `$'...'` ends at a NUL character, and
 `$'\''` is a whole quote in each place, also in a pattern and in `${ }`. `TestGuardReadsFormsAsBash` has these forms, and
 `TestGuardRandomCallsAgreeWithBash` crosses random parts of calls: bash says which
 programs each call runs, and the guard refuses a call when it refuses one of them alone.
+`TestGuardHiddenCommand` puts a refused command behind a random text. When bash can read
+a command there, the guard sees it, or refuses the text.
 
 A backslash at the end of a line continues the line before the guard reads a word,
 so a split name such as `$TR\` and `EE` is one name. It continues no line in a

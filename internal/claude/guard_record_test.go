@@ -351,6 +351,8 @@ developer | rm -r /tmp/x/a} | '/tmp/x/a}' has the character } with no quotes
 developer | rm -r /tmp/x/a? | '/tmp/x/a?' has a wildcard that is no last ~/*~
 developer | rm -r /tmp/x/[ab] | '/tmp/x/[ab]' has a wildcard
 developer | rm -r /tmp/x/*/a | '/tmp/x/*/a' has a wildcard
+developer | : $[1+1] | do not use ~$[ ]~, an old form of arithmetic. Write ~$(( ))~
+developer | echo "$[1+1]" | Write ~$(( ))~
 developer | rm -r /tmp/x/$'a' | has a text in ~$'...'~ or ~$"..."~, which bash changes
 developer | rm -r /tmp/x/$"a" | has a text in ~$'...'~ or ~$"..."~, which bash changes
 developer | D=/tmp/x; rm -r "$D$D" | '$D$D' has a variable or a substitution that is not one
@@ -404,7 +406,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "{above}", filepath.Dir(f.work), "~", "`").Replace
-	compared := testutil.CountCases(t, 52)
+	compared := testutil.CountCases(t, 54)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))

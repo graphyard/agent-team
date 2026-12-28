@@ -1,0 +1,341 @@
+# The parts of the calls of TestGuardHiddenCommand, one on each line. %N is a line end, %T a
+# tab, %R a carriage return, %B a blank at the end of a line, and %H a # at its start.
+#
+# frames: texts of bash, one or more for each construct that the parser of the guard reads. Up
+#   to three pieces come in the place of each X.
+# pieces: pieces of the syntax of bash.
+# ends: harmless texts that can close what the guard left open.
+== frames
+X X X
+X%NX%NX
+X; X
+X & X
+X | X
+X |& X
+X && X || X
+(X)
+{ X; }
+{ X%N}
+( (X) X)
+((X); X)
+[[ X X X ]]
+[[ X X ]]
+[[ X ]]
+[[ a == X ]]
+[[ a =~ X ]]
+[[ X && X ]]
+[[ X = X ]]
+[[ X -eq X ]]
+[[ ( X ) || X ]]
+[[ ! X X ]]
+[[ X%NX ]]
+[[ -f X && X = X ]]
+[[ a == @(X|X) ]]
+[[ a =~ (X)X ]]
+[[ X ]] >f
+[[ a < X ]]
+[[ a > X && X ]]
+[ X X X ]
+test X
+case X in X) X;; esac
+case a in (X) : ;& X) : ;; esac
+case a in X|X) X;; X) X;& esac
+case X%Nin%NX) X%Nesac
+: ${aX}
+: ${a#X}
+: ${a:-X}
+: "${a%X}"
+: "${a:-X}"
+: "${a/X/X}"
+: ${a//X/X}
+: ${a[X]}
+: ${a:X:X}
+: ${#aX}
+: ${a^^X}
+: ${a@X}
+: "${a+'X'}"
+: ${a+"X"}
+: ${a+$'X'}
+: "${a#'X'}"
+echo ${a:-$(X)}
+: $(X)
+: "$(X)"
+: $(X `X` X)
+: $(# X%NX)
+: $(case a in X) X;; esac)
+: "$(case a in (X) X;; esac)"
+a=$(X) X
+: `X`
+: "`X`"
+: `X \`X\` X`
+: "X`X`X"
+: `# X%NX`
+: <(X) >(X)
+$((X); X)
+((X))
+((X)) || X
+: $((X))
+: "$((X))"
+: $(( X ? X : X ))
+: $((X) X)
+: $[X]
+: "$[X]"
+for ((X;X;X)); do :; done
+for ((X;;)) { X; }
+a=X
+a=(X X)
+a=(X%NX)
+a=([X]=X)
+a+=(X)
+a[X]=1
+a[X]+=X
+x=X :
+declare a=X
+local a=(X)
+export a=X
+f() { X; }
+f() ( X )
+f() [[ X ]]
+f () X
+function f { X; } >X
+function X { :; }
+cat <<E%NX%NE
+cat <<'E'%NX%NE
+cat <<-E%N%TX%NE
+: <<<X
+: <<<'X'X
+: >X
+: X>X<X
+: &>X X
+echo {X}>f
+{ X; } <X >X
+for a in X; do :; done
+for X in a; do :; done
+for a; do X; done
+for a in b%Ndo X%Ndone
+while X; do X; done <X
+until X; do X; done
+select a in X; do break; done
+if X; then X; fi
+if X; then :; elif X; then :; else X; fi
+coproc X
+coproc a { X; }
+time X
+time -p X
+! X
+! X | X
+: X # X
+: # X%NX
+: X#X
+: 'X' X
+: "X" X
+: $'X' X
+: $"X" X
+: 'X'"X"$'X'X
+: "X'X"'X'
+: X$X
+: \X
+: X\%NX
+: {X,X}
+: @(X|X)
+eval X
+trap X EXIT
+let X
+exec X
+== pieces
+a
+b
+e
+é
+E
+3
+-
+--
+-p
++
+.
+,
+/
+%
+^
+~
+:
+%T
+%R
+%N
+=
+==
+!=
+=~
++=
+<
+>
+>>
+>|
+<&
+&>f
+>f
+2>&1
+{x}>
+<<E
+<<<
+<(
+>(
+-f
+-n
+-v
+-o
+-a
+-eq
+-gt
+!
+[[
+]]
+]]%B
+[[ a
+[
+]
+]]]
+[^
+[!
+[[:
+:]]
+((
+))
+((a
+(
+)
+{
+}
+}'
+&&
+||
+;
+|
+|&
+&
+;;
+;&
+;;&
+%H
+\#
+%Ha
+a#
+'
+"
+`
+\
+\\
+\%N
+\'
+\"
+\`
+\$(
+\%B
+\(
+\)
+$
+$(
+${
+$((
+$[
+$'
+$"
+$'\
+$'\''
+$'a\'b'
+'a b'
+"a b"
+$)
+$#
+$$
+$!
+$a
+${a}
+${#a}
+${a#
+${a%
+${a/
+${a:-
+${!a
+${a@P}
+x=1
+a=
+a=(
+a[
+b]=
+a[1]
+@(
++(
+!(
+?(
+%(
+=~ (
+= (
+*
+?
+{a,b}
+case
+in
+esac
+for
+do
+done
+if
+then
+elif
+else
+fi
+while
+until
+select
+function
+f()
+time
+coproc
+echo
+true
+test
+declare
+let
+== ends
+:
+[[ a ]]
+echo ]]
+echo \'
+echo \' ]]
+echo '"'
+echo '"' ]]
+echo "'"
+echo ')'
+echo '))' ]]
+echo '}'
+echo '`'
+[[ a ]] # it's ]]
+[[ $c == \' ]]
+echo ')' esac
+echo done fi esac ]] }
+(:)
+((1))
+E
+%H ' " ` ) }
+echo ') ]]'
+echo '} ]]'
+echo ']' ']]' ]]
+echo ']' ']]' '}' ')' '))'
+echo "'" '"' '`'
+: ) ]] }
+: `:`
+%H '
+%H "
+%H `
+echo ]
+}
+)
+: # )
+: ;; esac
+X) :; esac
+echo $'\''
+[[ a == b ]]
+fi
+done

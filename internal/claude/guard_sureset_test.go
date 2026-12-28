@@ -53,7 +53,7 @@ func joinShape(commands []string) []string {
 	for _, command := range commands[1:] {
 		longer := make([]string, 0, 6*len(texts))
 		for _, text := range texts {
-			for _, operator := range []string{"; ", "\n", " && ", " || ", " | ", " & "} {
+			for _, operator := range []string{"; ", "\n", andThen, " || ", " | ", inBackground} {
 				longer = append(longer, text+operator+command)
 			}
 		}
@@ -238,7 +238,7 @@ func changeForms() []string {
 // otherChanges are the ways to change a variable with no builtin.
 func otherChanges() []string {
 	return []string{
-		"(( {w}=0 ))", ": $(( {w}=0 ))", ": $[ {w}=0 ]", "[[ {w}=0 -eq 1 ]]", "[[ -v x[{w}=0] ]]",
+		"(( {w}=0 ))", ": $(( {w}=0 ))", "[[ {w}=0 -eq 1 ]]", "[[ -v x[{w}=0] ]]",
 		": ${x[{w}=0]}", ": ${N:{w}=0}", "x[{w}=0]=1", "x=([{w}=0]=1)", "exec {{w}}>/dev/null", ": {{w}}>/dev/null",
 		"for {w} in a; do :; done", "coproc {w} { :; }", "{w}=0", "{w}+=0", "for (( {w}=0; 0; )); do :; done",
 		"select {w} in a; do :; done <<<x", "{w}[0]=0",
@@ -363,7 +363,7 @@ func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
 			}
 		}
 	}
-	checkSet(t, setCount{calls: 24781, lost: 22591, passes: 84, needless: 1105}, commands, forms)
+	checkSet(t, setCount{calls: 24737, lost: 22557, passes: 84, needless: 1105}, commands, forms)
 }
 
 // TestGuardKeepsSureVariable puts calls that change no variable of the delete
@@ -470,7 +470,7 @@ func TestGuardContinuedLinesAgreeWithBash(t *testing.T) {
 				"T="+values[2]+"; TREE="+values[3]+"; rec ", "")
 		}
 	}
-	checkSet(t, setCount{calls: 2995, lost: 2539, passes: 84, needless: 260}, commands, forms)
+	checkSet(t, setCount{calls: 2968, lost: 2512, passes: 84, needless: 260}, commands, forms)
 }
 
 // splitOperators returns calls with one continued line inside an operator or the
@@ -480,7 +480,7 @@ func splitOperators() []string {
 		"true &^& true", "true &^>/dev/null", "false |^| true", "true |^& true", "case a in a) true;^; esac",
 		"case a in a) true;^& b) true;; esac", "true <^<<x", "true <^&0", "true <^>/dev/null", "true <^(true)",
 		"true >^>/dev/null", "true >^&1", "true >^|/dev/null", "true >^(true)", "(^(true))", "true $^(true)",
-		"true $^{Y}", "true $^[1]", "true $^'a'", `true $^"a"`, "true 2^>/dev/null", "true 10^>/dev/null",
+		"true $^{Y}", "true $^'a'", `true $^"a"`, "true 2^>/dev/null", "true 10^>/dev/null",
 		"true 0^</dev/null",
 	}
 	for i, call := range calls {
@@ -511,8 +511,8 @@ func TestGuardRefusesHardContinuedLines(t *testing.T) {
 	// No operator and no expansion is split.
 	add(pass, "{set}; true &&"+continued+"{rm}", "{set}; true a"+continued+">/dev/null; {rm}",
 		"{set}; true $(true a"+continued+" b); {rm}", continued+"2>/dev/null true; {set}; {rm}")
-	if len(want) != 32 {
-		t.Fatalf("%d calls, want 32", len(want))
+	if len(want) != 31 {
+		t.Fatalf("%d calls, want 31", len(want))
 	}
 	for i, decision := range manyDecisions(t, commands) {
 		if decision != want[commands[i]] {

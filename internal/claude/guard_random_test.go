@@ -23,6 +23,12 @@ const (
 // is also judged with an r in its place (excused).
 const lostMark = "\x01"
 
+// Two of the operators between commands.
+const (
+	andThen      = " && "
+	inBackground = " & "
+)
+
 // callMaker makes random calls of parts, the sections of guard-random-parts.txt.
 // Only the numbers of dice decide, so a seed gives the same calls on each system.
 type callMaker struct {
@@ -34,7 +40,7 @@ func (m *callMaker) pick(from []string) string { return from[m.dice.IntN(len(fro
 
 // list returns some commands with operators, and sometimes a comment, between them.
 func (m *callMaker) list(depth int) string {
-	operators := []string{"; ", "\n", " && ", " || ", " | ", " & ", ";", "&&", "||", "|", "&"}
+	operators := []string{"; ", "\n", andThen, " || ", " | ", inBackground, ";", "&&", "||", "|", "&"}
 	comments := []string{
 		"# c\n", "# c\\\n", "#\\\n", "# it's\n", "# \"\n", "# `\n", "# $(\n", "# c\\\\\n", "# )\n", "# }\\\n",
 	}

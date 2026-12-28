@@ -132,7 +132,7 @@ CONTINUED = "\\\n"
 # escape.
 JOINABLE = re.compile(r"(?:[^'#\\]+|\\\n)*")
 # An operator, or the start of an expansion, from its first character on.
-OPERATOR_PAIR = re.compile(r"&[&>]|\|[|&]|;[;&]|<[<&>(]|>[>&|(]|\(\(|\$[({\['\"]|\d[<>]")
+OPERATOR_PAIR = re.compile(r"&[&>]|\|[|&]|;[;&]|<[<&>(]|>[>&|(]|\(\(|\$[({'\"]|\d[<>]")
 
 
 class Parser:
@@ -548,7 +548,7 @@ class Parser:
             self.braces(scope)
             return True
         if self.at("$["):
-            self.unsure = True
+            raise Refusal("parse", "do not use `$[ ]`, an old form of arithmetic. Write `$(( ))`")
         name = PARAMETER.match(self.text, self.pos + 1)
         if not name:
             return False

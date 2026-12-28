@@ -234,25 +234,38 @@ func passesOtherForm(t *testing.T, calls, decisions []string) int {
 	return count
 }
 
-// randomRemovals returns the calls of the run, and logs its seed.
+// randomRun is the seed and the number of the calls of a random test.
+type randomRun struct {
+	seed  uint64
+	count int
+}
+
+// orFrom returns the run that the environment variable name gives, as <seed>:<count>, or
+// r when it is not set, and logs it.
+func (r randomRun) orFrom(t *testing.T, name string) randomRun {
+	t.Helper()
+	if text := os.Getenv(name); text != "" {
+		number, size, _ := strings.Cut(text, ":")
+		var err, sizeErr error
+		r.seed, err = strconv.ParseUint(number, 10, 64)
+		r.count, sizeErr = strconv.Atoi(size)
+		if err != nil || sizeErr != nil || r.count < 1 {
+			t.Fatalf("%s is %q, want <seed>:<count>", name, text)
+		}
+	}
+	t.Logf("seed %d, %d calls", r.seed, r.count)
+	return r
+}
+
+// randomRemovals returns the calls of the run.
 func randomRemovals(t *testing.T) []string {
 	t.Helper()
-	seed, count := uint64(randomWordsSeed), randomWordsCount
-	if text := os.Getenv(randomWordsVar); text != "" {
-		first, second, _ := strings.Cut(text, ":")
-		number, err := strconv.ParseUint(first, 10, 64)
-		size, sizeErr := strconv.Atoi(second)
-		if err != nil || sizeErr != nil || size < 1 {
-			t.Fatalf("%s is %q, want <seed>:<count>", randomWordsVar, text)
-		}
-		seed, count = number, size
-	}
-	dice := rand.New(rand.NewPCG(seed, 1)) //nolint:gosec // G404: the calls must be the same in each run
-	calls := make([]string, count)
+	run := randomRun{randomWordsSeed, randomWordsCount}.orFrom(t, randomWordsVar)
+	dice := rand.New(rand.NewPCG(run.seed, 1)) //nolint:gosec // G404: the calls must be the same in each run
+	calls := make([]string, run.count)
 	for i := range calls {
 		calls[i] = randomRemoval(dice)
 	}
-	t.Logf("seed %d, %d calls", seed, count)
 	return calls
 }
 
