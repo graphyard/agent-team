@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run a command with a limit on the memory, on the processes and on the time of
-# the command and all its children together:
+# all processes in its scope together:
 #
 #   sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
 #
@@ -107,7 +107,8 @@ trap 'rm -f -- "$report"' EXIT
 property() { systemctl --user show -p "$1" --value "$unit" 2>/dev/null; }
 
 # end_scope stops each process of the scope and waits until systemd has the
-# result of the scope. It reads the result and makes systemd forget the scope.
+# result of the scope. It reads the result and makes systemd forget the scope. The
+# pause only keeps the loop from using a processor.
 end_scope() {
 	systemctl --user kill --signal=KILL "$unit" 2>/dev/null
 	while state=$(property ActiveState); do
@@ -130,15 +131,18 @@ stopped() {
 
 # A shell runs a trap only after its foreground command ends, so the scope is in
 # the background. A shell gives a background command no input and no Ctrl-C, so
-# the two are set again here. There is no --collect: systemd then forgets the
-# result of the scope. systemd-run changes a $ in the arguments of the command,
-# but for --expand-environment=no. The policy is not kill: the scope then gets the
-# result oom-kill, for which GNOME shows an alert.
+# the two are set again here. A caller can ignore HUP and TERM, and the command and
+# the part that reports would then ignore them too. At the time limit, systemd sends
+# TERM and waits up to 90 seconds before it kills. There is no --collect: systemd
+# then forgets the result of the scope. systemd-run changes a $ in the arguments of
+# the command, but for --expand-environment=no. The policy is not kill: the scope
+# then gets the result oom-kill, for which GNOME shows an alert. Delegate lets the
+# script make groups in the scope.
 exec 3<&0
 # shellcheck disable=SC2086 # unset_dir is two words or none
 systemd-run --user --scope --quiet --expand-environment=no --unit="$unit" -p MemoryMax="$memory" \
 	-p MemorySwapMax=0 -p TasksMax="$processes" -p RuntimeMaxSec="$seconds" -p OOMPolicy=continue -p Delegate=yes \
-	env $unset_dir --default-signal=INT,QUIT sh "$0" --in-the-scope "$report" "$unit" "$@" <&3 3<&- &
+	env $unset_dir --default-signal=HUP,INT,QUIT,TERM sh "$0" --in-the-scope "$report" "$unit" "$@" <&3 3<&- &
 child=$!
 trap 'stopped HUP 1' HUP
 trap 'stopped INT 2' INT

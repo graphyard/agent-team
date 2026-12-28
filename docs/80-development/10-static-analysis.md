@@ -809,9 +809,11 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
   command opens a name as Perl's two-argument `open` reads it, so it is run only
   on the fixed names of the test.
 - `bounded.sh` runs a command with a limit on the memory, on the number of
-  processes and on the time of the command and all its children together, for
+  processes and on the time of all processes in its scope together, for
   example `sh scripts/bounded.sh 4G 400 600 <command>`. The memory is a number of
-  bytes, or a number with `K`, `M`, `G` or `T`.
+  bytes, or a number with `K`, `M`, `G` or `T`. The number of processes is 2 or
+  more, because the shell that reports is one process of the scope: with 1, the
+  command cannot start.
   [Section 13.8 of the process page](50-process-feedback.md#138-the-briefs-of-the-lead)
   says when a member uses it. The reason is a probe with no limit, which probably
   stopped the whole team on 2026-12-28. `ulimit -v` is no way to do this, because it
@@ -821,13 +823,25 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     each process of that group (`memory.oom.group`). When the time limit is reached,
     systemd ends each process of the scope. The limit on the processes kills
     nothing: a new process then does not start.
+  - The command gets no swap (`MemorySwapMax=0`). With swap, the kernel can move the
+    memory of the command there, and the command passes its limit with no kill. This
+    is how the memory limit of a control group works. Nobody tried it here.
+  - A command that starts a scope of its own, also with this script, is outside the
+    limits of the outer run. The limits of the inner run still hold. For example,
+    `make check` in this script runs `TestBounded`, which starts more scopes.
   - The scope has the policy `OOMPolicy=continue`. With `kill`, systemd gives the
     scope the result `oom-kill`, and GNOME shows an alert for it. Each `make test`
     reaches the memory limit one time, so each run on such a desktop would alert.
     With `continue` alone, the kernel kills only one process, and the rest of the
     command goes on. So the command has its own group.
   - At the end, and after `HUP`, `INT` or `TERM` to the script, it kills each
-    process that is left in the scope.
+    process that is left in the scope. After a `KILL` of the script, nothing does
+    that, and the scope ends at its time limit. systemd then still lists the failed
+    scope, and the file of the report stays in the temporary folder. The same can
+    happen to an inner run when the outer run ends.
+  - A caller can ignore `HUP`, `INT`, `QUIT` or `TERM`, as `nohup` does with `HUP`.
+    The script sets the four back for the command. With `TERM` ignored, a run would
+    end up to 90 seconds after its time limit, because systemd waits before it kills.
   - It prints the peak of the memory and of the processes, how often a limit was
     reached, and the number of processes that were left. The part of the script that
     reads the numbers is outside the group of the command, so it reports after a kill

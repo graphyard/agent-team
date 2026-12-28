@@ -171,8 +171,9 @@ func boundedCases() []boundedCase {
 		{"input", enough, "50", "60", "cat", 0, "the input\nbounded: exit 0, " + plain},
 		// A shell cannot trap a signal that it got as ignored.
 		{
-			"signals are not ignored", enough, "50", "60", "trap 'echo int' INT; kill -INT $$", 0,
-			"int\nbounded: exit 0, " + plain,
+			"signals are not ignored", enough, "50", "60",
+			`for s in HUP INT QUIT TERM; do trap "echo $s" $s; kill -$s $$; done`, 0,
+			"HUP\nINT\nQUIT\nTERM\nbounded: exit 0, " + plain,
 		},
 		{
 			"the clean environment stays clean", enough, "50", "60", `echo "[${XDG_RUNTIME_DIR-}]"`, 0,
@@ -194,6 +195,8 @@ func boundedCases() []boundedCase {
 			"no report", enough, "50", "60", "chmod 400 tmp.*; exit 4", 4,
 			".*Permission denied\nbounded: exit 4, " + noNumbers,
 		},
+		// The part that reports ends with TERM. If it ignored TERM, systemd would wait
+		// 90 seconds and then kill it, which gives 137.
 		{
 			"time", enough, "50", "1", "trap '' TERM; sleep 600 & while :; do sleep 600; done", 143,
 			"(Terminated\n)?bounded: exit 143, " + killed +
@@ -212,7 +215,8 @@ func boundedCases() []boundedCase {
 	}
 }
 
-// TestBounded runs the script with a real scope.
+// TestBounded runs the script with a real scope. Its caller ignores the signals, as
+// nohup and a shell do for a command in the background.
 func TestBounded(t *testing.T) {
 	t.Parallel()
 	needManager(t)
@@ -225,6 +229,7 @@ func TestBounded(t *testing.T) {
 			defer compared()
 
 			cmd := boundedCommand(t, c.memory, c.processes, c.seconds, "/bin/dash", "-c", noteGroup+c.code)
+			cmd.Args = append([]string{"sh", "-c", `trap '' HUP INT QUIT TERM; exec "$0" "$@"`}, cmd.Args...)
 			cmd.Stdin = strings.NewReader("the input\n")
 			// The script makes systemd forget the scope, so keep its result before.
 			standIn(t, cmd, "systemctl", `case "$*" in *reset-failed*) `+
