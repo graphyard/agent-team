@@ -41,7 +41,8 @@ mdlint: $(MDLINT)
 		xargs -0 printf ':%s\0' | xargs -0 $(MDLINT)
 
 # The seconds that the linter has for its wait for another golangci-lint run and
-# for its two runs together.
+# for its two runs together. The reason for the number is in
+# docs/80-development/10-static-analysis.md, section 3.
 LINT_LIMIT := 900
 
 # ./... does not enter the nested tools module, so the script lints it

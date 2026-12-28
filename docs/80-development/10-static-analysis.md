@@ -60,7 +60,7 @@ safety.
 
 | Place | What runs | Blocks |
 |---|---|---|
-| `make check` (on demand) | All local checks | Nothing. It reports. |
+| `make check` (on demand) | The checks of the pre-push hook but the [live git tests](#8-pre-push-hook), and `govulncheck` | Nothing. It reports. |
 | [Commit check](#9-commit-check) (on demand) | Tool build, tests with the coverage ratchet, Markdown lint and `agent-team validate`, on one commit in a new checkout | Nothing. It reports. |
 | Pre-push hook | Format check, lint, Markdown lint, module checks, tests with the coverage ratchet. For a change of the guard, also its [live git tests](#8-pre-push-hook) | The push. **The hook is the enforced gate.** |
 | CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks | Nothing. CI is advisory: `main` requires no status check. A failed run shows on the commit. |
@@ -294,6 +294,10 @@ a commit that passed them, and does not run them again for that commit.
     runs of the linter 900 seconds together (`LINT_LIMIT` in the `Makefile`).
     `TestLintConfigCatchesSeededViolations` has 5 minutes, because `go test` ends
     a package after 10. At the limit the check fails and names this section.
+  - The 900 seconds are for the wait for one whole run of another project and then for
+    the own run, both on a busy computer. They leave much room: on 2026-12-28, one
+    `make lint` took 17 seconds with empty caches and 5 seconds with full ones, at a
+    load of about 20 on a computer with 24 processors.
   - `scripts/lint.sh` needs `timeout`, which macOS does not have. Without it, the
     linter runs with no limit, and the script says so.
   - **When a check fails at the limit**, look which run holds the lock:
