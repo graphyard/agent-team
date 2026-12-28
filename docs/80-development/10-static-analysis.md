@@ -799,26 +799,36 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
   The reason is a probe with no limit, which probably
   stopped the whole team on 2026-12-28. `ulimit -v` is no way to do this, because it
   counts for each process and not for the group.
-  - The command runs in a scope of the user manager of systemd. systemd kills each
-    process of the scope when the memory limit is reached, and ends each one when
-    the time limit is reached. The limit on the processes kills nothing: a new
-    process then does not start.
+  - The command runs in a scope of the user manager of systemd, in a group of its
+    own below the scope. When the scope reaches the memory limit, the kernel kills
+    each process of that group (`memory.oom.group`). When the time limit is reached,
+    systemd ends each process of the scope. The limit on the processes kills
+    nothing: a new process then does not start.
+  - The scope has the policy `OOMPolicy=continue`. With `kill`, systemd gives the
+    scope the result `oom-kill`, and GNOME shows an alert for it. Each `make test`
+    reaches the memory limit one time, so each run on such a desktop would alert.
+    With `continue` alone, the kernel kills only one process, and the rest of the
+    command goes on. So the command has its own group.
   - At the end, and after `HUP`, `INT` or `TERM` to the script, it kills each
     process that is left in the scope.
   - It prints the peak of the memory and of the processes, how often a limit was
-    reached, and the number of processes that were left. After a kill it names the
-    limit, and a number that is gone is `unknown`.
+    reached, and the number of processes that were left. The part of the script that
+    reads the numbers is outside the group of the command, so it reports after a kill
+    by the memory limit too. It says that this limit was reached only when the kernel
+    killed a process. A number that it did not read is `unknown`, for example after
+    the time limit.
   - It exits with the code of the command. A run that systemd ended has the code of
     the signal, 137 or 143. The code is 2 with the usage for wrong arguments. It is 1
-    when there is no scope with these limits, for example with no `systemd-run` or no
-    user manager. The command then does not run, because a run with no limit is what
-    the script must prevent. So the script does not work on macOS.
+    when there is no scope with these limits and no group for the command, for example
+    with no `systemd-run` or no user manager. The command then does not run, because a
+    run with no limit is what the script must prevent. So the script does not work on
+    macOS.
   - It does not use `--collect` of `systemd-run`. systemd then forgets the scope
-    after a kill, and nothing can name the limit. The script removes the failed
-    scope itself.
+    after the time limit, and nothing can name that limit. The script removes the
+    failed scope itself.
   - The numbers have limits of their own. A command can end with 137 or 143 for
     another reason, so read the text and not only the code. The peak of the
-    processes includes the shell that starts the command.
+    processes includes the shell that reports.
   - `bounded_test.go` of `internal/tools` reaches each limit, and looks for processes
     in the group itself. It skips the cases with a scope only on a system with no
     user manager.

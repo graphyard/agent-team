@@ -12,8 +12,9 @@
 # design is in docs/80-development/10-static-analysis.md, section 14.
 set -u
 
-# The part in the scope. It reads the numbers with the read of the shell, because
-# a scope at its limit can start no process.
+# The part in the scope. It stays outside the group of the command, so that it can
+# report after a kill. It reads the numbers with the read of the shell, because a
+# scope at its limit can start no process.
 if [ "${1-}" = --in-the-scope ]; then
 	report=$2 unit=$3
 	shift 3
@@ -41,22 +42,30 @@ if [ "${1-}" = --in-the-scope ]; then
 		number "$file"
 		case $value in unknown | max) exit 1 ;; esac
 	done
-	echo started >"$report"
-	"$@"
+	# The command gets a group of its own, and the kernel kills the whole group at
+	# the limit of the scope.
+	{
+		mkdir "$group/report" "$group/command" && echo $$ >"$group/report/cgroup.procs" &&
+			echo +memory >"$group/cgroup.subtree_control" && echo 1 >"$group/command/memory.oom.group"
+	} 2>/dev/null || exit 1
+	# shellcheck disable=SC2016 # the inner shell expands it
+	sh -c 'echo $$ >"$1/cgroup.procs" && echo started >"$2" && shift 2 && exec "$@"' \
+		sh "$group/command" "$report" "$@"
 	code=$?
 	{
 		number memory.peak
 		echo "memory $value"
 		number pids.peak
 		echo "processes $value"
-		number memory.events max
-		echo "memory_hits $value"
+		# The key max also counts when the kernel could free memory.
+		number memory.events oom_kill
+		echo "memory_kills $value"
 		number pids.events max
 		echo "process_hits $value"
 		left=0
-		while read -r pid; do
-			[ "$pid" = $$ ] || left=$((left + 1))
-		done <"$group/cgroup.procs"
+		while read -r _; do
+			left=$((left + 1))
+		done <"$group/command/cgroup.procs"
 		echo "left $left"
 	} >>"$report"
 	exit "$code"
@@ -123,11 +132,12 @@ stopped() {
 # the background. A shell gives a background command no input and no Ctrl-C, so
 # the two are set again here. There is no --collect: systemd then forgets the
 # result of the scope. systemd-run changes a $ in the arguments of the command,
-# but for --expand-environment=no.
+# but for --expand-environment=no. The policy is not kill: the scope then gets the
+# result oom-kill, for which GNOME shows an alert.
 exec 3<&0
 # shellcheck disable=SC2086 # unset_dir is two words or none
 systemd-run --user --scope --quiet --expand-environment=no --unit="$unit" -p MemoryMax="$memory" \
-	-p MemorySwapMax=0 -p TasksMax="$processes" -p RuntimeMaxSec="$seconds" -p OOMPolicy=kill \
+	-p MemorySwapMax=0 -p TasksMax="$processes" -p RuntimeMaxSec="$seconds" -p OOMPolicy=continue -p Delegate=yes \
 	env $unset_dir --default-signal=INT,QUIT sh "$0" --in-the-scope "$report" "$unit" "$@" <&3 3<&- &
 child=$!
 trap 'stopped HUP 1' HUP
@@ -143,31 +153,38 @@ if [ ! -s "$report" ]; then
 	exit 1
 fi
 
-peak=unknown tasks=unknown memory_hits=unknown process_hits=unknown left=unknown
+peak=unknown tasks=unknown memory_kills=unknown process_hits=unknown left=unknown
 while read -r key value; do
+	[ -n "$value" ] || continue
 	case $key in
 	memory) peak=$value ;;
 	processes) tasks=$value ;;
-	memory_hits) memory_hits=$value ;;
+	memory_kills) memory_kills=$value ;;
 	process_hits) process_hits=$value ;;
 	left) left=$value ;;
 	esac
 done <"$report"
 
-# After a kill the files of the scope are gone, and only systemd has numbers.
-[ "$peak" != unknown ] || peak=$last_peak
+# The time limit ends the part in the scope too. Then only systemd has a number.
+[ "$result" != timeout ] || peak=$last_peak
 
 case $peak in
 '' | *[!0-9]* | 18446744073709551615) peak=unknown ;;
 *) peak="$((peak / 1048576)) MB" ;;
 esac
 say "exit $code, peak of the memory: $peak, peak of the processes: $tasks"
-case $result in
-oom-kill) say "the limit on the memory, $memory, was reached, and each process was killed" ;;
-timeout) say "the limit on the time, $seconds seconds, was reached, and each process was killed" ;;
+if [ "$result" = timeout ]; then
+	say "the limit on the time, $seconds seconds, was reached, and each process was killed"
+	exit "$code"
+fi
+case $memory_kills in
+0 | unknown)
+	say "the limit on the memory was reached $memory_kills times, the limit on the processes $process_hits times"
+	;;
 *)
-	say "the limit on the memory was reached $memory_hits times, the limit on the processes $process_hits times"
-	say "processes left behind and killed: $left"
+	say "the limit on the memory, $memory, was reached, and each process of the command was killed"
+	say "the limit on the processes was reached $process_hits times"
 	;;
 esac
+say "processes left behind and killed: $left"
 exit "$code"

@@ -106,13 +106,16 @@ func boundedCommand(t *testing.T, args ...string) *exec.Cmd {
 func assertNoneLeft(t *testing.T, dir string) {
 	t.Helper()
 
-	group := strings.TrimSpace(readText(t, filepath.Join(dir, "group")))
-	if !strings.HasSuffix(group, ".scope") || !strings.Contains(group, "/bounded-") {
-		t.Fatalf("the command ran in the group %q, want a scope of the script", group)
+	noted := strings.TrimSpace(readText(t, filepath.Join(dir, "group")))
+
+	group, below := strings.CutSuffix(noted, "/command")
+	if !below || !strings.HasSuffix(group, ".scope") || !strings.Contains(group, "/bounded-") {
+		t.Fatalf("the command ran in the group %q, want its group in a scope of the script", noted)
 	}
 
-	if left := readText(t, "/sys/fs/cgroup"+group+"/cgroup.procs"); left != "" {
-		t.Errorf("the scope %s still has the processes %q", group, left)
+	// The scope has groups below it, and populated counts their processes too.
+	if left := readText(t, "/sys/fs/cgroup"+group+"/cgroup.events"); strings.Contains(left, "populated 1") {
+		t.Errorf("the scope %s still has processes", group)
 	}
 
 	//nolint:gosec // The name of a unit of the script.
@@ -166,9 +169,19 @@ func boundedCases() []boundedCase {
 			"\\[\\]\nbounded: exit 0, " + plain,
 		},
 		{
-			"memory", small, "50", "60", "exec python3 -c 'x = bytearray(256 * 1024 * 1024)'", 137,
-			"(Killed\n)?bounded: exit 137, " + killed +
-				"bounded: the limit on the memory, 64M, was reached, and each process was killed\n",
+			// The shell and the sleep are small, so only a kill of the whole group
+			// ends them: the shell does not exit with 9.
+			"memory", small, "50", "60", "sleep 600 & python3 -c 'x = bytearray(256 * 1024 * 1024)'; exit 9", 137,
+			"(Killed\n)?bounded: exit 137, " + numbers +
+				"bounded: the limit on the memory, 64M, was reached, and each process of the command was killed\n" +
+				"bounded: the limit on the processes was reached 0 times\n" + noneLeft,
+		},
+		{
+			"no numbers", enough, "50", "60", "kill -KILL $PPID; exec sleep 600", 137,
+			"(Killed\n)?bounded: exit 137, peak of the memory: unknown, peak of the processes: unknown\n" +
+				"bounded: the limit on the memory was reached unknown times, " +
+				"the limit on the processes unknown times\n" +
+				"bounded: processes left behind and killed: unknown\n",
 		},
 		{
 			"time", enough, "50", "1", "trap '' TERM; sleep 600 & while :; do sleep 600; done", 143,
@@ -193,7 +206,7 @@ func TestBounded(t *testing.T) {
 	t.Parallel()
 	needManager(t)
 
-	compared := countCases(t, 10)
+	compared := countCases(t, 11)
 
 	for _, c := range boundedCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -202,6 +215,9 @@ func TestBounded(t *testing.T) {
 
 			cmd := boundedCommand(t, c.memory, c.processes, c.seconds, "/bin/dash", "-c", noteGroup+c.code)
 			cmd.Stdin = strings.NewReader("the input\n")
+			// The script makes systemd forget the scope, so keep its result before.
+			standIn(t, cmd, "systemctl", `case "$*" in *reset-failed*) `+
+				`"$real" --user show -p Result "$3" >result;; esac; exec "$real" "$@"`)
 
 			out, err := cmd.CombinedOutput()
 			if cmd.ProcessState == nil {
@@ -214,6 +230,12 @@ func TestBounded(t *testing.T) {
 
 			if !regexp.MustCompile("^" + c.want + "$").Match(out) {
 				t.Errorf("the output is\n%s\nwant\n%s", out, c.want)
+			}
+
+			// GNOME shows an alert for a scope with the result oom-kill.
+			result := readText(t, filepath.Join(cmd.Dir, "result"))
+			if result != "Result=success\n" && (c.name != "time" || result != "Result=timeout\n") {
+				t.Errorf("systemd has %q for the scope", result)
 			}
 
 			assertNoneLeft(t, cmd.Dir)
@@ -387,6 +409,32 @@ func TestBoundedMissingLimit(t *testing.T) {
 				`) set -- "$@" "${1%%=*}=infinity";; *) set -- "$@" "$1";; esac; `+
 				`shift; n=$((n - 1)); done; exec "$real" "$@"`)
 
+			assertDidNotRun(t, cmd, 1, noScope+didNotRun)
+		})
+	}
+}
+
+// TestBoundedNoGroup checks that the command does not run when it cannot get a group
+// of its own.
+func TestBoundedNoGroup(t *testing.T) {
+	t.Parallel()
+	needManager(t)
+
+	cases := []struct{ name, mkdir string }{
+		{"no folder", "exit 1"},
+		// The system refuses to give the memory to the groups below a group that has
+		// a process.
+		{"no memory for the group", `"$real" "$@" && { sleep 600 >/dev/null 2>&1 & }`},
+	}
+	compared := countCases(t, 2)
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+
+			cmd := boundedCommand(t, small, "20", "20", "touch", "ran")
+			standIn(t, cmd, "mkdir", c.mkdir)
 			assertDidNotRun(t, cmd, 1, noScope+didNotRun)
 		})
 	}
