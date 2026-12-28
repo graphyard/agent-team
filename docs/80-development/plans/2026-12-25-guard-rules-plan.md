@@ -299,6 +299,9 @@ against a fixed number. "Red" is the run that must fail before the code. Each re
 | C32 | T2, T9 | The guard and bash make the same words of a brace, for each rule | `TestGuardBracesAgreeWithBash`: each word of up to 6 characters, and with quoted ones up to 4 pieces | 359 of 17,196 words differ |
 | C33 | T9 | The locale does not change what a last `/*` names | `TestGuardRecursiveLocale` | `LC_ALL=C; rm -rf /tmp/r/??` passes |
 | C34 | T1 | Each option of `declare` and `typeset`, alone and in pairs, counts as a dump when bash prints the environment | `TestGuardEnvironmentFormsAgreeWithBash`, the set `attributes` | 2,412 of 3,056 forms that print it pass |
+| C35 | OD-14 | No text in front of a command hides it from the guard | `TestGuardHiddenCommand`: 40,000 random texts from a fixed seed, each with a forbidden command behind it. `bash -n` says where bash can read a command | `[[ = ]]; rm -f /usr/x/a; echo ]]` and `: $[ a # ]` with a command on the next line pass |
+| C36 | T9 | A slash at the end of a link names its folder | `TestGuardRandomWordsOfRemoval` with links, and rows of `TestGuardRecursiveRemoval` | `rm -rf <link to .git/objects>/` passes |
+| C37 | T1 | A dump that a compound command reads and writes into a file is refused, in each way to give it input | `TestGuardEnvironmentFormsAgreeWithBash`, the set `inputs`, and `TestGuardCompoundHeredoc` | `{ cat >>f; } < <(env)` passes |
 | C17 | T8 | Each line of the two new lists "Not covered by" passes and does what it says | the helper `notCovered`, used by C1, C2, C7 and C8 | the lists do not exist |
 | C18 | T7 | No past call is refused but those that the owner accepts | the trial of section 4, again on the last tip, with the guard of the branch | not a test of the suite: the calls hold data of the user |
 
@@ -427,7 +430,7 @@ Not in this git: `filter-repo` is a program of its own (`/usr/bin/git-filter-rep
 | `internal/session/testdata/golden/` | 9 copies of `guard.py`, which the tests write again | each |
 | `docs/20-config-generator.md`, `docs/07-user-guide.md` or `README.md` (8.3), `docs/40-orchestrator.md` | Section 8 | each |
 | `docs/90-decisions/0055-*.md`, its index, the status lines of ADR 0044 and ADR 0053 | Section 8 | W2, then each |
-| `B-098`, `B-240`, `B-241`, `B-254` and the index of the backlog | The three items close with the landing. `B-254` loses points 5 and 6 | W7 |
+| `B-098`, `B-240`, `B-241`, `B-254` and the index of the backlog | The three items close with the landing. `B-254` loses points 5 and 6, and the point on `MAX_WORDS` | W7 |
 
 **The tests of today that change.** The tests of `internal/claude` ran on the trial in a scratch copy. The fixture calls its task `t1`, which is no
 task ID, so it gets the name `2026-12-01-t1`. With it, the guard of today passes. On the trial, 16 cases failed, each one a
@@ -754,7 +757,12 @@ config", the line on an alias says that it holds for a member with no git class.
 | No `..` behind a folder of `mktemp` (L78) | `TMPDIR` can name a folder outside `/tmp`, and `..` leaves it. No past call uses it | Take `/tmp` as the folder above: the path that goes is another one |
 | Point 5 of `B-254` changes the text | The count keeps the number of looks low, and no past call met the limit | The count: the limit of the folders to look at doubles for no need |
 | Three changes stay although their code came before their test (OD-9, 2026-12-26): the changes of one round for a recursive `rm` (a word such as `.` counts only as a command, no `..` behind the result of `mktemp`, and `:?` in a value), the literal `$` in a word of a builtin, and the three stricter rules for continued lines | Each one has a test now that fails without it | Remove the code and write it again: the same code, with the same tests |
-| The stop rule for new gaps (OD-10, 2026-12-26): a gap goes to the backlog when `origin/main` has it too and nobody would write its form in normal work. Anything weaker than `origin/main` still blocks | The landing makes no such gap worse, and normal work does not meet it | Fix each form before the landing: each review of this task found another one, and the rules wait for it |
+| The stop rule for new gaps (OD-15, 2026-12-28, in place of OD-10): a gap blocks when someone could write its form in normal work or by a plausible slip. A form that nobody would write goes to the backlog, also when `origin/main` refuses it. The owner sees each such gap before the landing | Normal work does not meet such a form, and the owner can still say no | Fix each form before the landing: each review of this task found another one, and the rules wait for it. Block each gap that `origin/main` does not have (OD-10): the same, for the forms that only the new parser reads |
+| A permanent random test for texts that hide a command (OD-14, 2026-12-28) | Reviews found such texts one by one. The test found two more kinds: an index with a blank, and a comment behind `$((` | Only rows for the forms of the reviews: the next form waits for the next review |
+| `$[ ]` is refused as `parse` (L140) | It is an old form of arithmetic that the manual of bash calls deprecated, and `$(( ))` does the same | A second reader for arithmetic: more code for a form that nobody needs |
+| An index with a blank passes only with names, numbers and simple operators behind the blank | bash reads the index as one text, also with a `#` or a `(`. The guard refused `a[$i + 1]=x` before, and this change makes nothing pass that was refused | Read each index as bash does: `a[$i + 1]=x` passes then, which needs a decision of its own |
+| A comment in a substitution that starts with `$((` and is no arithmetic is refused | bash looks for the `)` behind the `#` too | Read a `#` as text there: bash runs the text again with the comment in it, so the guard needs two readings |
+| The limits for braces, `MAX_STEPS` and `MAX_WORDS` | "The limits for braces" in `docs/20-config-generator.md` | No limit: the guard stops itself after 10 seconds, and each such call waits for that |
 | Recorded help in `testdata/help/` | The counts are fixed, and a machine with another git gives the same forms | The help of the machine: the count changes with each version |
 | One script `guard.py` | The build embeds one text, and the rules share the parser | A second file: a second place to look, with the same helpers |
 

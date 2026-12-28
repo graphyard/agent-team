@@ -2173,6 +2173,17 @@ reach the same word merge. The options of
 `sudo` after its assignments are the one place that stays open (see "What the
 guard does not see").
 
+**The limits for braces.** The guard stops itself after 10 seconds and refuses the call then.
+Two limits refuse a word with braces with the rule `parse` long before that:
+
+- `MAX_STEPS`: at most 1,000,000 characters read in the search for a brace that closes. The
+  guard looks from each open brace to the end of the word, so the time grows with the square
+  of the number of open braces. A word of 1,400 open braces passes after 0.2 seconds. With no
+  limit, one of 10,000 takes 11 seconds.
+- `MAX_WORDS`: at most 1000 words from the braces of one word. Braces multiply, so a short
+  text gives many words. `{a,b}` 9 times gives 512 words and passes after 0.02 seconds. With no
+  limit, 18 times takes 9 seconds, and each one more takes twice as long.
+
 The guard reads the options of `git` before its subcommand (`git_parts`) and
 the options of the programs that it judges by their words (`option_readings`,
 built on `read_options`) the same way, also in 2 readings of each option, with
