@@ -46,7 +46,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0045 | Governance of lessons and backlog | [ADR 0045](0045-governance-of-lessons-and-backlog.md) | Accepted; amended by [ADR 0046](0046-rules-of-a-task.md) |
 | 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0047 | The subfolders of a task folder | [ADR 0047](0047-subfolders-of-a-task-folder.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0051](0051-recorded-design-reasons.md), [ADR 0052](0052-task-cleanup-command.md) |
-| 0048 | macOS runs only when a person starts it | [ADR 0048](0048-macos-runs-only-by-hand.md) | Accepted |
+| 0048 | macOS runs only when a person starts it | [ADR 0048](0048-macos-runs-only-by-hand.md) | Accepted; amended by [ADR 0059](0059-ci-always-runs-the-tests.md) |
 | 0049 | The merge gate in the core | [ADR 0049](0049-merge-gate-in-core.md) | Accepted; amended by [ADR 0050](0050-lead-files-and-task-design.md), [ADR 0052](0052-task-cleanup-command.md), [ADR 0054](0054-help-and-first-steps.md) |
 | 0050 | The files of the lead and the design of a task | [ADR 0050](0050-lead-files-and-task-design.md) | Accepted |
 | 0051 | A recorded reason for each design choice | [ADR 0051](0051-recorded-design-reasons.md) | Accepted |
@@ -57,3 +57,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0056 | A member is ready when it accepts a message | [ADR 0056](0056-ready-accepts-a-message.md) | Accepted |
 | 0057 | `start` with no session folder lists the sessions | [ADR 0057](0057-start-lists-the-sessions.md) | Accepted |
 | 0058 | Stricter project files | [ADR 0058](0058-stricter-project-files.md) | Accepted |
+| 0059 | CI always runs the tests | [ADR 0059](0059-ci-always-runs-the-tests.md) | Accepted |

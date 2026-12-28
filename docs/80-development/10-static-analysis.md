@@ -163,10 +163,8 @@ a commit that passed them, and does not run them again for that commit.
   because the checks need Go too.
 - `git push --dry-run` also writes and pushes a note. Git does not tell the
   hook that the push is a dry run. The note is true, because the checks passed.
-- CI does not read the notes. It runs `make test` for each commit, because the
-  note does not name the version of git, and CI can have another one than the
-  computer of the hook. A run of `main` that skipped the tests was green for code
-  that failed with the git of CI.
+- CI does not read the notes. It runs `make test` for each commit.
+  [ADR 0059](../90-decisions/0059-ci-always-runs-the-tests.md) has the reason.
 - A skipped run of the hook does not add a new random sample of the tests. So the
   hook does not run a test that fails only now and then again for a tree that
   passed once. `-shuffle=on` gives a new sample on each run, and the run of CI
@@ -904,7 +902,8 @@ each rule of the scan on small texts.
     week, and macOS runs only when a person starts it. These runs were left out to
     save minutes of Actions, and the owner kept the choice.
   - CI always runs `make test`. Before, it skipped the tests for a commit with a
-    tested note. The reason for the change is in [Tested notes](#tested-notes).
+    tested note. The reason for the change is in
+    [ADR 0059](../90-decisions/0059-ci-always-runs-the-tests.md).
 - The clean environment of the hook sets `GOWORK=off`, so the checks of the
   hook run in module mode, as in CI, also when a `go.work` file exists. Plain
   `make` commands do not change.

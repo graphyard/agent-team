@@ -1,6 +1,7 @@
 # ADR 0048: macOS runs only when a person starts it
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0059](0059-ci-always-runs-the-tests.md) (the
+  skip by a tested note in `ci.yml`)
 - Date: 2026-12-22
 - Amends: [ADR 0006](0006-tool-source-follow-ups.md) (when the scheduled CI
   runs, and on which systems)
