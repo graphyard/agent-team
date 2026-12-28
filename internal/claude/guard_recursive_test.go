@@ -681,6 +681,9 @@ func gitFolderCases() []ownPlaceCase {
 		{memberDev, `rm -rf {tmp}/links/objects`, pass},
 		{memberDev, `rm -rf {tmp}/links/mine/`, pass},
 		{memberDev, `D={tmp}/d/link; rm -rf "$D/"`, ruleRemoval},
+		// A link in a folder of others is not the member's, also when it leads to an own place.
+		{memberDev, `rm -rf {proj}/links/mine/`, ruleRemoval},
+		{memberDev, `find {proj}/links/mine -delete`, ruleRemoval},
 	}
 }
 
@@ -695,11 +698,12 @@ func TestGuardRecursiveRemoval(t *testing.T) {
 	makeLinks(t, top+"/tmp/links", map[string]string{
 		"objects": top + "/tmp/clone/.git/objects", "copy": top + "/tmp/clone", "mine": top + "/tmp/d",
 	})
+	makeLinks(t, top+"/proj/links", map[string]string{"mine": top + "/tmp/d"})
 	expand := strings.NewReplacer("{home}", "/nowhere/home", "{work}", top+"/work", "{tmp}", top+"/tmp",
 		"{tmpdir}", filepath.Dir(top), "{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn,
 		"{task}", top+"/work/"+taskOwn).Replace
 	cases := slices.Concat(recursiveCases(), recursiveWordCases(), gitFolderCases())
-	compared := testutil.CountCases(t, 123)
+	compared := testutil.CountCases(t, 125)
 	for member, cwd := range map[string]string{
 		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
 	} {
