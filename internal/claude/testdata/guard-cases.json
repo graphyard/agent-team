@@ -337,7 +337,7 @@
   {"member": "developer", "folder": "wt", "command": "a[1 b=( ]=1\ngit push -f origin main\n)", "want": "parse", "why": "a ( in an index starts no list"},
   {"member": "developer", "folder": "wt", "command": "a[b[1 ] # ]=1; git push -f origin main", "want": "parse", "why": "an index in an index"},
   {"member": "developer", "folder": "wt", "command": "m=([a # b]=1); git push -f origin main\n)", "want": "parse", "why": "a # in an index of a list starts no comment"},
-  {"member": "developer", "folder": "wt", "command": "a[i + 1]=x; a[i ? 1 : 2]=x; a[i > 2]=x", "want": "pass", "why": "a plain index with blanks"},
+  {"member": "developer", "folder": "wt", "command": "a[i + 1]=x; a[i ? 1 : 2]=x; a[i > 2]=x; a[i & 1]=x; a[i|1]=x; a[\"(i + 1) * 2\"]=x", "want": "pass", "why": "a plain index with blanks"},
   {"member": "developer", "folder": "wt", "command": "declare -A m=([a b]=1 ['c # d']=2 [e]=3) # x", "want": "pass", "why": "plain and quoted indexes of a list"},
   {"member": "developer", "folder": "wt", "command": "a=([b]* # c\n)", "want": "pass", "why": "a comment behind a glob"},
   {"member": "developer", "folder": "wt", "command": "[ -f a ] # b", "want": "pass", "why": "[ is a program"},

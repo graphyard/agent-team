@@ -352,7 +352,7 @@ developer | rm -r /tmp/x/a? | '/tmp/x/a?' has a wildcard that is no last ~/*~
 developer | rm -r /tmp/x/[ab] | '/tmp/x/[ab]' has a wildcard
 developer | rm -r /tmp/x/*/a | '/tmp/x/*/a' has a wildcard
 developer | : $[1+1] | do not use ~$[ ]~, an old form of arithmetic. Write ~$(( ))~
-developer | a[1 # ]=1 | an index has a blank and more syntax. Write it with no blank, or in quotes, as in ~a["x y"]=1~
+developer | a[1 # ]=1 | bash takes the index of an assignment as text. Put it in quotes, as in ~a["x y"]=1~
 developer | x=$((a) # b ) | has a comment behind ~$((~, where bash reads none. Write ~$( (~ with a blank
 developer | echo "$[1+1]" | Write ~$(( ))~
 developer | rm -r /tmp/x/$'a' | has a text in ~$'...'~ or ~$"..."~, which bash changes
