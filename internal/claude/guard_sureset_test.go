@@ -135,7 +135,8 @@ func manyDecisions(t *testing.T, commands []string) []string {
 	return splitDecisions(t, newGuardHook(t, f, memberDev), f.worktree, commands)
 }
 
-// splitDecisions is commandDecisions of g in the folder cwd, with formShells processes.
+// splitDecisions is commandDecisions of g in the folder cwd, with formShells processes. Each
+// command goes to the guard as it is: a \r at its start is a part of its first word.
 func splitDecisions(t *testing.T, g guardHook, cwd string, commands []string, extraEnv ...string) []string {
 	t.Helper()
 	found := make([]string, len(commands))
@@ -144,7 +145,7 @@ func splitDecisions(t *testing.T, g guardHook, cwd string, commands []string, ex
 	for start := 0; start < len(commands); start += size {
 		end := min(start+size, len(commands))
 		group.Go(func() {
-			copy(found[start:end], commandDecisions(t, g, cwd, strings.TrimSpace, commands[start:end], extraEnv...))
+			copy(found[start:end], commandDecisions(t, g, cwd, strings.Clone, commands[start:end], extraEnv...))
 		})
 	}
 	group.Wait()
