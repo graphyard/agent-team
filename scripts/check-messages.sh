@@ -67,6 +67,7 @@ for commit in $commits; do
 	flag 'a "Generated with" line' -i -e 'generated with'
 	flag "a process word" -i -E -e '(^|[^[:alnum:]])(wave|round|slice|phase|batch|stage)[ -]?[0-9]+([^[:alnum:]]|$)'
 	flag "a process word" -E -e '(^|[^[:alnum:]])T-[0-9]+([^[:alnum:]]|$)'
+	flag "a line of a conflict, which git commit --no-edit --cleanup=strip removes" -e '^# Conflicts:$'
 done
 
 if [ "$problems" -ne 0 ]; then

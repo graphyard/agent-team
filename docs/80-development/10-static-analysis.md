@@ -745,10 +745,12 @@ sh scripts/check-closes.sh <base> <file>
 - `check-messages.sh` checks each commit in `<base>..HEAD`. It fails for a
   `Co-Authored-By` line in any letter case, a "Generated with" line, a process
   word (`wave`, `round`, `slice`, `phase`, `batch` or `stage` with a number, or
-  an owner decision ID such as `T-44`), a merge commit, a base that is not a
-  commit, a range with no commit, and a message that it cannot read or search.
-  It allows a step of a document, such as
-  `step 3`, and a lesson ID, such as `I-77` or `L-20261216-e03781`, because a
+  an owner decision ID such as `T-44`), the line `# Conflicts:`, a merge commit, a
+  base that is not a commit, a range with no commit, and a message that it cannot
+  read or search. After a conflict in a rebase, `git commit --no-edit` keeps the
+  line `# Conflicts:` in the message. `git commit --no-edit --cleanup=strip`
+  removes it, and with `--amend` also from the last commit. The script allows a
+  step of a document, such as `step 3`, and a lesson ID, such as `I-77` or `L-20261216-e03781`, because a
   commit that updates a lesson names it. A carriage return ends a line, so a
   CRLF message is read as lines. It prints
   `check-messages: checked <n> commits` when it passes. The words of the rule

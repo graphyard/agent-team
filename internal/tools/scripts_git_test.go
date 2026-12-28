@@ -25,9 +25,12 @@ const (
 	wantAttribution = "attribution"
 	wantProcess     = "process word"
 	wantUsage       = "usage"
+	wantConflicts   = "git commit --no-edit --cleanup=strip removes"
 
-	// A line of a commit message that the check refuses.
-	trailerLine = "Co-Authored-By: A Tool <noreply@example.org>"
+	// Lines of a commit message that the check refuses. git writes the second one
+	// after a conflict.
+	trailerLine   = "Co-Authored-By: A Tool <noreply@example.org>"
+	conflictsLine = "# Conflicts:"
 )
 
 // result is the exit code and the output of a command.
@@ -211,6 +214,11 @@ func messageCases() []messageCase {
 		refuse("CRLF trailer", wantAttribution, "Add x\r\n\r\n"+trailerLine+"\r\n"),
 		refuse("CR only trailer", wantAttribution, "Add x\r"+trailerLine+"\r"),
 		refuse("long with trailer", wantAttribution, "Add x\n\n"+long+"\n"+trailerLine+"\n"),
+		refuse("conflicts line", wantConflicts, "Add x\n\n"+conflictsLine+"\n#\tfile\n"),
+		pass("the same message with no conflicts line", "Add x\n\n#\tfile\n"),
+		refuse("CRLF conflicts line", wantConflicts, "Add x\r\n\r\n"+conflictsLine+"\r\n"),
+		pass("the conflicts line inside a line", "Refuse a message with "+conflictsLine+"\n"),
+		pass("a line that starts with the conflicts line", "Add x\n\n"+conflictsLine+" two lines\n"),
 		refuse("second commit fails", wantProcess, cleanMessage, "Fix wave 7\n"),
 		{name: "merge commit", merge: true, wantCode: 1, wantErr: "merge"},
 		refuse("no commit", "no commit"),
@@ -265,14 +273,14 @@ func buildMergeRepo(t *testing.T) messageRepo {
 }
 
 // TestCheckMessagesScript checks A18 and C25 against git: the script exits 0
-// for clean messages and 1 for each attribution trailer, "Generated with" line
-// and process word, in each letter case and line end, for a merge commit, for
-// a base that is not a commit and when it checked no commit. When it passes, it
+// for clean messages and 1 for each attribution trailer, "Generated with" line,
+// process word and conflicts line, in each letter case and line end, for a merge
+// commit, for a base that is not a commit and when it checked no commit. When it passes, it
 // checked as many commits as git lists.
 func TestCheckMessagesScript(t *testing.T) {
 	t.Parallel()
 
-	const wantCases = 29
+	const wantCases = 34
 
 	cases := messageCases()
 	compared := countCases(t, wantCases)
@@ -306,6 +314,43 @@ func TestCheckMessagesScript(t *testing.T) {
 				t.Errorf("exit %d, stdout %q, want exit 0 and %q; stderr %q", r.code, r.stdout, want, r.stderr)
 			}
 		})
+	}
+}
+
+// TestCheckMessagesAfterAConflict lets git write the message of a rebase with a
+// conflict, and removes the line with the command that the script names.
+func TestCheckMessagesAfterAConflict(t *testing.T) {
+	t.Parallel()
+
+	dir := newRepo(t)
+	file := filepath.Join(dir, "file")
+
+	commit := func(text, message string) {
+		writeFile(t, file, text, 0o600)
+		git(t, dir, "add", "file")
+		git(t, dir, "commit", "-q", "-m", message)
+	}
+
+	commit("one\n", "Start the repository")
+	git(t, dir, "switch", "-q", "-c", "side")
+	commit("side\n", "Change the file")
+	git(t, dir, "switch", "-q", "main")
+	commit("main\n", "Change the file in another way")
+	git(t, dir, "switch", "-q", "side")
+
+	if r := runIn(t, dir, "git", "rebase", "main"); r.code == 0 {
+		t.Fatal("the rebase has no conflict")
+	}
+
+	writeFile(t, file, "both\n", 0o600)
+	git(t, dir, "add", "file")
+	git(t, dir, "commit", "-q", "--no-edit")
+	wantRefused(t, runScript(t, dir, messagesScript, "main"), wantConflicts)
+
+	git(t, dir, "commit", "-q", "--amend", "--no-edit", "--cleanup=strip")
+
+	if r := runScript(t, dir, messagesScript, "main"); r.code != 0 {
+		t.Errorf("after the command of the script: exit %d, stderr %q", r.code, r.stderr)
 	}
 }
 
