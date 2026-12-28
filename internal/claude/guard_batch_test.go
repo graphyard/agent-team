@@ -65,24 +65,27 @@ for text in inputs:
     built.clear()
     sys.stdin, out, error = io.StringIO(text), io.StringIO(), ""
     signal.alarm(guard.TIME_LIMIT)
+    limit = signal.getitimer(signal.ITIMER_REAL)[0]
     try:
         with contextlib.redirect_stdout(out):
             guard.main()
     except BaseException as exc:
         error = repr(exc)
-    results.append({"stdout": out.getvalue(), "error": error, "lists": len(listed), "built": sum(built)})
+    results.append({"stdout": out.getvalue(), "error": error, "lists": len(listed), "built": sum(built),
+                    "limit": limit})
 sys.stdin = sys.__stdin__
 print(json.dumps(results))
 `
 
 // batchResult is what batchProgram returns for one call: what main printed, the
-// error that it raised, how many times it listed a folder, and how many
-// characters the paths have that it built.
+// error that it raised, how many times it listed a folder, how many characters
+// the paths have that it built, and the seconds that the call had at its start.
 type batchResult struct {
-	Stdout string `json:"stdout"`
-	Error  string `json:"error"`
-	Lists  int    `json:"lists"`
-	Built  int    `json:"built"`
+	Stdout string  `json:"stdout"`
+	Error  string  `json:"error"`
+	Lists  int     `json:"lists"`
+	Built  int     `json:"built"`
+	Limit  float64 `json:"limit"`
 }
 
 // runBatch runs the guard script with each of inputs in one process and returns

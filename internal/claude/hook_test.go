@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -181,10 +180,7 @@ func python(t *testing.T) string {
 func writeHook(t *testing.T, member string, recipients []string) string {
 	t.Helper()
 	script := filepath.Join(t.TempDir(), "send-message.py")
-	err := os.WriteFile(script, claude.SendMessageHook(member, recipients), 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
+	writeScript(t, script, claude.SendMessageHook(member, recipients))
 	return script
 }
 
@@ -477,24 +473,25 @@ func hookMember() *resolve.Member {
 	}
 }
 
-// TestHookCommandQuoting runs the settings command of a member whose folder
-// has a space and a single quote with sh -c, as Claude Code runs a hook.
-func TestHookCommandQuoting(t *testing.T) {
-	t.Parallel()
+// quotedHook writes the send-message hook of a member whose folder has a space and a
+// single quote, and returns it.
+func quotedHook(t *testing.T) guardHook {
+	t.Helper()
 	memberDir := filepath.Join(t.TempDir(), "it's a dir", "dev")
 	out, err := claude.Map(hookMember(), claude.Paths{SessionDir: filepath.Dir(memberDir), MemberDir: memberDir})
 	if err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(memberDir, "claude", filepath.FromSlash(claude.HookFile))
-	err = os.MkdirAll(filepath.Dir(path), 0o750)
-	if err == nil {
-		err = os.WriteFile(path, withTimeLimit(t, out.Hook, testLimit), 0o600)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	command := hookCommand(readSettings(t, out.Settings))
+	writeScript(t, path, out.Hook)
+	return guardHook{command: hookCommand(readSettings(t, out.Settings)), script: path}
+}
+
+// TestHookCommandQuoting runs the settings command of a member whose folder
+// has a space and a single quote with sh -c, as Claude Code runs a hook.
+func TestHookCommandQuoting(t *testing.T) {
+	t.Parallel()
+	command := quotedHook(t).command
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", command) //nolint:gosec // G204: the generated hook command
 	cmd.Env = []string{"PATH=" + filepath.Dir(python(t)) + ":/usr/bin:/bin"}
 	got := runHook(t, cmd, sendInput(`"`+leadName+`"`, `"`+leadName+`"`))

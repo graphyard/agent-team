@@ -264,8 +264,16 @@ func withTimeLimit(t *testing.T, script []byte, seconds int) []byte {
 	return timeLimit.ReplaceAll(script, fmt.Appendf(nil, "TIME_LIMIT = %d", seconds))
 }
 
-// writeGuardHook writes script, with the time limit of the tests, where the
-// PreToolUse command of settings for tool names it.
+// writeScript writes a hook script that a test runs to path, with the time limit of
+// the tests.
+func writeScript(t *testing.T, path string, script []byte) {
+	t.Helper()
+	mkdirs(t, filepath.Dir(path))
+	writeFile(t, path, string(withTimeLimit(t, script, testLimit)))
+}
+
+// writeGuardHook writes script where the PreToolUse command of settings for tool
+// names it.
 func writeGuardHook(t *testing.T, settings []byte, tool string, script []byte) guardHook {
 	t.Helper()
 	command, err := preToolUse(t, settings, tool)
@@ -276,8 +284,7 @@ func writeGuardHook(t *testing.T, settings []byte, tool string, script []byte) g
 	if len(path) != 2 || len(script) == 0 {
 		t.Fatalf("%v for the hook command %q", errNoScript, command)
 	}
-	mkdirs(t, filepath.Dir(path[1]))
-	writeFile(t, path[1], string(withTimeLimit(t, script, testLimit)))
+	writeScript(t, path[1], script)
 	return guardHook{command: command, script: path[1]}
 }
 
