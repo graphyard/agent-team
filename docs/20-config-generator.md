@@ -2119,7 +2119,7 @@ a command there, the guard sees it, or refuses the text.
 bash reads the index of an assignment as one text, also with a `#` or a `(` in it. So the
 guard refuses an index with a blank or an operator and more than names, numbers and simple
 operators behind it, as in `a[1 # ]=1`. Put the index in quotes. `a[i + 1]=x` and
-`a[i & 1]=x` pass.
+`a[i & j]=x` pass.
 
 A backslash at the end of a line continues the line before the guard reads a word,
 so a split name such as `$TR\` and `EE` is one name. It continues no line in a

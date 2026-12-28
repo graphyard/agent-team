@@ -194,8 +194,8 @@ PLACE = re.compile(r"[!#]?\w+(?:\[(?![@*]\]|\d+\])|:(?![-=?+]|\s*\d+(?::\d+)?\})
 CALCULATES = ("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-v")
 # The words of [[ ]] with an operand behind them: ! and the operators with one operand.
 UNARY = re.compile("!|-[abcdefghknoprstuvwxzGLNORS]")
-# The rest of an index behind its first blank or operator, when nothing in it can hide a command.
-PLAIN_INDEX = re.compile(r"(?:[\w\t $+*/%<>?:^~,=!.-]|[&|](?= ?\d))*\]")
+# The rest of an index behind its first blank or operator, when nothing in it starts a comment, a quote or a list.
+PLAIN_INDEX = re.compile(r"[\w\t $+*/%<>?:^~,=&|!.-]*\]")
 CONTINUED = "\\\n"
 # A text in which each continued line is one for bash: it has no start of a comment or of single quotes, and no other
 # escape.
