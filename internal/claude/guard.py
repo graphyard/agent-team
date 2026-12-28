@@ -2568,7 +2568,7 @@ def check_wide(word, path):
     member made. The only glob of path is a last /*."""
     if has_glob(path) and holds_much(real(unquoted(os.path.dirname(path)))):
         raise path_refusal(word, "can name the files of other sessions. Write the names out")
-    for target in map(entry, files(path)):
+    for target in {target for file in files(path) for target in taken(file)}:
         if holds_much(target):
             raise path_refusal(word, "holds more than your own files. Remove what is in it by name")
         if repository_at(target) or in_git_folder(target):
@@ -2581,6 +2581,12 @@ def entry(path):
     are followed, and the entry is not."""
     folder, name = os.path.split(path.rstrip("/"))
     return real(path) if name in ("", ".", "..") else os.path.join(real(folder), name)
+
+
+def taken(path, follows=False):
+    """Return the paths that a removal of path takes away: its entry, and the target of a
+    link when the program follows it, as rm does when a slash ends path."""
+    return {entry(path), real(path)} if follows or path.endswith("/") else {entry(path)}
 
 
 def unknown_part_allowed(path, name):
@@ -2607,7 +2613,7 @@ def check_removal(name, words, folder):
         # A glob can also name a file that is not there yet.
         fixed = unquoted(os.path.join(os.path.dirname(path), "x"))
         for file in files(path) + ([fixed] if has_glob(path) else []):
-            for target in {entry(file)} | ({real(file)} if name in FOLLOWERS or file.endswith("/") else set()):
+            for target in taken(file, name in FOLLOWERS):
                 if holds_protected(target):
                     refuse_protected()
                 if not own_place(target):

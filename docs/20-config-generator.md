@@ -2355,7 +2355,8 @@ made there ([ADR 0055](90-decisions/0055-own-places-and-shared-git-state.md)):
   `..` is behind it, because `TMPDIR` can name another folder than `/tmp`.
   `:?` takes away only this one reason, so a value from outside the call stays refused.
 - It is no broad path, no top of a repository, no `.git`, and nothing in a `.git` or in a bare
-  repository, also below a temporary folder.
+  repository, also below a temporary folder. When a slash ends the path, this holds for the
+  folder behind a link too: `rm -r link` takes only the link, and `link/` names its folder.
 - A last `/*` stands behind a folder that is not broad, because other sessions have files in
   `/tmp`. No setting in the call can make it name more. With `dotglob`,
   `/tmp/x/clone/*` names the `.git` of a repository. So the call

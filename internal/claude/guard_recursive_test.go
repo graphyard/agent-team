@@ -242,6 +242,18 @@ func makeRecursiveLayout(t *testing.T, top string) {
 	}
 }
 
+// makeLinks makes the folder dir with links, by their names.
+func makeLinks(t *testing.T, dir string, links map[string]string) {
+	t.Helper()
+	mkdirs(t, dir)
+	for name, target := range links {
+		err := os.Symlink(target, filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // makeSharedLayout makes the layout of makeRecursiveLayout in the folder tmpdir of dir,
 // and returns the folder of the layout. tmpdir stands for /tmp: it is a temporary place,
 // and it holds the work of others. The real /tmp can have so many entries that a look at
@@ -292,7 +304,7 @@ func TestGuardRecursiveRemovalAgreesWithBash(t *testing.T) {
 		}
 	}
 	got := removalCount{len(forms), countOf(lost, true), len(forms) - countOf(decisions, pass)}
-	if want := (removalCount{runs: 3078, lost: 1872, refused: 2761}); got != want {
+	if want := (removalCount{runs: 3078, lost: 1876, refused: 2761}); got != want {
 		t.Errorf("compared %+v, want %+v", got, want)
 	}
 }
@@ -474,7 +486,8 @@ func TestGuardRecursiveNotCovered(t *testing.T) {
 
 // removedEntry returns the entry that a recursive rm of arg takes in the folder cwd,
 // and whether the folder of the entry is there. rm follows the links of the folder of
-// a path. It refuses a path that ends in . or .., so this one has no entry.
+// a path, and also the last one when a slash ends the path. It refuses a path that ends in
+// . or .., so this one has no entry.
 func removedEntry(cwd, arg string) (string, bool) {
 	if strings.HasPrefix(arg, "-") {
 		return "", false
@@ -482,10 +495,15 @@ func removedEntry(cwd, arg string) (string, bool) {
 	if !strings.HasPrefix(arg, "/") {
 		arg = cwd + "/" + arg
 	}
+	slash := strings.HasSuffix(arg, "/")
 	arg = strings.TrimRight(arg, "/")
 	at := strings.LastIndex(arg, "/") + 1
 	if name := arg[at:]; name == "." || name == ".." {
 		return "", false
+	}
+	target, err := filepath.EvalSymlinks("/" + arg)
+	if slash && err == nil {
+		return target, true
 	}
 	folder, err := filepath.EvalSymlinks("/" + arg[:at])
 	if err != nil {
@@ -656,6 +674,13 @@ func gitFolderCases() []ownPlaceCase {
 		{memberDev, `rm -rf {tmp}/bare/*`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/broken/.git/objects`, ruleDestructive},
 		{memberDev, `rm -rf {tmp}/broken/objects`, pass},
+		// With a slash at its end, a link stands for its folder.
+		{memberDev, `rm -rf {tmp}/links/objects/`, ruleDestructive},
+		{memberDev, `D={tmp}/links/objects; rm -rf "$D/"`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/links/copy/`, ruleDestructive},
+		{memberDev, `rm -rf {tmp}/links/objects`, pass},
+		{memberDev, `rm -rf {tmp}/links/mine/`, pass},
+		{memberDev, `D={tmp}/d/link; rm -rf "$D/"`, ruleRemoval},
 	}
 }
 
@@ -665,13 +690,16 @@ func TestGuardRecursiveRemoval(t *testing.T) {
 	t.Parallel()
 	top := makeSharedLayout(t, t.TempDir())
 	mkdirs(t, top+"/work/2026-12-06-empty/worktrees", top+"/work/archive", top+"/tmp/bare/refs/heads",
-		top+"/tmp/broken/.git/objects", top+"/tmp/broken/objects")
+		top+"/tmp/broken/.git/objects", top+"/tmp/broken/objects", top+"/tmp/clone/.git/objects")
 	writeFile(t, top+"/tmp/bare/HEAD", "x\n")
+	makeLinks(t, top+"/tmp/links", map[string]string{
+		"objects": top + "/tmp/clone/.git/objects", "copy": top + "/tmp/clone", "mine": top + "/tmp/d",
+	})
 	expand := strings.NewReplacer("{home}", "/nowhere/home", "{work}", top+"/work", "{tmp}", top+"/tmp",
 		"{tmpdir}", filepath.Dir(top), "{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn,
 		"{task}", top+"/work/"+taskOwn).Replace
 	cases := slices.Concat(recursiveCases(), recursiveWordCases(), gitFolderCases())
-	compared := testutil.CountCases(t, 117)
+	compared := testutil.CountCases(t, 123)
 	for member, cwd := range map[string]string{
 		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
 	} {

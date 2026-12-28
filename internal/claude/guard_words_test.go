@@ -54,7 +54,7 @@ func wordPieces() []string {
 func simpleStarts() []string {
 	return []string{
 		quotedD, `"${D}"`, `"${D:?}"`, `"$E"`, `"${E:?no value}"`, `"$D/a"`, `"${D:?}/.."`, "{tmp}/",
-		"{tmp}/d", "{tmp}/clone", "'{tmp}/links'", `"{own}/d"`, "{own}", "{data}", "{other}", "/",
+		"{tmp}/d", "{tmp}/clone", "'{tmp}/links'", "{tmp}/links/g", `"{own}/d"`, "{own}", "{data}", "{other}", "/",
 	}
 }
 
@@ -72,7 +72,8 @@ func simpleEnds() []string {
 // wordValues are the values of the variables D, E, A and B.
 func wordValues() []string {
 	return []string{
-		"{tmp}/d", "{tmp}/d/", "{tmp}/d/sub", "'{tmp}/d {other}'", "{tmp}/links/l", "'{tmp}/d/..'", "{tmp}/clone",
+		"{tmp}/d", "{tmp}/d/", "{tmp}/d/sub", "'{tmp}/d {other}'", "{tmp}/links/l", "{tmp}/links/g",
+		"'{tmp}/d/..'", "{tmp}/clone",
 		"'{tmp}/d/a b'", "{own}/d", `"{tmp}/d"/sub`, "{tmp}/links/a/l", "'{tmp}/d/*'", "{tmp}/{d,links}", "x{a,b}",
 		"'..'", "a", dotGit, "/", "'a  b '", "' {tmp}/d'", `$'{tmp}/d\t{other}'`,
 	}
@@ -198,12 +199,13 @@ func takesForeign(top, cwd, arg string) bool {
 func TestTakesForeign(t *testing.T) {
 	t.Parallel()
 	top := makeSharedLayout(t, t.TempDir())
-	compared := testutil.CountCases(t, 14)
+	compared := testutil.CountCases(t, 17)
 	for arg, want := range map[string]bool{
 		"/": true, "/none": true, "{top}": true, "{top}/proj/d/x": true, "{top}/tmp/clone": true,
 		"{top}/tmp/clone/.git": true, "{top}/tmp/d/link/x": true, "{task}/worktrees/other": true,
 		"{task}/worktrees/other/.git": true, "{task}/worktrees/repo": true, "{task}/briefs/x": true,
 		"{task}/worktrees/other/x": false, "{task}/worktrees/repo/d": false, "{top}/tmp/d": false,
+		"{top}/tmp/d/link": false, "{top}/tmp/d/link/": true, "{top}/tmp/d/sub/": false,
 	} {
 		compared()
 		arg = strings.NewReplacer("{top}", top, "{task}", top+"/work/"+taskOwn).Replace(arg)
@@ -278,13 +280,9 @@ func TestGuardRandomWordsOfRemoval(t *testing.T) {
 	t.Parallel()
 	top := makeSharedLayout(t, t.TempDir())
 	cwd := filepath.Join(top, "work", treeOwn)
-	mkdirs(t, top+"/tmp/links/a")
-	for _, link := range []string{"/tmp/links/l", "/tmp/links/a/l"} {
-		err := os.Symlink(top+"/proj/d", top+link)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	makeLinks(t, top+"/tmp/links/a", map[string]string{"l": top + "/proj/d"})
+	mkdirs(t, top+"/tmp/clone/.git/objects")
+	makeLinks(t, top+"/tmp/links", map[string]string{"l": top + "/proj/d", "g": top + "/tmp/clone/.git/objects"})
 	calls := randomRemovals(t)
 	expand := strings.NewReplacer("{tmp}", top+"/tmp", "{own}", cwd, "{other}", top+"/proj/d",
 		"{data}", top+"/work/"+taskOwn+"/outputs/data-developer").Replace
