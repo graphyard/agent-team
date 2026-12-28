@@ -2285,7 +2285,9 @@ adds gets these cases. The test judges all its forms in one `python3` process:
 a driver in the test loads the guard script as a module and calls its `main`
 once for each form, with the standard input and output of that form. It starts
 each form with the state of a new process: it drops the record of a lone `cd`,
-sets the time limit again and uses a new output. The constants of the script
+sets the time limit again and uses a new output. The copy of the script in a
+test has a longer time limit than the product, so that a busy machine does not
+fail a test of something else. The constants of the script
 and the environment are the same for all forms, as for two processes of one
 fixture. An error of one form (an exception, `SystemExit`, a time out, an
 output that is not one decision) fails that form. The driver is part of the

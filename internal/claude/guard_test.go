@@ -246,8 +246,26 @@ func newGuardHook(t *testing.T, f *guardFixture, name string) guardHook {
 	return writeGuardHook(t, out.Settings, guardBash, out.Guard)
 }
 
-// writeGuardHook writes script where the PreToolUse command of settings for
-// tool names it.
+// timeLimit finds the line of a hook script that sets its time limit.
+var timeLimit = regexp.MustCompile(`(?m)^TIME_LIMIT = (\d+)$`)
+
+// testLimit is the time limit, in seconds, of the hook scripts that the tests run.
+// It is far above the limit of the product, so that a busy machine does not stop a
+// hook in a test of something else.
+const testLimit = 120
+
+// withTimeLimit returns a copy of script with a time limit of the given seconds. A
+// copy in a test is the only place where a script has another limit.
+func withTimeLimit(t *testing.T, script []byte, seconds int) []byte {
+	t.Helper()
+	if n := len(timeLimit.FindAll(script, -1)); n != 1 {
+		t.Fatalf("the script has %d lines that set the time limit, want 1", n)
+	}
+	return timeLimit.ReplaceAll(script, fmt.Appendf(nil, "TIME_LIMIT = %d", seconds))
+}
+
+// writeGuardHook writes script, with the time limit of the tests, where the
+// PreToolUse command of settings for tool names it.
 func writeGuardHook(t *testing.T, settings []byte, tool string, script []byte) guardHook {
 	t.Helper()
 	command, err := preToolUse(t, settings, tool)
@@ -259,7 +277,7 @@ func writeGuardHook(t *testing.T, settings []byte, tool string, script []byte) g
 		t.Fatalf("%v for the hook command %q", errNoScript, command)
 	}
 	mkdirs(t, filepath.Dir(path[1]))
-	writeFile(t, path[1], string(script))
+	writeFile(t, path[1], string(withTimeLimit(t, script, testLimit)))
 	return guardHook{command: command, script: path[1]}
 }
 

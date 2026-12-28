@@ -108,11 +108,24 @@ func slowScript(t *testing.T, h refusingHook) *exec.Cmd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const limit = "\nTIME_LIMIT = 10\n"
-	if !strings.Contains(string(data), limit) {
-		t.Fatalf("the script has no line %q", limit)
+	return brokenScript(t, h, string(withTimeLimit(t, data, 1)))
+}
+
+// TestTimeLimitOfHooks checks the time limit of each generated hook, because the
+// other tests run a copy with another limit. The limit must be below the timeout of
+// the settings entry, which does not stop the call.
+func TestTimeLimitOfHooks(t *testing.T) {
+	t.Parallel()
+	out, err := guardMap(newGuardFixture(t), memberDev)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return brokenScript(t, h, strings.Replace(string(data), limit, "\nTIME_LIMIT = 1\n", 1))
+	for name, script := range map[string][]byte{keyGuard: out.Guard, "send-message": out.Hook} {
+		limits := timeLimit.FindAllSubmatch(script, -1)
+		if len(limits) != 1 || string(limits[0][1]) != "10" {
+			t.Errorf("%s sets the time limits %q, want one of 10 seconds", name, limits)
+		}
+	}
 }
 
 func faults() []fault {

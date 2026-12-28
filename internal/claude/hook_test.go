@@ -489,7 +489,7 @@ func TestHookCommandQuoting(t *testing.T) {
 	path := filepath.Join(memberDir, "claude", filepath.FromSlash(claude.HookFile))
 	err = os.MkdirAll(filepath.Dir(path), 0o750)
 	if err == nil {
-		err = os.WriteFile(path, out.Hook, 0o600)
+		err = os.WriteFile(path, withTimeLimit(t, out.Hook, testLimit), 0o600)
 	}
 	if err != nil {
 		t.Fatal(err)
