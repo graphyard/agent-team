@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -92,6 +93,50 @@ func writeFile(t *testing.T, path, text string, mode os.FileMode) {
 
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestWriteFileBesideStarts writes and runs programs while other goroutines start
+// processes. With the lock of writeFile, a pass does not depend on an order of
+// events: the lock keeps each start of a process out of the time in which a file is
+// open for writing, so no process can have a copy of it. Without the lock, one start
+// in that time is enough for a failure, and 640 programs give many of them.
+func TestWriteFileBesideStarts(t *testing.T) {
+	t.Parallel()
+
+	const writers, programs = 32, 20
+
+	var (
+		group  sync.WaitGroup
+		failed atomic.Int64
+		first  atomic.Pointer[error]
+	)
+
+	dir := t.TempDir()
+	ran := countCases(t, writers*programs)
+
+	for writer := range writers {
+		group.Go(func() {
+			for i := range programs {
+				name := fmt.Sprintf("%d-%d", writer, i)
+				writeProgram(t, dir, name, "exit 0")
+
+				//nolint:gosec // A program of the test.
+				err := exec.CommandContext(t.Context(), filepath.Join(dir, name)).Run()
+				if err != nil {
+					failed.Add(1)
+					first.CompareAndSwap(nil, &err)
+				}
+
+				ran()
+			}
+		})
+	}
+
+	group.Wait()
+
+	if n := failed.Load(); n != 0 {
+		t.Errorf("%d of %d programs failed, the first with: %v", n, writers*programs, *first.Load())
 	}
 }
 
