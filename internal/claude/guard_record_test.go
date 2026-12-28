@@ -353,6 +353,7 @@ developer | rm -r /tmp/x/[ab] | '/tmp/x/[ab]' has a wildcard
 developer | rm -r /tmp/x/*/a | '/tmp/x/*/a' has a wildcard
 developer | : $[1+1] | do not use ~$[ ]~, an old form of arithmetic. Write ~$(( ))~
 developer | a[1 # ]=1 | an index has a blank and more syntax. Write it with no blank, or in quotes, as in ~a["x y"]=1~
+developer | x=$((a) # b ) | has a comment behind ~$((~, where bash reads none. Write ~$( (~ with a blank
 developer | echo "$[1+1]" | Write ~$(( ))~
 developer | rm -r /tmp/x/$'a' | has a text in ~$'...'~ or ~$"..."~, which bash changes
 developer | rm -r /tmp/x/$"a" | has a text in ~$'...'~ or ~$"..."~, which bash changes
@@ -407,7 +408,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "{above}", filepath.Dir(f.work), "~", "`").Replace
-	compared := testutil.CountCases(t, 55)
+	compared := testutil.CountCases(t, 56)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))

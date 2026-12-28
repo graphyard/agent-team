@@ -2132,6 +2132,9 @@ refused as `parse`, because they are hard to read and nothing needs them:
   comment. In two subshells that start with `((`, bash takes it so, and a `cd` there
   does not run.
 
+A comment in a substitution that starts with `$((` and is no arithmetic is refused as `parse`
+too: bash looks for the `)` also behind the `#`, as in `$((a) # b )`. Write `$( (`.
+
 The guard reads the program of a command behind these programs only:
 
 - the wrappers `builtin`, `command`, `doas`, `env`, `exec`, `nice`, `nohup`,

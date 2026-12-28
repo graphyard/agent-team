@@ -212,13 +212,13 @@ class Parser:
     text loses each continued line before the parser reads the token there, as in
     bash. So it keeps those of a comment and of single quotes, and only those. joined
     holds the place of each one that is gone, and clean the end of the text that has
-    none. others holds the texts with a continued line that bash reads one more time,
+    none. plain is true in a substitution that starts with $((, where bash reads no comment. others holds the texts with a continued line that bash reads one more time,
     without it: a substitution in backquotes, and a text in single quotes, which can be
     the script of a trap."""
 
     def __init__(self, text, commands, scopes, texts):
         self.text, self.pos, self.commands, self.scopes, self.texts = text, 0, commands, scopes, texts
-        self.lists, self.unsure = (), False
+        self.lists, self.unsure, self.plain = (), False, False
         self.joined, self.clean, self.others = [], 0, []
 
     def inner(self, scope):
@@ -271,6 +271,8 @@ class Parser:
             if self.next() in (" ", "\t") or newlines and self.next() == "\n":
                 self.pos += 1
             elif self.next() == "#":
+                if self.plain:
+                    raise Refusal("parse", "it has a comment behind `$((`, where bash reads none. Write `$( (` with a blank")
                 end = self.text.find("\n", self.pos)
                 if end > 0 and self.text[end - 1] == "\\":
                     raise Refusal("parse", "a comment ends in a backslash, so the next line looks like a part of it, and in "
@@ -618,8 +620,10 @@ class Parser:
         if self.at("$((") and self.arithmetic(self.pos + 3, scope):
             return True
         if self.at("$("):
+            plain, self.plain = self.plain, self.at("$((")
             self.pos += 2
             self.substitution((")",), scope)
+            self.plain = plain
             return True
         if self.at("${"):
             self.pos += 2
