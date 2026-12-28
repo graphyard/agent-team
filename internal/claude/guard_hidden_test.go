@@ -18,7 +18,7 @@ import (
 // The random calls of TestGuardHiddenCommand. The variable hiddenVar gives another seed
 // and another count for a long run, as randomWordsVar does.
 const (
-	hiddenSeed  = 2
+	hiddenSeed  = 4
 	hiddenCount = 40000
 	hiddenVar   = "AGENT_TEAM_RANDOM_HIDDEN"
 )

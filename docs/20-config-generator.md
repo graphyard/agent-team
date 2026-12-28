@@ -2110,7 +2110,10 @@ and a second reader for it costs more. The operator of a test in `[[ ]]` is its
 second word, and a word behind a unary operator such as `-f` or `-n` is its operand, so the
 `=` of `[[ -f = ]]` is no operator. In the pattern behind `=~`, `==`, `=` and `!=`, a `#`
 starts no comment, as in `[[ $l =~ ^(#|$) ]]`. `$'...'` ends at a NUL character, and
-`$'\''` is a whole quote in each place, also in a pattern and in `${ }`. `TestGuardReadsFormsAsBash` has these forms, and
+`$'\''` is a whole quote in each place, also in a pattern and in `${ }`. bash reads the
+index of an assignment as one text, also with a `#` or a `(` in it. So the guard refuses an
+index that has a blank and more than names, numbers and simple operators, as in
+`a[1 # ]=1`. `TestGuardReadsFormsAsBash` has these forms, and
 `TestGuardRandomCallsAgreeWithBash` crosses random parts of calls: bash says which
 programs each call runs, and the guard refuses a call when it refuses one of them alone.
 `TestGuardHiddenCommand` puts a refused command behind a random text. When bash can read

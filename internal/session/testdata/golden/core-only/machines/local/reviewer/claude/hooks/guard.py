@@ -195,6 +195,8 @@ PLACE = re.compile(r"[!#]?\w+(?:\[(?![@*]\]|\d+\])|:(?![-=?+]|\s*\d+(?::\d+)?\})
 CALCULATES = ("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-v")
 # The words of [[ ]] with an operand behind them: ! and the operators with one operand.
 UNARY = re.compile("!|-[abcdefghknoprstuvwxzGLNORS]")
+# The rest of an index from its first blank on, when it has no text that starts a comment, a quote or a list.
+PLAIN_INDEX = re.compile(r"[\w\t $+*/%<>?:^~,=!.-]*\]")
 CONTINUED = "\\\n"
 # A text in which each continued line is one for bash: it has no start of a comment or of single quotes, and no other
 # escape.
@@ -502,7 +504,17 @@ class Parser:
             self.commands.append(command)
         return False
 
+    def check_index(self, word):
+        """Refuse an index that word opens and does not close, but for a plain rest. bash reads
+        an index as one text, also with a # or a ( in it."""
+        opened = word.bare.count("[")
+        if opened > word.bare.count("]") and (opened > 1 or not PLAIN_INDEX.match(self.text, self.pos)):
+            raise Refusal("parse", "an index has a blank and more syntax. Write it with no blank, or in quotes, as in "
+                          "`a[\"x y\"]=1`")
+
     def add(self, command, word):
+        if not command.words and re.match(r"\w+\[", word.bare):
+            self.check_index(word)
         if not command.words and ASSIGNMENT_WORD.match(word.bare):
             command.assigned.append(word)
             if INDEX.match(word.value):
@@ -689,7 +701,10 @@ class Parser:
             if self.next() == ")":
                 self.pos += 1
                 return
-            if INDEX.match(self.word(scope).value):
+            word = self.word(scope)
+            if word.bare.startswith("["):
+                self.check_index(word)
+            if INDEX.match(word.value):
                 self.unsure = True
 
     def loop_head(self, scope):
