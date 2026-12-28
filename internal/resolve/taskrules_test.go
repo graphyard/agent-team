@@ -82,12 +82,13 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 
 // TestRulesOfATask checks that the section "The rules of a task" of the process
 // page holds each sentence of the decided rules that is in this repository: the
-// rules of GV-15 (13.1 to 13.6), the two-task rule of GV-17 (13.7) and the rule of
-// GV-18. A part whose rule is in the core points to it.
+// rules of GV-15 (13.1 to 13.6), the two-task rule of GV-17 (13.7), the rule of
+// GV-18 and the rule for generated shell text (13.8). A part whose rule is in the
+// core points to it.
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules()), 64)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules(), shellTextRules()), 71)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
@@ -216,6 +217,24 @@ func twoTaskRules() []pageText {
 		ruleSection("13.7 landing", "Landing stays one at a time, fast-forward only: the second task rebases "+
 			"on the first and runs its checks again before its verdict."),
 		ruleSection("13.7 dialogs", "Owner dialogs name their task."),
+	}
+}
+
+// shellTextRules returns the decision on the rules of the section, and the sentences of
+// part 8.
+func shellTextRules() []pageText {
+	return []pageText{
+		ruleIntro("decided", "The owner decided the rules of sections 13.1 to 13.7 on 2026-12-21 and 2026-12-22 "+
+			"(GV-15, GV-16, GV-17, GV-18), and the rule of section 13.8 on 2026-12-28."),
+		ruleSection("13.8 who", "**Who and when:** the lead, when it writes a brief, and the member that runs the "+
+			"probe or the test."),
+		ruleSection("13.8 lesson", "**Lesson:** `L-20261228-a72440`."),
+		ruleSection("13.8 limits", "A probe or a test that gives generated text to a shell runs in "+
+			"`scripts/bounded.sh`, and the brief gives the three limits."),
+		ruleSection("13.8 harm", "A call that can do harm is only read, with `bash -n`."),
+		ruleSection("13.8 recorder", "A recorder on the `PATH` is no protection."),
+		ruleSection("13.8 script", "[Section 14 of the static analysis page]"+
+			"(10-static-analysis.md#14-message-check-same-kind-search-and-limits) describes the script."),
 	}
 }
 

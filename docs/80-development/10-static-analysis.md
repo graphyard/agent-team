@@ -796,7 +796,8 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
   processes and on the time of the command and all its children together, for
   example `sh scripts/bounded.sh 4G 400 600 <command>`. The memory is a number of
   bytes, or a number with `K`, `M`, `G` or `T`.
-  The reason is a probe with no limit, which probably
+  [Section 13.8 of the process page](50-process-feedback.md#138-the-briefs-of-the-lead)
+  says when a member uses it. The reason is a probe with no limit, which probably
   stopped the whole team on 2026-12-28. `ulimit -v` is no way to do this, because it
   counts for each process and not for the group.
   - The command runs in a scope of the user manager of systemd, in a group of its

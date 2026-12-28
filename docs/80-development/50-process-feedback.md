@@ -1151,9 +1151,10 @@ design](../40-orchestrator.md#54-the-run-end-and-the-improve-phase)).
 
 ## 13. The rules of a task
 
-The owner decided these rules on 2026-12-21 and 2026-12-22 (GV-15, GV-16,
-GV-17, GV-18). Each part names the [lesson](#8-the-lesson-files) of its rule, and
-the lesson file has the status of the rule. This section is the one home of each
+The owner decided the rules of sections 13.1 to 13.7 on 2026-12-21 and 2026-12-22
+(GV-15, GV-16, GV-17, GV-18), and the rule of section 13.8 on 2026-12-28. Each
+part names the [lesson](#8-the-lesson-files) of its rule, and the lesson file has
+the status of the rule. This section is the one home of each
 rule, except where a part names a core text, as sections 13.3 to 13.6 do. The
 core then has the rule, and the part has only what this repository adds. A prompt
 points to a part of this section and does not restate it (lesson
@@ -1286,3 +1287,15 @@ task started, one of the two tasks waits until the other lands.
 Landing stays one at a time, fast-forward only: the second task rebases on the
 first and runs its checks again before its verdict. Owner dialogs name their
 task.
+
+### 13.8 The briefs of the lead
+
+**Who and when:** the lead, when it writes a brief, and the member that runs the
+probe or the test.
+**Lesson:** `L-20261228-a72440`.
+
+A probe or a test that gives generated text to a shell runs in
+`scripts/bounded.sh`, and the brief gives the three limits. A call that can do harm
+is only read, with `bash -n`. A recorder on the `PATH` is no protection.
+[Section 14 of the static analysis page](10-static-analysis.md#14-message-check-same-kind-search-and-limits)
+describes the script.
