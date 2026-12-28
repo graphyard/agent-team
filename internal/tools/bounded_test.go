@@ -20,10 +20,11 @@ import (
 const (
 	boundedScript = repoRoot + "/scripts/bounded.sh"
 
-	// Each run with no scope says didNotRun at its end, and noScope before it when
-	// systemd-run is there.
+	// Each run that does not start its command says didNotRun at its end. When
+	// systemd-run is there, noScope or noGroup is before it.
 	didNotRun = ", and the command did not run"
 	noScope   = "systemd made no scope with these limits"
+	noGroup   = "the scope got no group for the command"
 
 	// Two limits on the memory. The second one is easy to reach.
 	enough = "256M"
@@ -231,9 +232,7 @@ func TestBounded(t *testing.T) {
 			cmd := boundedCommand(t, c.memory, c.processes, c.seconds, "/bin/dash", "-c", noteGroup+c.code)
 			cmd.Args = append([]string{"sh", "-c", `trap '' HUP INT QUIT TERM; exec "$0" "$@"`}, cmd.Args...)
 			cmd.Stdin = strings.NewReader("the input\n")
-			// The script makes systemd forget the scope, so keep its result before.
-			standIn(t, cmd, "systemctl", `case "$*" in *reset-failed*) `+
-				`"$real" --user show -p Result "$3" >result;; esac; exec "$real" "$@"`)
+			keepResult(t, cmd)
 
 			out, err := cmd.CombinedOutput()
 			if cmd.ProcessState == nil {
@@ -398,11 +397,41 @@ func standIn(t *testing.T, cmd *exec.Cmd, name, code string) {
 	cmd.Env = append(cmd.Env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
+// keepResult writes the result that systemd has for the scope of cmd into the file
+// result of its folder. The script makes systemd forget the scope.
+func keepResult(t *testing.T, cmd *exec.Cmd) {
+	t.Helper()
+	standIn(t, cmd, "systemctl", `case "$*" in *reset-failed*) `+
+		`"$real" --user show -p Result "$3" >result;; esac; exec "$real" "$@"`)
+}
+
 // changeArg is the code of a systemd-run that runs the real one with one argument
 // changed. The change is an arm of a case.
 func changeArg(arm string) string {
 	return `n=$#; while [ "$n" -gt 0 ]; do case $1 in ` + arm +
 		`;; *) set -- "$@" "$1";; esac; shift; n=$((n - 1)); done; exec "$real" "$@"`
+}
+
+// leaveInGroup is the code of a mkdir that leaves a process in the group of the scope
+// for the given seconds.
+func leaveInGroup(seconds string) string {
+	return `"$real" "$@" && { sleep ` + seconds + ` >/dev/null 2>&1 & }`
+}
+
+// TestBoundedBusyGroup checks that the command runs when the group of the scope still
+// has a process for a moment, as after a mkdir that just ended. The script tries for
+// much longer than the process stays.
+func TestBoundedBusyGroup(t *testing.T) {
+	t.Parallel()
+	needManager(t)
+
+	cmd := boundedCommand(t, enough, "50", "60", "sh", "-c", "echo out; exit 7")
+	standIn(t, cmd, "mkdir", leaveInGroup("0.3"))
+
+	out, _ := cmd.CombinedOutput() //nolint:errcheck // The exit code is checked.
+	if got := cmd.ProcessState.ExitCode(); got != 7 || !strings.HasPrefix(string(out), "out\nbounded: exit 7, ") {
+		t.Errorf("exit %d and %q, want exit 7 and the output of the command", got, out)
+	}
 }
 
 // TestBoundedWrongScope checks that the command does not run in a scope that has not
@@ -417,15 +446,15 @@ func TestBoundedWrongScope(t *testing.T) {
 		mkdir = "mkdir"
 	)
 
-	cases := []struct{ name, program, code string }{
+	cases := []struct{ name, program, code, want string }{
 		// The value infinity is no limit.
-		{"no limit on the memory", run, changeArg(`MemoryMax=*) set -- "$@" MemoryMax=infinity`)},
-		{"no limit on the processes", run, changeArg(`TasksMax=*) set -- "$@" TasksMax=infinity`)},
-		{"another scope", run, changeArg(`--unit=*) set -- "$@" "--unit=bounded-other-$$.scope"`)},
-		{"no folder for the group", mkdir, "exit 1"},
+		{"no limit on the memory", run, changeArg(`MemoryMax=*) set -- "$@" MemoryMax=infinity`), noScope},
+		{"no limit on the processes", run, changeArg(`TasksMax=*) set -- "$@" TasksMax=infinity`), noScope},
+		{"another scope", run, changeArg(`--unit=*) set -- "$@" "--unit=bounded-other-$$.scope"`), noScope},
+		{"no folder for the group", mkdir, "exit 1", noGroup},
 		// The system refuses to give the memory to the groups below a group that has
 		// a process.
-		{"no memory for the group", mkdir, `"$real" "$@" && { sleep 600 >/dev/null 2>&1 & }`},
+		{"no memory for the group", mkdir, leaveInGroup("600"), noGroup},
 	}
 	compared := countCases(t, 5)
 
@@ -434,9 +463,16 @@ func TestBoundedWrongScope(t *testing.T) {
 			t.Parallel()
 			defer compared()
 
-			cmd := boundedCommand(t, small, "20", "20", "touch", "ran")
+			cmd := boundedCommand(t, small, "20", "60", "touch", "ran")
+			keepResult(t, cmd)
 			standIn(t, cmd, c.program, c.code)
-			assertDidNotRun(t, cmd, 1, noScope+didNotRun)
+			assertDidNotRun(t, cmd, 1, c.want+didNotRun)
+
+			// The script gives up, and does not wait for the time limit.
+			result := readText(t, filepath.Join(cmd.Dir, "result"))
+			if result != "Result=success\n" {
+				t.Errorf("systemd has %q for the scope", result)
+			}
 		})
 	}
 }

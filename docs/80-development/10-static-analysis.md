@@ -834,6 +834,12 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     each process of that group (`memory.oom.group`). When the time limit is reached,
     systemd ends each process of the scope. The limit on the processes kills
     nothing: a new process then does not start.
+  - The script turns on the memory limit for that group with a write of `+memory`. The
+    kernel refuses the write while the scope has a process outside the groups below
+    it. For a moment it still counts the `mkdir` of the script that just ended, and 4
+    of about 9,400 runs did not start for that reason. So the script tries again each
+    0.1 seconds, for 5 seconds. The longest delay in a probe was 6.44 ms. The wait
+    costs time only when the command would else not run.
   - The command gets no swap (`MemorySwapMax=0`). With swap, the kernel can move the
     memory of the command there, and the command passes its limit with no kill. This
     is how the memory limit of a control group works. Nobody tried it here.
@@ -862,10 +868,10 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     `unknown`, for example after the time limit.
   - It exits with the code of the command. A run that systemd ended has the code of
     the signal, 137 or 143. The code is 2 with the usage for wrong arguments. It is 1
-    when there is no scope with these limits and no group for the command, for example
-    with no `systemd-run` or no user manager. The command then does not run, because a
-    run with no limit is what the script must prevent. So the script does not work on
-    macOS.
+    when there is no scope with these limits, for example with no `systemd-run` or no
+    user manager, or when the scope gets no group for the command. The message says
+    which of the two it is. The command then does not run, because a run with no limit
+    is what the script must prevent. So the script does not work on macOS.
   - It does not use `--collect` of `systemd-run`. systemd then forgets the scope
     after the time limit, and nothing can name that limit. The script removes the
     failed scope itself.

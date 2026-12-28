@@ -8,8 +8,9 @@
 #
 # The command runs in a scope of systemd. At its end no process of the scope is
 # left. The script exits with the code of the command, with 2 for wrong arguments,
-# and with 1 when there is no scope: it never runs the command with no limit. The
-# design is in docs/80-development/10-static-analysis.md, section 14.
+# and with 1 when there is no scope, or no group in it for the command: it never
+# runs the command with no limit. The design is in
+# docs/80-development/10-static-analysis.md, section 14.
 set -u
 
 # The part in the scope. It stays outside the group of the command, so that it can
@@ -42,12 +43,21 @@ if [ "${1-}" = --in-the-scope ]; then
 		number "$file"
 		case $value in unknown | max) exit 1 ;; esac
 	done
+	echo scope >"$report"
 	# The command gets a group of its own, and the kernel kills the whole group at
-	# the limit of the scope.
+	# the limit of the scope. The kernel refuses the write of +memory while the scope
+	# has a process outside the two groups, and for a moment it still counts the mkdir
+	# that ended. So try for 5 seconds.
 	{
-		mkdir "$group/report" "$group/command" && echo $$ >"$group/report/cgroup.procs" &&
-			echo +memory >"$group/cgroup.subtree_control" && echo 1 >"$group/command/memory.oom.group"
-	} 2>/dev/null || exit 1
+		mkdir "$group/report" "$group/command" && echo $$ >"$group/report/cgroup.procs" || exit 1
+		tries=50
+		until echo +memory >"$group/cgroup.subtree_control"; do
+			tries=$((tries - 1))
+			[ "$tries" -gt 0 ] || exit 1
+			sleep 0.1
+		done
+		echo 1 >"$group/command/memory.oom.group" || exit 1
+	} 2>/dev/null
 	# shellcheck disable=SC2016 # the inner shell expands it
 	sh -c 'echo $$ >"$1/cgroup.procs" && echo started >"$2" && shift 2 && exec "$@"' \
 		sh "$group/command" "$report" "$@"
@@ -152,10 +162,20 @@ code=$?
 trap '' HUP INT TERM
 end_scope
 
-if [ ! -s "$report" ]; then
+# The first line of the report says how far the run came. A command that ran has
+# replaced the line scope.
+state=
+read -r state <"$report"
+case $state in
+'')
 	say "systemd made no scope with these limits, and the command did not run"
 	exit 1
-fi
+	;;
+scope)
+	say "the scope got no group for the command, and the command did not run"
+	exit 1
+	;;
+esac
 
 peak=unknown tasks=unknown memory_kills=unknown process_hits=unknown left=unknown
 while read -r key value; do
