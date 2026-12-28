@@ -63,7 +63,7 @@ safety.
 | `make check` (on demand) | All local checks | Nothing. It reports. |
 | [Commit check](#9-commit-check) (on demand) | Tool build, tests with the coverage ratchet, Markdown lint and `agent-team validate`, on one commit in a new checkout | Nothing. It reports. |
 | Pre-push hook | Format check, lint, Markdown lint, module checks, tests with the coverage ratchet | The push. **The hook is the enforced gate.** |
-| CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks. CI skips the tests for a commit that has a matching tested note from the pre-push hook. | Nothing. CI is advisory: `main` requires no status check. A failed run shows on the commit. |
+| CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks | Nothing. CI is advisory: `main` requires no status check. A failed run shows on the commit. |
 | CI on pushes to `main` only | Fuzz runs | Nothing |
 | CI weekly schedule, and `scheduled.yml` started by hand | `make sources-check`: the real sources of the core library at their tested and newest versions. `govulncheck`, external link check. All on Linux | Nothing. A failure shows as a failed run. |
 | CI on macOS, only by hand (`platforms.yml`) | The [tests](#5-tests) of the root module, without the coverage ratchet, and `make sources-check` | Nothing. A failure shows as a failed run. |
@@ -73,18 +73,19 @@ Fuzz runs only on pushes to `main`. The weekly jobs are small, and they are in
 `.github/workflows/scheduled.yml`. When the owner chose where macOS runs, a
 minute on macOS counted more than a minute on Linux. So the checks of macOS are
 in `.github/workflows/platforms.yml`, which only a person starts
-([ADR 0048](../90-decisions/0048-macos-runs-only-by-hand.md)). That job does not
-read the tested notes. The [CI section of CLAUDE.md](../../CLAUDE.md#ci) says
-when a person starts it. A test of `internal/tools` pins the events, the
-permissions, the jobs and the skip by a tested note of the three workflows. It
-also refuses a job off Linux that an event other than a start by hand can
-start, a workflow that reads a secret, a second step of `ci.yml` that runs the
-tests, and a second YAML document.
+([ADR 0048](../90-decisions/0048-macos-runs-only-by-hand.md)). The
+[CI section of CLAUDE.md](../../CLAUDE.md#ci) says when a person starts it. No
+workflow reads the [tested notes](#tested-notes): CI runs the tests for each
+commit. A test of `internal/tools` pins the events, the permissions, the jobs and
+the steps that run checks of the three workflows. It also refuses a job off Linux
+that an event other than a start by hand can start, a workflow that reads a
+secret, a condition on the step of `ci.yml` that runs the tests, a second such
+step, and a second YAML document.
 
 ### Tested notes
 
-`make test` takes several minutes, and the pre-push hook already runs it. So
-CI does not run it again for a commit that the hook tested.
+The checks of the pre-push hook take several minutes. So the hook writes a note on
+a commit that passed them, and does not run them again for that commit.
 
 - Before the checks run, the pre-push hook saves the commit of `HEAD`. After
   the checks pass, the hook writes a git note on that commit in the notes ref
@@ -123,8 +124,8 @@ CI does not run it again for a commit that the hook tested.
   platform also lets the hook skip. Like the checks, the skip looks at
   `HEAD`, not at the pushed commits. If the line is there, the hook skips the
   checks, because the same tree passed them with the same Go version on the
-  same platform. With a remote, it merges and pushes the notes, so that CI can
-  skip `make test` too. The skip applies to each push, also to a plain
+  same platform. With a remote, it merges and pushes the notes, so that another
+  clone gets them. The skip applies to each push, also to a plain
   `git push` and a manual run. So a push that failed on the network, after
   the checks passed, needs no second run of the checks. To run the checks
   again on such a commit, run `make check`.
@@ -154,30 +155,22 @@ CI does not run it again for a commit that the hook tested.
   branch. After it writes the note, it fetches the notes of the remote and
   merges them with the `cat_sort_uniq` strategy, so that the push of the notes
   is a fast-forward.
-- The note only saves CI time. If the hook cannot write or push the note, it
-  prints a warning and the push of the branch continues. The errors of git
-  are in `pre-push.log`. If `go env` fails, the hook stops the push, because
-  the checks need Go too.
+- The note only saves a second run of the hook. If the hook cannot write or push
+  the note, it prints a warning and the push of the branch continues. The errors
+  of git are in `pre-push.log`. If `go env` fails, the hook stops the push,
+  because the checks need Go too.
 - `git push --dry-run` also writes and pushes a note. Git does not tell the
   hook that the push is a dry run. The note is true, because the checks passed.
-- The CI `go` job always runs the format check, the lint, the module checks and
-  `govulncheck`. `govulncheck` runs after the tests, also when the tests fail
-  or CI skips them. CI skips `make test` only when the note of the pushed commit
-  has a `tested` line with the tree of the checked-out commit, the exact Go
-  version of CI and the platform of CI. CI compares the whole line. A note in
-  an older format has no such line, so CI runs the tests. The log tells whether
-  CI ran or skipped the tests, and why. CI stops the workflow commands while
-  it prints the note, so that a line of the note cannot act as a command.
-- The tree of a commit never changes. So the tree check in CI finds only a note
-  that a person wrote or changed by hand.
-- For a pull request, CI checks out a merge commit. That commit has no note, so
-  CI runs the tests.
-- A skipped run, in CI or in the hook, does not add a new random sample of the
-  tests. So a test that fails only now and then is not run again for a tree
-  that passed once. `-shuffle=on` gives a new sample on each run, and a CI run
-  of the tests adds one more sample.
+- CI does not read the notes. It runs `make test` for each commit, because the
+  note does not name the version of git, and CI can have another one than the
+  computer of the hook. A run of `main` that skipped the tests was green for code
+  that failed with the git of CI.
+- A skipped run of the hook does not add a new random sample of the tests. So the
+  hook does not run a test that fails only now and then again for a tree that
+  passed once. `-shuffle=on` gives a new sample on each run, and the run of CI
+  adds one more sample.
 - Anyone with push access can write a note, so the skip trusts the people who
-  push. CI is advisory, and the pre-push hook stays the gate.
+  push.
 
 ## Components
 
@@ -336,8 +329,7 @@ CI does not run it again for a commit that the hook tested.
     the file.
   - The pre-push hook runs `make test`. If the baseline went up, the hook stops
     the push. Commit `.coverage-baseline.json`, then push again.
-  - CI runs the same check, unless a tested note lets it skip `make test`
-    (see [Tested notes](#tested-notes)). CI never writes or commits the file.
+  - CI runs the same check. CI never writes or commits the file.
   - CI compares the baseline file at the head with the baseline file at the base.
     For a push, the base is the commit before the push. If that commit is not
     available (a new branch or a force-push), the base is the parent commit. For
@@ -820,26 +812,25 @@ each rule of the scan on small texts.
   The pre-push hook stops the push until the raised file is committed. CI only
   checks.
 - The checks run before a push, not before each commit.
-- CI skips `make test` for a commit that has a tested note from the pre-push
-  hook with the same tree, Go version and platform. The skip trusts the people
-  who push.
+- CI always runs `make test` (2026-12-28). Before, it skipped the tests for a
+  commit with a tested note. The reason for the change is in
+  [Tested notes](#tested-notes).
 - The clean environment of the hook sets `GOWORK=off`, so the checks of the
   hook run in module mode, as in CI, also when a `go.work` file exists. Plain
   `make` commands do not change.
-- CI skips `make test` only for the exact Go version of the note, not for
+- The hook skips its checks only for the exact Go version of the note, not for
   another patch release. Each `go.mod` (the root module, the tools module
   and the actionlint module) has the same `toolchain` line, so the local Go
   command (with the default `GOTOOLCHAIN=auto`) and `setup-go` in CI use the
   same patch release for all the tests. Update the three lines together for
   each new patch release.
-- The note gives the platform (`GOOS/GOARCH`). CI skips `make test` only when
-  the platform of the note is the platform of CI.
+- The note gives the platform (`GOOS/GOARCH`). The hook skips its checks only when
+  the platform of the note is its own platform.
 - The hook runs `make` and `go` in a clean environment. It ignores the
   settings of the shell and the values saved with `go env -w`. It keeps the
   proxy and module download variables, because they do not change the
   result.
-- CI runs `govulncheck` after the tests, also when the tests fail or CI skips
-  them.
+- CI runs `govulncheck` after the tests, also when the tests fail.
 - The hook appends each run to the note, so the note keeps the runs of other
   machines.
 - The pre-push hook skips its checks on each push when a tested note

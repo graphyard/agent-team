@@ -36,8 +36,8 @@ stamp() {
 }
 
 # The line of the tested note for this run: the tree of the tested commit, the
-# Go version and the platform. CI looks for the same line. None of the three
-# values is empty, so read finds three lines.
+# Go version and the platform. A later run looks for the same line. None of the
+# three values is empty, so read finds three lines.
 v=$(clean go env GOVERSION GOOS GOARCH) || {
 	echo "pre-push: go env failed" >&2
 	exit 1
@@ -66,13 +66,13 @@ push_notes() {
 	git push --quiet --no-verify "$1" refs/notes/tested 2>>"$log"
 }
 note_warning() {
-	echo "pre-push: warning: could not record or push the tested note; the branch push goes on, and CI runs make test; the cause is in $log" >&2
+	echo "pre-push: warning: could not record or push the tested note; the branch push goes on; the cause is in $log" >&2
 }
 
 # A run with the same line already passed the checks on this commit, for
 # example a run by make push or a push that failed on the network. The tree,
 # the Go version and the platform are the same, so skip the checks. Push the
-# note, so that CI can skip make test too.
+# note, so that another clone gets it.
 if git notes --ref=tested show "$head" 2>/dev/null | grep -qxF "$line"; then
 	stamp "skipped the checks for HEAD $head: a tested note matches; at" | tee -a "$log"
 	if [ -n "$remote" ] && ! push_notes "$remote"; then
@@ -122,12 +122,12 @@ if ! git diff --quiet HEAD -- .coverage-baseline.json; then
 	exit 1
 fi
 
-# Record that the tested commit passed the checks, so that CI can skip make
-# test for it. The note is in refs/notes/tested. Its line gives one run on one
-# line, so that a merge of two notes keeps each run whole. Each run appends its
-# lines, so the note keeps the runs of other machines. The note only saves CI
-# time, so each reason to write no note, and each failure here, lets the push
-# continue. The errors of git go to the log. Without a remote, for example in
+# Record that the tested commit passed the checks, so that a later run of the
+# hook can skip them. The note is in refs/notes/tested. Its line gives one run on
+# one line, so that a merge of two notes keeps each run whole. Each run appends
+# its lines, so the note keeps the runs of other machines. The note only saves a
+# second run, so each reason to write no note, and each failure here, lets the
+# push continue. The errors of git go to the log. Without a remote, for example in
 # a run by make push, no note means that the push runs the checks again, so
 # the run fails.
 no_note() {

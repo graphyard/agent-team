@@ -278,12 +278,7 @@ func pinnedWorkflows() map[string]workflowPin {
 			`  step {"if":"steps.lintcache.outputs.cache-hit == 'true'",` +
 				`"name":"Mark the cached lint binary as current","run":"touch bin/agent-team-lint"}`,
 			`  step {"run":"make fmt-check lint modcheck"}`,
-			`  step {"continue-on-error":true,"name":"Check out the tested notes","uses":"actions/checkout","with":{` +
-				`"path":".tested-notes","persist-credentials":false,"ref":"refs/notes/tested"}}`,
-			`  step {"env":{"NOTES_DIR":".tested-notes","SHA":"${{ github.sha }}"},"id":"tested",` +
-				`"name":"Look for a tested note",` +
-				`"run sha256":"7f944e94c2881cb7216ccb259ab5ae760bef89ed3ed0a2c290f422f8932656f3"}`,
-			`  step {"if":"steps.tested.outputs.skip != 'true'","run":"make test"}`,
+			`  step {"run":"make test"}`,
 			`  step {"if":"${{ !cancelled() }}","run":"make vuln"}`, //nolint:misspell // a function of GitHub
 			`job workflows: {"runs-on":"ubuntu-latest"}`,
 		}},
@@ -319,8 +314,8 @@ func pinnedWorkflows() map[string]workflowPin {
 }
 
 // TestWorkflows pins the events, the permissions and the jobs of each
-// workflow, and the steps of the jobs that hold the skip by a tested note and
-// the scheduled and macOS checks.
+// workflow, and the steps of the jobs that hold the tests and the scheduled and
+// macOS checks.
 func TestWorkflows(t *testing.T) {
 	t.Parallel()
 
@@ -382,13 +377,13 @@ func TestNoWorkflowReadsASecret(t *testing.T) {
 	}
 }
 
-// TestOneStepRunsTheTests checks that only the step with the condition of the
-// skip by a tested note runs the tests in the CI workflow.
+// TestOneStepRunsTheTests checks that one step of the CI workflow runs the
+// tests, with no condition.
 func TestOneStepRunsTheTests(t *testing.T) {
 	t.Parallel()
 
 	got := testSteps(t, readText(t, workflowsDir+"/"+ciWorkflow))
-	if want := []string{`go: "steps.tested.outputs.skip != 'true'"`}; !slices.Equal(got, want) {
+	if want := []string{"go: null"}; !slices.Equal(got, want) {
 		t.Errorf("the steps of %s that run the tests are %q, want %q", ciWorkflow, got, want)
 	}
 }

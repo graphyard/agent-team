@@ -364,9 +364,8 @@ command. The lesson tests stay in `internal/resolve`, which holds the parser of
 the lesson files (`lessons_test.go`, `lessonrefs_test.go`), because a second
 parser would be a second home of the format. The item tests join them there
 (`backlogitem_test.go` holds the parser, `backlog_test.go` its cases), and the
-two kinds of file share one reader of the folders (`idfolders_test.go`). `make test` runs them, so `make check`
-and the pre-push hook run them. CI skips `make test` only for a commit with a
-tested note ([static analysis design](10-static-analysis.md)).
+two kinds of file share one reader of the folders (`idfolders_test.go`). `make test` runs them, so `make check`,
+the pre-push hook and CI run them ([static analysis design](10-static-analysis.md)).
 
 Each check below refuses with the path and the reason:
 

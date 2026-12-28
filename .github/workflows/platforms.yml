@@ -10,8 +10,7 @@ permissions:
 
 jobs:
   # macOS is a supported platform. The tests run without the coverage
-  # ratchet, because its baseline comes from Linux. The job does not read the
-  # tested notes: a person who starts it wants the checks to run.
+  # ratchet, because its baseline comes from Linux.
   macos:
     runs-on: macos-latest
     # A run takes a few minutes. The limit stops a run that hangs.

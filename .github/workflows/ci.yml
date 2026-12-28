@@ -36,76 +36,14 @@ jobs:
       # lint builds the lint binary. make tools would also install the
       # markdownlint packages, which only the docs job uses.
       - run: make fmt-check lint modcheck
-      # The pre-push hook writes a note in refs/notes/tested on a commit that
-      # passed make test on a clean working tree. Each run that the note
-      # records is one line: "tested <tree> <Go version> <GOOS>/<GOARCH>".
-      # The checkout fails when the ref does not exist yet.
-      - name: Check out the tested notes
-        continue-on-error: true
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/notes/tested
-          path: .tested-notes
-          persist-credentials: false
-      - name: Look for a tested note
-        id: tested
-        env:
-          SHA: ${{ github.sha }}
-          NOTES_DIR: .tested-notes
-        run: |
-          # A notes tree names each file by the commit, with or without a
-          # fan-out of directories, for example ab/cdef... So compare the path
-          # without slashes. Anyone with push access can write a note, so the
-          # skip trusts the pushers. CI is advisory: the hook is the gate.
-          skip=false
-          reason="no tested note for $SHA"
-          note=
-          if [ -d "$NOTES_DIR" ]; then
-            note=$(cd "$NOTES_DIR" && find . -path ./.git -prune -o -type f -print |
-              awk -v sha="$SHA" '{ p = substr($0, 3); gsub("/", "", p) } p == sha { print $0 }')
-          fi
-          if [ -n "$note" ]; then
-            note=$NOTES_DIR/$note
-            tree=$(git rev-parse 'HEAD^{tree}')
-            # One line each: the Go version, GOOS and GOARCH.
-            # shellcheck disable=SC2046 # split the three lines into $1 to $3
-            set -- $(go env GOVERSION GOOS GOARCH)
-            gover=$1
-            platform=$2/$3
-            # Match the whole line, so that the tree, the Go version and the
-            # platform come from one run.
-            if grep -qxF "tested $tree $gover $platform" "$note"; then
-              skip=true
-              reason="the tested note has a run with tree $tree, $gover and $platform"
-            else
-              reason="the tested note has no run with tree $tree, $gover and $platform"
-            fi
-            # Stop the workflow commands while the note prints, so that the
-            # runner cannot read a line of it as a command. An indent is not
-            # enough, because the runner trims leading spaces.
-            token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-            echo "Note for $SHA:"
-            echo "::stop-commands::$token"
-            cat "$note"
-            # A note without a final newline must not hide the next line.
-            echo
-            echo "::$token::"
-          fi
-          if [ "$skip" = true ]; then
-            echo "make test is skipped: $reason"
-          else
-            echo "make test runs: $reason"
-          fi
-          echo "skip=$skip" >> "$GITHUB_OUTPUT"
-      - if: steps.tested.outputs.skip != 'true'
-        run: make test
-      # vuln runs also when make test fails or is skipped.
+      - run: make test
+      # vuln runs also when make test fails.
       - if: ${{ !cancelled() }}
         run: make vuln
 
   # The go job runs make test, which checks the coverage against the committed
-  # baseline, unless a tested note shows that the pre-push hook ran it. This
-  # job fails if the pushed commits lower a number in the baseline file.
+  # baseline. This job fails if the pushed commits lower a number in the baseline
+  # file.
   coverage-ratchet:
     runs-on: ubuntu-latest
     steps:
