@@ -62,7 +62,7 @@ safety.
 |---|---|---|
 | `make check` (on demand) | All local checks | Nothing. It reports. |
 | [Commit check](#9-commit-check) (on demand) | Tool build, tests with the coverage ratchet, Markdown lint and `agent-team validate`, on one commit in a new checkout | Nothing. It reports. |
-| Pre-push hook | Format check, lint, Markdown lint, module checks, tests with the coverage ratchet | The push. **The hook is the enforced gate.** |
+| Pre-push hook | Format check, lint, Markdown lint, module checks, tests with the coverage ratchet. For a change of the guard, also its [live git tests](#8-pre-push-hook) | The push. **The hook is the enforced gate.** |
 | CI on each push and pull request | Lint, module checks, tests, `govulncheck`, workflow checks, docs checks | Nothing. CI is advisory: `main` requires no status check. A failed run shows on the commit. |
 | CI on pushes to `main` only | Fuzz runs | Nothing |
 | CI weekly schedule, and `scheduled.yml` started by hand | `make sources-check`: the real sources of the core library at their tested and newest versions. `govulncheck`, external link check. All on Linux | Nothing. A failure shows as a failed run. |
@@ -129,6 +129,9 @@ a commit that passed them, and does not run them again for that commit.
   `git push` and a manual run. So a push that failed on the network, after
   the checks passed, needs no second run of the checks. To run the checks
   again on such a commit, run `make check`.
+  The skip holds also for the [live git tests](#8-pre-push-hook), and the note does
+  not say if they ran. So a push to another branch can skip them for a change that
+  they never tested.
   The hook still refuses a push while a file of the list in
   [section 8](#8-pre-push-hook) has uncommitted changes. It adds a line to
   `pre-push.log` and keeps the log of the run that passed. If the remote
@@ -524,6 +527,21 @@ a commit that passed them, and does not run them again for that commit.
   checks, and the tests with the coverage ratchet
   (`make fmt-check lint mdlint modcheck test`). A push that drops
   coverage is refused.
+- After these checks pass, the hook runs the two live git tests of the guard,
+  `TestLiveGuardGitCommands` and `TestLiveGuardGitForms`, when the push changes a
+  file in `internal/claude/`. They compare the guard with the installed git, take
+  minutes, and need no `hc` and no `claude`. No other check runs them, and before
+  2026-12-28 one of them was red for three days and nobody saw it.
+  - The hook reads the refs of the push from its input, as git gives them, and
+    compares the commit of the remote with the pushed one. It takes the whole
+    folder, so that no list of files can miss one.
+  - It also runs the two tests when it cannot tell what the push changes: for a new
+    branch, and for a commit of the remote that the clone does not have. A push that
+    only deletes refs does not need them.
+  - Without a remote, as in `make push`, it has no input, and compares `HEAD` with
+    the upstream of the branch. With no upstream, it runs them.
+  - `go test` passes when its pattern matches no test, and when a test skips itself.
+    So the hook also stops the push unless the two tests passed.
 - If `make test` raised the baseline, the hook stops the push and tells you to
   commit `.coverage-baseline.json`. The hook does not stage files.
 - The hook does not run `govulncheck`, because its result depends on a remote

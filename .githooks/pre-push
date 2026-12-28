@@ -1,8 +1,8 @@
 #!/bin/sh
-# Pre-push gate: format check, lint, Markdown lint, module checks, and the
-# tests with the coverage ratchet. It does not run govulncheck, because that
-# result depends on a remote database and not on the change. Turn the hook on
-# with `make hooks`.
+# Pre-push gate: format check, lint, Markdown lint, module checks, the tests with
+# the coverage ratchet, and for a change of the guard its live git tests. It does
+# not run govulncheck, because that result depends on a remote database and not on
+# the change. Turn the hook on with `make hooks`.
 set -eu
 
 cd "$(git rev-parse --show-toplevel)"
@@ -30,6 +30,26 @@ log=$(git rev-parse --git-path pre-push.log)
 head=$(git rev-parse HEAD)
 # The remote of the push. It is empty in a manual run or a run by make push.
 remote=${1:-}
+
+# The live git tests of the guard take minutes, so they run only when the push
+# changes this folder, or when the hook cannot tell. git diff fails for a commit
+# that is not in this clone, and for the zeros that git gives as the commit of a
+# new branch.
+guard_changed=no
+compare_guard() {
+	git diff --quiet "$1" "$2" -- internal/claude 2>/dev/null || guard_changed=yes
+}
+# git gives one line for each ref: <local ref> <local commit> <remote ref>
+# <remote commit>. The local commit of a deletion is zeros. Without a remote, no
+# git writes the input, so do not wait for it.
+refs=0
+if [ -n "$remote" ]; then
+	while read -r _ local_commit _ remote_commit; do
+		refs=$((refs + 1))
+		case $local_commit in *[!0]*) compare_guard "$remote_commit" "$local_commit" ;; esac
+	done
+fi
+[ "$refs" -ne 0 ] || compare_guard '@{upstream}' "$head"
 stamp() {
 	echo "pre-push: $1 $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 	if [ -r /proc/loadavg ]; then echo "pre-push: load $(cat /proc/loadavg)"; fi
@@ -100,11 +120,32 @@ if [ -n "$(git status --porcelain --untracked-files=all)" ] ||
 	clean_before=no
 fi
 rc_file=$(mktemp)
-trap 'rm -f "$rc_file"' EXIT
+live_file=$(mktemp)
+trap 'rm -f "$rc_file" "$live_file"' EXIT
+
+# live_tests runs the two live git tests of the guard. go test also passes when
+# its pattern matches no test and when a test skips itself, so count the passes.
+live_tests() {
+	echo "pre-push: the push can change internal/claude, so run the live git tests of the guard"
+	clean go test -tags live -count=1 -timeout 30m -v -run '^TestLiveGuardGit(Commands|Forms)$' \
+		./internal/claude >"$live_file" 2>&1 || {
+		cat "$live_file"
+		return 1
+	}
+	cat "$live_file"
+	passes=$(grep -c '^--- PASS: TestLiveGuardGit' "$live_file") || true
+	[ "$passes" -eq 2 ] || {
+		echo "pre-push: $passes of the 2 live git tests of the guard ran and passed"
+		return 1
+	}
+}
 {
 	stamp "HEAD $head at"
 	rc=0
 	clean make --no-print-directory fmt-check lint mdlint modcheck test 2>&1 || rc=$?
+	if [ "$rc" -eq 0 ] && [ "$guard_changed" = yes ]; then
+		live_tests || rc=$?
+	fi
 	stamp "exit $rc at"
 	echo "$rc" >"$rc_file"
 } | tee "$log"

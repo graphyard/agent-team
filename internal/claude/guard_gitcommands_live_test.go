@@ -90,18 +90,27 @@ func TestLiveGuardGitCommands(t *testing.T) {
 	}
 }
 
+// crashingForm is the one form that TestLiveGuardGitForms does not run, because git
+// 2.53.0 crashes on it: it ends with a segmentation fault. A crash on each other form
+// fails the test.
+const crashingForm = "git diff --find-object=other --all"
+
 // TestLiveGuardGitForms gives the guard each command of the installed git with each
 // option of its help, behind each of its first words and with each list of operands,
-// and runs in git each form that passes. git help is left out: it can open a browser.
+// and runs in git each form that passes, but crashingForm. git help is left out: it
+// can open a browser.
 func TestLiveGuardGitForms(t *testing.T) {
 	t.Parallel()
 	g := newGitTop(t)
 	verbs := gitVerbs(t)
-	var ran atomic.Int64
+	var ran, leftOut atomic.Int64
 	t.Cleanup(func() {
 		t.Logf("git ran %d forms that pass", ran.Load())
 		if ran.Load() < 60000 {
 			t.Error("want 60000 forms or more")
+		}
+		if leftOut.Load() != 1 {
+			t.Errorf("left out %d forms, want only %q", leftOut.Load(), crashingForm)
 		}
 	})
 	for _, name := range installedGitCommands(t, g) {
@@ -113,7 +122,9 @@ func TestLiveGuardGitForms(t *testing.T) {
 			first := append([]string{""}, listCell(verbs[name])...)
 			slices.Sort(first)
 			forms := gitFormsOf(name, installedOptions(t, g, name), slices.Compact(first), listCell(gitOperands))
-			ran.Add(int64(checkPassingGitForms(t, g, name, forms)))
+			kept := slices.DeleteFunc(slices.Clone(forms), func(form string) bool { return form == crashingForm })
+			leftOut.Add(int64(len(forms) - len(kept)))
+			ran.Add(int64(checkPassingGitForms(t, g, name, kept)))
 		})
 	}
 }

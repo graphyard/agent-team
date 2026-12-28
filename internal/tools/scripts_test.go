@@ -334,10 +334,11 @@ func readRecords(t *testing.T, path string) []map[string]string {
 	var records []map[string]string
 
 	for line := range strings.Lines(readText(t, path)) {
-		fields := strings.Split(strings.TrimSuffix(line, "\n"), "|")
-		record := map[string]string{"call": fields[0]}
+		// The call can have a "|" too.
+		call, fields, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "|pwd=")
+		record := map[string]string{"call": call}
 
-		for _, field := range fields[1:] {
+		for field := range strings.SplitSeq("pwd="+fields, "|") {
 			key, value, _ := strings.Cut(field, "=")
 			record[key] = value
 		}
@@ -848,6 +849,7 @@ func TestPrePushHookRunsInCleanEnv(t *testing.T) {
 	t.Parallel()
 
 	f := newHookFixture(t)
+	f.fake(t, "go", liveOutput)
 
 	got := f.hook(t)
 	if got.status != 0 || !strings.Contains(got.out, "recorded the tested note") {
@@ -858,6 +860,7 @@ func TestPrePushHookRunsInCleanEnv(t *testing.T) {
 	want := []string{
 		"make --no-print-directory tools",
 		"make --no-print-directory fmt-check lint mdlint modcheck test",
+		liveCall,
 	}
 
 	if !slices.Equal(calls(made), want) {
@@ -875,9 +878,10 @@ func TestPrePushHookRunsInCleanEnv(t *testing.T) {
 		compared++
 	}
 
-	// The two calls of make, and go env for the line of the note.
-	if compared != 3 {
-		t.Errorf("compared %d calls, want 3", compared)
+	// The two calls of make, the live tests, because the hook has no input and no
+	// upstream, and go env for the line of the note.
+	if compared != 4 {
+		t.Errorf("compared %d calls, want 4", compared)
 	}
 }
 

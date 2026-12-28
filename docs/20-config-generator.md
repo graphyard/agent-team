@@ -1980,8 +1980,11 @@ also reads a short form of a long option, for example `--u` for `--update-refs` 
 option that makes it refuse, and runs in git each one that passes.
 `TestGuardGitCommandsAgreeWithGit` does the same for each other command of
 `git help -a`, with no option. With `-tags live`, `TestLiveGuardGitForms` runs each
-option of each command of the installed git, and `TestLiveGuardGitCommands` names each
-command that a new version of git adds.
+option of each command of the installed git, but for one form that crashes git
+2.53.0, `git diff --find-object=other --all`. `TestLiveGuardGitCommands` names each
+command that a new version of git adds. The
+[pre-push hook](80-development/10-static-analysis.md#8-pre-push-hook) runs the two
+for a change of the guard.
 
 **The text that git runs.** For each member, a command that git runs from its own
 arguments counts as a call of its own, in the top folder of the worktree. So each

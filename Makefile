@@ -129,7 +129,8 @@ INDEX_TESTS := ^(TestLessonIndex|TestBacklogIndex)$$
 index:
 	AGENT_TEAM_UPDATE_GOLDEN=1 go test -count=1 -run '$(INDEX_TESTS)' ./internal/resolve/
 
-# The full local gate: the checks of the pre-push hook, plus vuln.
+# The full local gate: the checks of the pre-push hook but the live git tests of
+# the guard, plus vuln.
 check: fmt-check lint mdlint modcheck test vuln
 
 # Run the checks of the pre-push hook before the connection to the remote
