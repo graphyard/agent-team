@@ -856,9 +856,12 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     that, and the scope ends at its time limit. systemd then still lists the failed
     scope, and the file of the report stays in the temporary folder. The same can
     happen to an inner run when the outer run ends.
-  - A caller can ignore `HUP`, `INT`, `QUIT` or `TERM`, as `nohup` does with `HUP`.
-    The script sets the four back for the command. With `TERM` ignored, a run would
-    end up to 90 seconds after its time limit, because systemd waits before it kills.
+  - A caller can ignore signals, and its programs then ignore them too. The script sets
+    `INT`, `QUIT` and `TERM` back for the command. A shell ignores the first two for a
+    command in the background, and the script starts the scope there. With `TERM`
+    ignored, a run would end up to 90 seconds after its time limit, because systemd
+    waits before it kills. `HUP` stays as the caller has it, so a run below `nohup`
+    goes on after the end of the terminal.
   - It prints the peak of the memory and of the processes, how often a limit was
     reached, and the number of processes that were left. The part of the script that
     reads the numbers is outside the group of the command, so it reports after a kill

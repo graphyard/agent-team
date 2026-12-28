@@ -141,18 +141,19 @@ stopped() {
 
 # A shell runs a trap only after its foreground command ends, so the scope is in
 # the background. A shell gives a background command no input and no Ctrl-C, so
-# the two are set again here. A caller can ignore HUP and TERM, and the command and
-# the part that reports would then ignore them too. At the time limit, systemd sends
-# TERM and waits up to 90 seconds before it kills. There is no --collect: systemd
-# then forgets the result of the scope. systemd-run changes a $ in the arguments of
-# the command, but for --expand-environment=no. The policy is not kill: the scope
-# then gets the result oom-kill, for which GNOME shows an alert. Delegate lets the
-# script make groups in the scope.
+# the two are set again here. A caller can ignore TERM, and the command and the part
+# that reports would then ignore it too. At the time limit, systemd sends TERM and
+# waits up to 90 seconds before it kills. HUP stays ignored when the caller ignores
+# it, so that a run below nohup goes on. There is no --collect: systemd then forgets
+# the result of the scope. systemd-run changes a $ in the arguments of the command,
+# but for --expand-environment=no. The policy is not kill: the scope then gets the
+# result oom-kill, for which GNOME shows an alert. Delegate lets the script make
+# groups in the scope.
 exec 3<&0
 # shellcheck disable=SC2086 # unset_dir is two words or none
 systemd-run --user --scope --quiet --expand-environment=no --unit="$unit" -p MemoryMax="$memory" \
 	-p MemorySwapMax=0 -p TasksMax="$processes" -p RuntimeMaxSec="$seconds" -p OOMPolicy=continue -p Delegate=yes \
-	env $unset_dir --default-signal=HUP,INT,QUIT,TERM sh "$0" --in-the-scope "$report" "$unit" "$@" <&3 3<&- &
+	env $unset_dir --default-signal=INT,QUIT,TERM sh "$0" --in-the-scope "$report" "$unit" "$@" <&3 3<&- &
 child=$!
 trap 'stopped HUP 1' HUP
 trap 'stopped INT 2' INT

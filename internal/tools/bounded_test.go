@@ -173,8 +173,14 @@ func boundedCases() []boundedCase {
 		// A shell cannot trap a signal that it got as ignored.
 		{
 			"signals are not ignored", enough, "50", "60",
-			`for s in HUP INT QUIT TERM; do trap "echo $s" $s; kill -$s $$; done`, 0,
-			"HUP\nINT\nQUIT\nTERM\nbounded: exit 0, " + plain,
+			`for s in INT QUIT TERM; do trap "echo $s" $s; kill -$s $$; done`, 0,
+			"INT\nQUIT\nTERM\nbounded: exit 0, " + plain,
+		},
+		// The end of a terminal sends HUP to the process group. The run goes on when
+		// its caller ignores HUP.
+		{
+			"a hangup below nohup", enough, "50", "60", "kill -HUP 0; echo went on; exit 5", 5,
+			"went on\nbounded: exit 5, " + plain,
 		},
 		{
 			"the clean environment stays clean", enough, "50", "60", `echo "[${XDG_RUNTIME_DIR-}]"`, 0,
@@ -222,7 +228,7 @@ func TestBounded(t *testing.T) {
 	t.Parallel()
 	needManager(t)
 
-	compared := countCases(t, 12)
+	compared := countCases(t, 13)
 
 	for _, c := range boundedCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -231,6 +237,8 @@ func TestBounded(t *testing.T) {
 
 			cmd := boundedCommand(t, c.memory, c.processes, c.seconds, "/bin/dash", "-c", noteGroup+c.code)
 			cmd.Args = append([]string{"sh", "-c", `trap '' HUP INT QUIT TERM; exec "$0" "$@"`}, cmd.Args...)
+			// A case sends a signal to its process group, so the test is not in it.
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			cmd.Stdin = strings.NewReader("the input\n")
 			keepResult(t, cmd)
 
