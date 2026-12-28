@@ -2136,7 +2136,8 @@ refused as `parse`, because they are hard to read and nothing needs them:
 
 A comment in a substitution that starts with `$((`, `<((` or `>((` and is no arithmetic is
 refused as `parse` too: bash looks for the `)` also behind the `#`, as in `$((a) # b )`. Write
-`$( (`.
+`$( (`. More text behind `time -p` with no blank is refused as `parse`: `-p#a` is one word for
+bash, and no option with a comment.
 
 The guard reads the program of a command behind these programs only:
 

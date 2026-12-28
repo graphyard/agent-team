@@ -353,6 +353,8 @@ class Parser:
                     self.skip()
                     if self.at("-p"):
                         self.pos += 2
+                        if self.next() not in WORD_END:
+                            raise Refusal("parse", "it has more text behind `time -p`. Write a blank behind `-p`")
                         self.skip()
                     if re.match(r"--\s", self.text[self.pos:self.pos + 3]):
                         self.pos += 2
