@@ -408,21 +408,29 @@ func TestBoundedSignalBeforeTheCommand(t *testing.T) {
 	}
 }
 
+// gaveUp starts the line that emptyScope prints when it waited too long.
+const gaveUp = "the stand-in gave up: "
+
 // emptyScope is the code of a systemd-run that ends before it is in its scope: systemd
 // gets a process that has ended, for which its parent did not wait. The scope is then
-// active and has no process. The code asks systemd with a pause (see assertScopeGone), and
-// gives up after 20 seconds.
-const emptyScope = `for arg; do case $arg in --unit=*) unit=${arg#--unit=};; esac; done
-sh -c 'true & echo $! >ended; exec sleep 600' >/dev/null 2>&1 &
-until [ -s ended ] && read -r ended <ended && grep -q '^State:.Z' "/proc/$ended/status"; do sleep 0.01; done
+// active and has no process. The process lives for a moment, so that its parent is
+// already the sleep when it ends. The shell can else collect it, and it is then gone.
+// The code looks with a pause (see assertScopeGone), and gives up after 20 seconds.
+const emptyScope = `wait_for() {
+	end=$(($(date +%s) + 20))
+	until "$1"; do
+		[ "$(date +%s)" -lt "$end" ] || { echo "` + gaveUp + `$2"; kill "$!"; exit 1; }
+		sleep 0.2
+	done
+}
+has_ended() { [ -s ended ] && read -r ended <ended && grep -qs '^State:.Z' "/proc/$ended/status"; }
+is_active() { [ "$(systemctl --user show -p ActiveState --value "$unit")" = active ]; }
+for arg; do case $arg in --unit=*) unit=${arg#--unit=};; esac; done
+sh -c 'sleep 0.5 & echo $! >ended; exec sleep 600' >/dev/null 2>&1 &
+wait_for has_ended "the ended process is not there"
 busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager \
 	StartTransientUnit 'ssa(sv)a(sa(sv))' "$unit" fail 2 PIDs au 1 "$ended" RuntimeMaxUSec t 60000000 0 >/dev/null
-tries=100
-until [ "$(systemctl --user show -p ActiveState --value "$unit")" = active ]; do
-	tries=$((tries - 1))
-	[ "$tries" -gt 0 ] || { kill "$!"; exit 1; }
-	sleep 0.2
-done
+wait_for is_active "the scope is not active"
 kill "$!"
 `
 
@@ -438,7 +446,12 @@ func TestBoundedEmptyScope(t *testing.T) {
 
 	begin := time.Now()
 
-	assertDidNotRun(t, cmd, 1, noScope+didNotRun)
+	out, _ := cmd.CombinedOutput() //nolint:errcheck // The exit code is checked.
+	if strings.Contains(string(out), gaveUp) {
+		t.Fatalf("the script printed %q", out)
+	}
+
+	assertEnd(t, cmd, string(out), 1, noScope+didNotRun)
 
 	if took := time.Since(begin); took > lateAfter {
 		t.Errorf("the script ended after %v, want at most %v", took, lateAfter)
