@@ -110,7 +110,7 @@ func TestGuardHC(t *testing.T) {
 		{"status of the lead", memberLead, pass, statusCalls(), 4},
 		{"plain", memberDev, pass, plainHerdrWords(), 24},
 		{"help", memberDev, pass, teamHelpCalls(), 11},
-		{"not covered", memberDev, pass, notCovered(t, ruleHC), 10},
+		{"not covered", memberDev, pass, notCovered(t, ruleHC), 13},
 	})
 }
 
