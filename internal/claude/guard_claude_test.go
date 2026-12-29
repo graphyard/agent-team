@@ -5,8 +5,8 @@ package claude_test
 
 import "testing"
 
-// claudeCalls are the calls of the program claude, and the changes of the
-// variable that names its config folder.
+// claudeCalls are the calls of the program claude. The changes of the variable
+// that names its config folder are in variableChanges.
 func claudeCalls() []string {
 	return []string{
 		"claude", "claude mcp add -s user x y", "claude -p x", "/usr/local/bin/claude mcp list", "./claude",
@@ -22,16 +22,7 @@ func claudeCalls() []string {
 		"find . -exec claude --version {} +", "find . -exec xargs claude --version ;",
 		"(claude mcp list)", "echo $(claude mcp list)", "echo `claude mcp list`", "claude -p x | cat",
 		"echo x | claude -p", "true && claude", "if claude; then ls; fi", "ls; claude &",
-		"CLAUDE_CONFIG_DIR=x claude --version", "CLAUDE_CONFIG_DIR=x sh script.sh", "CLAUDE_CONFIG_DIR=x",
-		"CLAUDE_CONFIG_DIR= sh script.sh", "CLAUDE_CONFIG_DIR+=x",
-		"export CLAUDE_CONFIG_DIR=x", "export CLAUDE_CONFIG_DIR", "export A=1 CLAUDE_CONFIG_DIR=x",
-		"declare -x CLAUDE_CONFIG_DIR=x", "typeset CLAUDE_CONFIG_DIR=x", "readonly CLAUDE_CONFIG_DIR=x",
-		"f() { local CLAUDE_CONFIG_DIR=x; }", "unset CLAUDE_CONFIG_DIR", "unset -v CLAUDE_CONFIG_DIR",
-		"command export CLAUDE_CONFIG_DIR=x",
-		"env CLAUDE_CONFIG_DIR=x sh script.sh", "env A=1 CLAUDE_CONFIG_DIR=x sh script.sh",
-		"env -u CLAUDE_CONFIG_DIR sh script.sh", "env -uCLAUDE_CONFIG_DIR sh script.sh",
-		"env --unset=CLAUDE_CONFIG_DIR sh script.sh", "sudo CLAUDE_CONFIG_DIR=x sh script.sh",
-		"find . -exec env CLAUDE_CONFIG_DIR=x sh script.sh ;",
+		"CLAUDE_CONFIG_DIR=x claude --version",
 	}
 }
 
@@ -51,20 +42,22 @@ func plainClaudeWords() []string {
 		"grep -rn 'CLAUDE_CONFIG_DIR=' docs", "echo CLAUDE_CONFIG_DIR=x",
 		"CLAUDE_CONFIG_DIRS=x sh script.sh", "export CLAUDE_CONFIG_DIRS=x", "unset CLAUDE_CONFIG_DIRS",
 		"env -u CLAUDE_CONFIG_DIRS sh script.sh", "MY_CLAUDE_CONFIG_DIR=x sh script.sh",
+		"export CLAUDE_CONFIG_{DIRS,X}=y", "export CLAUDE_CONFIG_DIR{S,X}=y", "export {A,B}=CLAUDE_CONFIG_DIR",
+		"export 'CLAUDE_CONFIG_{DIR,X}'",
 	}
 }
 
 // TestGuardClaude checks that the guard refuses each direct call of claude but
-// claude --version, and each change of CLAUDE_CONFIG_DIR. A call that only names
-// them passes, and so do the forms that the docs list as not covered.
+// claude --version. A call that only names claude or its variable passes, and so do
+// the forms that the docs list as not covered.
 func TestGuardClaude(t *testing.T) {
 	t.Parallel()
 	checkGuardSets(t, []guardSet{
-		{"claude, developer", memberDev, ruleClaude, claudeCalls(), 65},
-		{"claude, lead", memberLead, ruleClaude, claudeCalls(), 65},
-		{"names of claude, developer", memberDev, pass, plainClaudeWords(), 36},
-		{"names of claude, lead", memberLead, pass, plainClaudeWords(), 36},
-		{"list of the docs, developer", memberDev, pass, notCovered(t, ruleClaude), 9},
-		{"list of the docs, lead", memberLead, pass, notCovered(t, ruleClaude), 9},
+		{"claude, developer", memberDev, ruleClaude, claudeCalls(), 44},
+		{"claude, lead", memberLead, ruleClaude, claudeCalls(), 44},
+		{"names of claude, developer", memberDev, pass, plainClaudeWords(), 40},
+		{"names of claude, lead", memberLead, pass, plainClaudeWords(), 40},
+		{"list of the docs, developer", memberDev, pass, notCovered(t, ruleClaude), 13},
+		{"list of the docs, lead", memberLead, pass, notCovered(t, ruleClaude), 13},
 	})
 }

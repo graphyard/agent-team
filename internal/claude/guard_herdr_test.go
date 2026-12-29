@@ -10,22 +10,13 @@ import (
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
-// herdrCalls are the calls of herdr, of the commands that control the team,
-// and the changes of a variable of herdr.
+// herdrCalls are the calls of herdr, and of the commands that control the team.
 func herdrCalls() []string {
 	return []string{
 		"hc ls", "hc --version", "/usr/local/bin/hc ls", "herdr", "herdr-core serve", "herdr-app ls",
 		"timeout 5 hc ls",
 		"(hc ls)", "echo $(hc ls)", "hc ls | cat", "xargs hc send x", "find . -name x -exec hc ls {} +",
-		"HC_SESSION=x hc ls", "HC_SESSION=x sh script.sh", "HC_SESSION=x", "export HC_SESSION=x", "export HC_SESSION",
-		"unset HC_SESSION", "unset -v HC_SESSION", "declare -x HC_SESSION=x", "typeset HC_X=1", "readonly HC_X=1",
-		"f() { local HC_X=1; }", "command export HC_SESSION=x", "builtin export HC_SESSION=x",
-		"command unset HC_SESSION",
-		"env -u HC_SESSION sh script.sh", "env -uHC_SESSION sh script.sh", "env -iu HC_SESSION sh script.sh",
-		"env --unset=HC_SESSION sh script.sh", "env --uns=HC_SESSION sh script.sh",
-		"env --unset HC_SESSION sh script.sh",
-		"env HC_SOCKET=/x sh script.sh", "env A=1 HC_SOCKET=/x sh script.sh", "sudo HC_SOCKET=/x sh script.sh",
-		"find . -exec env HC_X=1 sh script.sh ;",
+		"HC_SESSION=x hc ls",
 		"agent-team hc x -- ls", "agent-team start x", "agent-team stop", "/x/bin/agent-team stop x",
 		"agent-team st$x",
 		"c=stop; agent-team $c", "agent-team $(echo stop)",
@@ -68,19 +59,58 @@ func plainHerdrWords() []string {
 	}
 }
 
-// TestGuardHC checks that the guard refuses each direct call of herdr, each
-// command that controls the team, and each change of a variable of herdr. The
-// help of these commands passes, and agent-team status for a member with
-// guard.status. The forms that the docs list as not covered pass.
+// variableChanges are the changes of the variable name. In some, bash gives the
+// name only after it expands braces or a variable. The last two change nothing, and
+// the docs say that they count as a change.
+func variableChanges(name string) []string {
+	last := len(name) - 1
+	part := strings.LastIndex(name, "_") + 1
+	inName := strings.NewReplacer("NAME", name, "LETTER", name[:last]+"{"+name[last:]+",S}",
+		"PART", name[:part]+"{"+name[part:]+",X}")
+	calls := []string{
+		"NAME=x sh script.sh", "NAME=x", "NAME= sh script.sh", "NAME+=x", "A=1 NAME=x sh script.sh",
+		"export NAME=x", "export NAME", "export A=1 NAME=x", "export 'NAME'=x", "unset NAME", "unset -v NAME",
+		"declare -x NAME=x", "typeset NAME=x", "readonly NAME=x", "f() { local NAME=x; }",
+		"command export NAME=x", "builtin export NAME=x", "command unset NAME",
+		"env -u NAME sh script.sh", "env -uNAME sh script.sh", "env -iu NAME sh script.sh",
+		"env --unset=NAME sh script.sh", "env --uns=NAME sh script.sh", "env --unset NAME sh script.sh",
+		"env NAME=/x sh script.sh", "env A=1 NAME=/x sh script.sh", "sudo NAME=/x sh script.sh",
+		"find . -exec env NAME=x sh script.sh ;",
+		"export PART=y", "unset LETTER", "export {NAME,X}=y", "declare -x PART=y",
+		"env --unset=LETTER sh script.sh", "n=NAME; export $n=x",
+		"declare -p NAME", "unset -f NAME",
+	}
+	for i, call := range calls {
+		calls[i] = inName.Replace(call)
+	}
+	return calls
+}
+
+// TestGuardVariables checks that the rules hc and claude refuse the same changes,
+// each for its own variable.
+func TestGuardVariables(t *testing.T) {
+	t.Parallel()
+	ofHerdr, ofClaude := variableChanges("HC_SESSION"), variableChanges(configEnv)
+	checkGuardSets(t, []guardSet{
+		{"herdr, developer", memberDev, ruleHC, ofHerdr, 36},
+		{"herdr, lead", memberLead, ruleHC, ofHerdr, 36},
+		{"claude, developer", memberDev, ruleClaude, ofClaude, 36},
+		{"claude, lead", memberLead, ruleClaude, ofClaude, 36},
+	})
+}
+
+// TestGuardHC checks that the guard refuses each direct call of herdr, and each
+// command that controls the team. The help of these commands passes, and
+// agent-team status for a member with guard.status. The forms that the docs list as not covered pass.
 func TestGuardHC(t *testing.T) {
 	t.Parallel()
 	checkGuardSets(t, []guardSet{
-		{"refused", memberDev, ruleHC, append(herdrCalls(), statusCalls()...), 53},
-		{"refused for the lead", memberLead, ruleHC, herdrCalls(), 49},
+		{"refused", memberDev, ruleHC, append(herdrCalls(), statusCalls()...), 30},
+		{"refused for the lead", memberLead, ruleHC, herdrCalls(), 26},
 		{"status of the lead", memberLead, pass, statusCalls(), 4},
 		{"plain", memberDev, pass, plainHerdrWords(), 24},
 		{"help", memberDev, pass, teamHelpCalls(), 11},
-		{"not covered", memberDev, pass, notCovered(t, ruleHC), 6},
+		{"not covered", memberDev, pass, notCovered(t, ruleHC), 10},
 	})
 }
 

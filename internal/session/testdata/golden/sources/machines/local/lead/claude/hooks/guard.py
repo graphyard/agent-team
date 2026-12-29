@@ -1900,16 +1900,17 @@ HERDR = ("hc", "herdr", "herdr-core", "herdr-app")
 def changed_names(before, words):
     """Return the names of the variables that a command sets or removes. words
     is the command behind its wrappers, and before holds the words in front of
-    it: its assignments, and the words of a wrapper such as env -u."""
+    it: its assignments, and the words of a wrapper such as env -u. It reads each
+    word as its braces and its known variables expand."""
     texts = []
-    for word in before:
-        name, equals, value = word.value.partition("=")
+    for text in [t for w in before for t in patterns(w)]:
+        name, equals, value = text.partition("=")
         if equals and long_option(name, "unset"):
             texts.append(value)
         else:
-            texts.append(re.sub("^-[^-u]*u", "", word.value))
+            texts.append(re.sub("^-[^-u]*u", "", text))
     if words and name_of(words[0]) in SETTERS:
-        texts += [w.value for w in words[1:]]
+        texts += [t for w in words[1:] for t in patterns(w)]
     return {match.group() for match in map(PARAMETER.match, texts) if match}
 
 

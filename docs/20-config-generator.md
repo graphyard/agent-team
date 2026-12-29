@@ -2770,10 +2770,14 @@ another member. The rule `hc` refuses:
   `agent-team help <command>`. The other forms of [the help](#10-commands) are
   refused: `-help`, and a flag after an argument, as in `agent-team stop x --help`;
 - a change of an `HC_*` variable: an assignment, `export`, `declare`, `typeset`,
-  `readonly`, `local` and `unset`, and `env` with an assignment or `-u`. Without
+  `readonly`, `local` and `unset`, and `env` with an assignment or `-u`. The guard also
+  reads a name that braces or a variable with a known value give. Without
   `HC_SESSION`, a script of the member would reach the default core of the user.
 
-A read such as `echo $HC_SESSION` and `command -v hc` passes.
+A read such as `echo $HC_SESSION`, `printenv HC_SESSION` and `command -v hc` passes.
+`declare -p` and `unset -f` with the variable count as a change too, although they change
+nothing: a rule that reads the options of each of these commands is one more place for a
+mistake, and `echo` and `printenv` do the same job.
 
 **Not covered by `hc`** (`TestGuardHC` has each line):
 
@@ -2783,6 +2787,10 @@ A read such as `echo $HC_SESSION` and `command -v hc` passes.
 - `for HC_SESSION in x; do sh script.sh; done`
 - `: $((HC_SESSION=1)); sh script.sh`
 - `go run ./cmd/agent-team hc x -- ls`
+- `trap 'hc ls' EXIT`
+- `alias c='hc ls'`: a later line `c` runs it.
+- `declare -n r=HC_SESSION; r=x`
+- `n=$(echo HC_SESSION); export $n=x`: a name that only bash knows.
 
 **Claude Code.** A command such as `claude mcp add -s user` writes a program into a
 Claude config, and a later session starts it. The rule `protected` sees only a direct
@@ -2793,10 +2801,11 @@ write of these files. So the rule `claude`
   of `find`. Only `claude --version` passes, with that one literal argument: `xargs`
   adds arguments that the guard does not see, so `xargs claude --version` is refused;
 - a change of `CLAUDE_CONFIG_DIR`, in the forms that the rule `hc` refuses for an `HC_*`
-  variable. Its removal counts too: with no value, `claude` uses the config of the user.
+  variable, so also `declare -p` and `unset -f` with it. Its removal counts too: with no
+  value, `claude` uses the config of the user.
 
 The reason tells the member to ask the user, through the lead, to run the command. A read
-such as `echo $CLAUDE_CONFIG_DIR` and `command -v claude` passes, and so does a command
+such as `echo $CLAUDE_CONFIG_DIR`, `printenv CLAUDE_CONFIG_DIR` and `command -v claude` passes, and so does a command
 that only names `claude`, such as `go test ./internal/claude`.
 
 **Not covered by `claude`** (`TestGuardClaude` has each line):
@@ -2810,6 +2819,10 @@ that only names `claude`, such as `go test ./internal/claude`.
 - `printf -v CLAUDE_CONFIG_DIR x; sh script.sh`
 - `for CLAUDE_CONFIG_DIR in x; do sh script.sh; done`
 - `: $((CLAUDE_CONFIG_DIR=1)); sh script.sh`
+- `trap 'claude mcp list' EXIT`
+- `alias c='claude mcp list'`: a later line `c` runs it.
+- `declare -n r=CLAUDE_CONFIG_DIR; r=x`
+- `n=$(echo CLAUDE_CONFIG_DIR); export $n=x`: a name that only bash knows.
 
 **Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
 a redirection or `tee`, the destination of `cp`, `mv`, `ln`, `install` or
