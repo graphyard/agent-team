@@ -2729,8 +2729,9 @@ Three rules say where the guard looks:
   an option and in a quoted text: `sort -o .git/config x`. For `cp`, `ln`,
   `install` and `truncate`, only the destination counts, and for `mv` each path.
   For `git config` and the commands of `GIT_TEXTS`, only a call with `--output`
-  counts. A path that a variable builds counts when its text still names the file:
-  `"$D/.git/config"`, and not `.git/$f`.
+  counts. A path from a variable counts when the guard knows the value by rule S2 (above),
+  as in `f=config; tee .git/$f`, or when its text still names the file, as in
+  `"$D/.git/config"`. `.git/$f` with an unknown `$f` does not count.
   `cp` or `rsync` of a folder with a `.git`, or of a `.git`, over or into a
   repository that exists is refused. The refusal has the name `protected`.
 - **C, `git init`.** It is refused when its folder is a repository already, or a
@@ -2943,9 +2944,10 @@ and `-r`, for example) and checks the same paths as for a redirection:
 A source is only read, so `cp '<state>/refusals-x.log' /tmp/y` passes. This
 holds for a hard link too: `ln <file> <name>` without `-s`, `cp -l` and
 `cp --link` of a protected file pass, and a later write through the new name
-changes the protected file. A destination that a variable builds is not checked, and neither is a source that
-a variable builds when the destination is a folder, because its name is not
-known. A folder that holds a protected file deeper down is not protected
+changes the protected file. Only rule B checks a destination that a variable
+builds, so only one that itself names the config or a hook of git. A source that a
+variable builds is not checked when the destination is a folder, because its name is
+not known. A folder that holds a protected file deeper down is not protected
 (`cp -r <folder> <project root>/`).
 
 **Fail closed.** The command of each generated hook is:
@@ -3002,7 +3004,8 @@ guard never chases them. A form of them that passes is not a defect:
 - A wrapper that is not on the list, such as `ionice`, `flock`, `chrt`,
   `taskset`, `trap` and `watch`.
 - Another interpreter, such as `python -c`, `perl -e` and `node -e`.
-- `eval`, and a command or a path that a variable or an expansion builds. The
+- `eval`, and a command or a path that a variable or an expansion builds, but for a
+  path or a name that rule S2 of "Reads of secrets" promises to read. The
   guard refuses `eval`, a program name that a variable builds, and a
   destructive command on a built path, but for a recursive `rm` whose path it
   surely knows. Each refusal stays; a form of the item that passes is not a
@@ -3046,8 +3049,8 @@ limits of the guard:
   `export GIT_DIR='<folder>/.git'; git status` the call passes, and
   `GIT_DIR='<folder>/.git' git status` is refused as a variable before git.
 - A redirection, `tee`, or destination of `cp`, `mv`, `ln`, `install` or
-  `truncate` whose path a variable builds, for each protected file
-  (**Protected files**). The same holds for a relative path after a
+  `truncate` whose path a variable builds, for each protected file but the ones that
+  rule B counts (**Protected files**). The same holds for a relative path after a
   `cd` into a folder that the guard does not know, after a `cd` with no folder, and
   after a second `cd` when the first one fails:
   `(cd none; cd .claude && echo x > settings.json)`. It holds for the folder of a
