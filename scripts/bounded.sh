@@ -37,12 +37,13 @@ if [ "${1-}" = --in-the-scope ]; then
 		done <"$group/$1"
 	}
 	# count_left <group>: add the processes of the group, and of each group below it,
-	# to left. The command can make groups below its own.
+	# to left. The command can make groups below its own. A * does not match a name
+	# that starts with a dot.
 	count_left() {
 		while read -r _; do
 			left=$((left + 1))
 		done <"$1/cgroup.procs"
-		for below in "$1"/*/; do
+		for below in "$1"/*/ "$1"/.[!.]*/ "$1"/..?*/; do
 			[ ! -d "$below" ] || count_left "${below%/}"
 		done
 	}
@@ -117,9 +118,8 @@ if [ -z "${XDG_RUNTIME_DIR-}" ] && [ -d "/run/user/$(id -u)" ]; then
 	unset_dir="-u XDG_RUNTIME_DIR"
 fi
 
-unit=bounded-$$-$(date +%s).scope
-report=$(mktemp) || exit 1
-trap 'rm -f -- "$report"' EXIT
+unit= report=
+trap '[ -z "$report" ] || rm -f -- "$report"' EXIT
 
 # property <name>: the property of the scope that systemd has.
 property() { systemctl --user show -p "$1" --value "$unit" 2>/dev/null; }
@@ -142,6 +142,7 @@ end_scope() {
 # command can also remove the file, or make it unreadable: then the state is gone.
 read_state() {
 	state=gone
+	[ -n "$report" ] || state=
 	[ ! -r "$report" ] || {
 		state=
 		read -r state <"$report"
@@ -157,12 +158,23 @@ stopped() {
 		kill -s KILL "$child"
 		wait "$child"
 	} 2>/dev/null
-	end_scope
+	# systemd-run can end before it is in the scope. systemd then keeps the empty scope
+	# until its time limit, or starts it later and lists it as failed.
+	systemctl --user stop --no-block "$unit" 2>/dev/null
+	[ -z "$unit" ] || end_scope
 	read_state
 	case $state in '' | scope) set -- "$1 before the command ran" "$2" ;; esac
 	say "stopped by $1, and no process is left"
 	exit "$((128 + $2))"
 }
+
+# The traps come first: a signal in the first moments would else end the script with
+# no message and leave the report.
+trap 'stopped HUP 1' HUP
+trap 'stopped INT 2' INT
+trap 'stopped TERM 15' TERM
+unit=bounded-$$-$(date +%s).scope
+report=$(mktemp) || exit 1
 
 # A shell runs a trap only after its foreground command ends, so the scope is in
 # the background. A shell gives a background command no input and no Ctrl-C, so
@@ -174,12 +186,6 @@ stopped() {
 # but for --expand-environment=no. The policy is not kill: the scope then gets the
 # result oom-kill, for which GNOME shows an alert. Delegate keeps systemd from a change
 # of the groups that the script makes in the scope.
-#
-# The traps come before the start: a signal in the first moments would else end the
-# script with no message and leave the report.
-trap 'stopped HUP 1' HUP
-trap 'stopped INT 2' INT
-trap 'stopped TERM 15' TERM
 # With a closed input, the next line would fail and the command would not run.
 [ -e /dev/fd/0 ] || exec </dev/null
 exec 3<&0

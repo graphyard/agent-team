@@ -858,7 +858,15 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     command goes on. So the command has its own group.
   - At the end, and after `HUP`, `INT` or `TERM` to the script, it kills each
     process that is left in the scope. When the signal came before the command ran, the
-    message says so. After a `KILL` of the script, nothing does
+    message says so. After a signal, the script also stops the scope: `systemd-run` can
+    end before it is in the scope, and systemd then keeps the empty scope until its time
+    limit, or starts it later and lists it as failed. The script sets its traps before it makes its file and the scope. A signal
+    before the traps, in the first few milliseconds, ends the script with no message.
+    Then there is no scope and no file, and the command did not run. A signal to
+    each process of the group, such as Ctrl-C, can also end the `mktemp` of the script
+    after it made the file and before it gave the name. Then the empty file stays.
+    `TestBoundedSignalSweep` sends signals at many moments, from the traps to a time when
+    the command runs. After a `KILL` of the script, nothing does
     that, and the scope ends at its time limit. systemd then still lists the failed
     scope, and the file of the report stays in the temporary folder. The same can
     happen to an inner run when the outer run ends.

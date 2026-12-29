@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 const (
@@ -26,12 +27,22 @@ const (
 	noScope   = "systemd made no scope with these limits"
 	noGroup   = "the scope got no group for the command"
 
-	// beforeCommand is in the message of a signal that comes before the command.
+	// beforeCommand is in the message of a signal that comes before the command, and
+	// noneIsLeft is the end of each message of a signal.
 	beforeCommand = " before the command ran"
+	noneIsLeft    = ", and no process is left"
+
+	// lateAfter is the longest time from a signal to the end of the script. It has room
+	// for a busy machine, and it is half of the time limit of the runs that get a signal.
+	lateAfter = 30 * time.Second
 
 	// Two limits on the memory. The second one is easy to reach.
 	enough = "256M"
 	small  = "64M"
+
+	// The programs of the script for which a test has a stand-in more than one time.
+	systemdRun = "systemd-run"
+	makeDir    = "mkdir"
 
 	// noteGroup is shell code that writes the scope of the command into the file
 	// group of its folder.
@@ -118,6 +129,13 @@ func boundedCommand(t *testing.T, args ...string) *exec.Cmd {
 // and systemd has no unit of it. It looks at the group itself.
 func assertNoneLeft(t *testing.T, dir string) {
 	t.Helper()
+	assertScopeGone(t, scopeGroup(t, dir), dir)
+}
+
+// scopeGroup returns the group of the scope of the command that noted its group in the
+// folder dir.
+func scopeGroup(t *testing.T, dir string) string {
+	t.Helper()
 
 	noted := strings.TrimSpace(readText(t, filepath.Join(dir, "group")))
 
@@ -126,16 +144,41 @@ func assertNoneLeft(t *testing.T, dir string) {
 		t.Fatalf("the command ran in the group %q, want its group in a scope of the script", noted)
 	}
 
+	return group
+}
+
+// assertScopeGone fails t unless the group of a scope has no process, systemd has no
+// unit of it, and the folder of its run has no report.
+func assertScopeGone(t *testing.T, group, dir string) {
+	t.Helper()
+
 	// The scope has groups below it, and populated counts their processes too.
 	if left := readText(t, "/sys/fs/cgroup"+group+"/cgroup.events"); strings.Contains(left, "populated 1") {
 		t.Errorf("the scope %s still has processes", group)
 	}
 
-	show := systemctl(t, runtimeDir(), "show", "-p", "LoadState", "--value", filepath.Base(group))
+	// A busy systemd needs a moment to forget a scope that the script stopped. A scope
+	// that starts later is active or failed in the end. systemd answers before it does its
+	// waiting jobs, so many questions without a pause would keep the scope there.
+	const forgets = "LoadState=loaded\nActiveState=inactive\n"
 
-	out, err := show.CombinedOutput()
-	if err != nil || string(out) != "not-found\n" {
-		t.Errorf("systemd says %q, %v about the scope, want not-found", out, err)
+	state := forgets
+	for begin := time.Now(); state == forgets && time.Since(begin) < lateAfter; {
+		show := systemctl(t, runtimeDir(), "show", "-p", "LoadState", "-p", "ActiveState", filepath.Base(group))
+
+		out, err := show.CombinedOutput()
+		if err != nil {
+			t.Fatalf("ask systemd about the scope: %v: %s", err, out)
+		}
+
+		state = string(out)
+		if state == forgets {
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+
+	if state != "LoadState=not-found\nActiveState=inactive\n" {
+		t.Errorf("systemd says %q about the scope, want not-found", state)
 	}
 
 	reports, err := filepath.Glob(filepath.Join(dir, "tmp.*"))
@@ -233,12 +276,12 @@ func boundedCases() []boundedCase {
 			"processes left behind", enough, "50", "60", "sleep 600 & sleep 600 & exit 3", 3,
 			"bounded: exit 3, " + numbers + noHits + "bounded: processes left behind and killed: 2\n",
 		},
-		// The command can make groups below its own.
+		// The command can make groups below its own, and a name can start with a dot.
 		{
 			"processes left in groups below", enough, "50", "60",
-			`g=/sys/fs/cgroup$(cat group); mkdir -p "$g/a/b" "$g/c"; ` +
-				`for d in . a a/b c; do sleep 600 & echo $! >"$g/$d/cgroup.procs"; done; exit 3`, 3,
-			"bounded: exit 3, " + numbers + noHits + "bounded: processes left behind and killed: 4\n",
+			`g=/sys/fs/cgroup$(cat group); mkdir -p "$g/a/b" "$g/c" "$g/.d" "$g/..e"; ` +
+				`for d in . a a/b c .d ..e; do sleep 600 & echo $! >"$g/$d/cgroup.procs"; done; exit 3`, 3,
+			"bounded: exit 3, " + numbers + noHits + "bounded: processes left behind and killed: 6\n",
 		},
 	}
 }
@@ -334,27 +377,169 @@ func TestBoundedSignal(t *testing.T) {
 }
 
 // TestBoundedSignalBeforeTheCommand ends the script with a signal while systemd still
-// makes the scope, and while the scope still makes its groups. A stand-in waits there.
+// makes the scope, while the scope has no process yet, and while the scope still makes
+// its groups. A stand-in waits there.
 func TestBoundedSignalBeforeTheCommand(t *testing.T) {
 	t.Parallel()
 	needManager(t)
 
-	compared := countCases(t, 6)
+	const wait = "echo ready; exec sleep 600 >/dev/null 2>&1"
 
-	for _, program := range []string{"systemd-run", "mkdir"} {
+	cases := []struct{ name, program, code string }{
+		{"no scope", systemdRun, wait},
+		{"an empty scope", systemdRun, emptyScope + wait},
+		{"no group", makeDir, wait},
+	}
+	compared := countCases(t, 9)
+
+	for _, c := range cases {
 		for _, signal := range []syscall.Signal{syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM} {
-			t.Run(program+" "+signal.String(), func(t *testing.T) {
+			t.Run(c.name+" "+signal.String(), func(t *testing.T) {
 				t.Parallel()
 				defer compared()
 
 				cmd := boundedCommand(t, enough, "50", "60", "touch", "ran")
-				standIn(t, cmd, program, "echo ready; exec sleep 600 >/dev/null 2>&1")
+				standIn(t, cmd, c.program, c.code)
 
 				stderr := signalWhenReady(t, cmd, signal)
-				assertEnd(t, cmd, stderr, 128+int(signal), beforeCommand+", and no process is left")
+				assertEnd(t, cmd, stderr, 128+int(signal), beforeCommand+noneIsLeft)
 			})
 		}
 	}
+}
+
+// emptyScope is the code of a systemd-run that ends before it is in its scope: systemd
+// gets a process that has ended, for which its parent did not wait. The scope is then
+// active and has no process.
+const emptyScope = `for arg; do case $arg in --unit=*) unit=${arg#--unit=};; esac; done
+sh -c 'true & echo $! >ended; exec sleep 600' >/dev/null 2>&1 &
+until [ -s ended ] && read -r ended <ended && grep -q '^State:.Z' "/proc/$ended/status"; do sleep 0.01; done
+busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager \
+	StartTransientUnit 'ssa(sv)a(sa(sv))' "$unit" fail 2 PIDs au 1 "$ended" RuntimeMaxUSec t 60000000 0 >/dev/null
+until [ "$(systemctl --user show -p ActiveState --value "$unit")" = active ]; do sleep 0.01; done
+kill "$!"
+`
+
+// TestBoundedSignalSweep sends a signal at 108 moments, from the first program behind
+// the traps of the script to a time when the command runs. A run in twelve waits for
+// the command, and so measures the time that the other runs divide. A loaded machine
+// changes that time, so the test measures it again. It forces no order: it judges each
+// run by the state that the script removed with its report.
+func TestBoundedSignalSweep(t *testing.T) {
+	t.Parallel()
+	needManager(t)
+
+	const (
+		signals = 3
+		rounds  = 3  // for each signal
+		runs    = 12 // for each round, and the first one measures the time
+	)
+
+	compared := countCases(t, 108)
+
+	for i, signal := range []struct {
+		name   string
+		number syscall.Signal
+	}{{"HUP", syscall.SIGHUP}, {"INT", syscall.SIGINT}, {"TERM", syscall.SIGTERM}} {
+		t.Run(signal.name, func(t *testing.T) {
+			t.Parallel()
+
+			var (
+				needs, longest time.Duration
+				parent         string
+			)
+
+			ends := map[string]int{}
+
+			for n := range rounds * runs {
+				s := newSweepRun(t)
+
+				round, run := n/runs, n%runs
+				if run == 0 {
+					begin := time.Now()
+
+					assertLine(t, s.lines, "started\n")
+
+					needs = time.Since(begin)
+					parent = filepath.Dir(scopeGroup(t, s.cmd.Dir))
+				} else {
+					// Each signal and each round has moments of its own, up to 1.09 of the time.
+					moment := ((run-1)*rounds+round)*signals + i
+					time.Sleep(needs * time.Duration(moment) / (signals * rounds * (runs - 2)))
+				}
+
+				longest = max(longest, endBySignal(t, s.cmd, signal.number))
+				ends[s.judge(t, parent, signal.name, 128+int(signal.number))]++
+
+				compared()
+			}
+
+			t.Logf("%v, the longest end took %v", ends, longest)
+
+			if ends[sweepBefore] == 0 || ends[sweepRan] == 0 {
+				t.Errorf("the ends are %v, want some before the command and some while it runs", ends)
+			}
+		})
+	}
+}
+
+// The ends of a run of the sweep. The command starts a moment after the script says that
+// it did, and sweepStarted is the end between the two.
+const (
+	sweepBefore  = "before the command"
+	sweepStarted = "at the start of the command"
+	sweepRan     = "while the command ran"
+)
+
+// sweepRun is a run of the script that has set its traps.
+type sweepRun struct {
+	cmd    *exec.Cmd
+	lines  *bufio.Reader
+	stderr *strings.Builder
+}
+
+// newSweepRun starts the script. The stand-in for date is the first program after the
+// traps. It gives the name of the scope too. The one for rm keeps the state that the
+// script had in its report.
+func newSweepRun(t *testing.T) sweepRun {
+	t.Helper()
+
+	cmd := boundedCommand(t, enough, "50", "60", "sh", "-c",
+		noteGroup+"echo started; exec sleep 600 >/dev/null 2>&1")
+	standIn(t, cmd, "date", `echo ready >"/proc/$PPID/fd/1"; echo sweep`)
+	standIn(t, cmd, "rm", `read -r state <"$3"; echo "$state" >state; exec "$real" "$@"`)
+
+	lines, stderr := startUntilReady(t, cmd)
+
+	return sweepRun{cmd: cmd, lines: lines, stderr: stderr}
+}
+
+// judge fails t unless the script exited with status, named the signal, said the truth
+// about the command, and left nothing. It returns the end of the run. The scopes are in
+// the group parent.
+func (s sweepRun) judge(t *testing.T, parent, signal string, status int) string {
+	t.Helper()
+
+	var end, said string
+
+	switch {
+	case readText(t, filepath.Join(s.cmd.Dir, "group")) != "":
+		end = sweepRan
+	case readText(t, filepath.Join(s.cmd.Dir, "state")) == "started\n":
+		end = sweepStarted
+	default:
+		end, said = sweepBefore, beforeCommand
+	}
+
+	want := "bounded: stopped by " + signal + said + noneIsLeft + "\n"
+
+	if got := s.cmd.ProcessState.ExitCode(); got != status || s.stderr.String() != want {
+		t.Errorf("%s: exit %d and %q, want exit %d and %q", end, got, s.stderr, status, want)
+	}
+
+	assertScopeGone(t, fmt.Sprintf("%s/bounded-%d-sweep.scope", parent, s.cmd.Process.Pid), s.cmd.Dir)
+
+	return end
 }
 
 // signalWhenReady starts cmd, sends it the signal after its line "ready", and waits
@@ -362,9 +547,29 @@ func TestBoundedSignalBeforeTheCommand(t *testing.T) {
 func signalWhenReady(t *testing.T, cmd *exec.Cmd, signal syscall.Signal) string {
 	t.Helper()
 
-	var stderr strings.Builder
+	_, stderr := startUntilReady(t, cmd)
+	endBySignal(t, cmd, signal)
 
-	cmd.Stderr = &stderr
+	return stderr.String()
+}
+
+// startUntilReady starts cmd and waits for its line "ready". It returns the rest of the
+// output, and the error output, which is complete after the end of cmd. The caller of
+// the tests can ignore signals, as nohup does, and a shell cannot trap a signal that it
+// got as ignored. So env sets them back, and then runs cmd in its own process.
+func startUntilReady(t *testing.T, cmd *exec.Cmd) (*bufio.Reader, *strings.Builder) {
+	t.Helper()
+
+	env, err := exec.LookPath("env")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cmd.Args = append([]string{env, "--default-signal=HUP,INT,TERM", cmd.Path}, cmd.Args[1:]...)
+	cmd.Path = env
+
+	stderr := &strings.Builder{}
+	cmd.Stderr = stderr
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -376,19 +581,42 @@ func signalWhenReady(t *testing.T, cmd *exec.Cmd, signal syscall.Signal) string 
 		t.Fatal(err)
 	}
 
-	line, err := bufio.NewReader(stdout).ReadString('\n')
-	if err != nil || line != "ready\n" {
-		t.Fatalf("the command printed %q, %v", line, err)
-	}
+	lines := bufio.NewReader(stdout)
+	assertLine(t, lines, "ready\n")
 
-	err = cmd.Process.Signal(signal)
+	return lines, stderr
+}
+
+// assertLine stops t unless want is the next line.
+func assertLine(t *testing.T, lines *bufio.Reader, want string) {
+	t.Helper()
+
+	line, err := lines.ReadString('\n')
+	if err != nil || line != want {
+		t.Fatalf("the script printed %q, %v, want %q", line, err, want)
+	}
+}
+
+// endBySignal sends the signal to cmd, waits for its end and returns the time that it
+// took. It stops t when that is too long.
+func endBySignal(t *testing.T, cmd *exec.Cmd, signal syscall.Signal) time.Duration {
+	t.Helper()
+
+	begin := time.Now()
+
+	err := cmd.Process.Signal(signal)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	_ = cmd.Wait() //nolint:errcheck // The caller checks the exit code.
 
-	return stderr.String()
+	took := time.Since(begin)
+	if took > lateAfter {
+		t.Fatalf("the script ended %v after the signal, want at most %v", took, lateAfter)
+	}
+
+	return took
 }
 
 // assertDidNotRun runs cmd, whose command makes the file ran, and fails t unless the
@@ -443,7 +671,7 @@ func TestBoundedNoScope(t *testing.T) {
 			writeProgram(t, bin, "systemctl", "exit 1")
 
 			if c.systemdRun != "" {
-				writeProgram(t, bin, "systemd-run", c.systemdRun)
+				writeProgram(t, bin, systemdRun, c.systemdRun)
 			}
 
 			for _, name := range []string{"sh", "id", "date", "mktemp", "rm", "env"} {
@@ -502,7 +730,7 @@ func TestBoundedBusyGroup(t *testing.T) {
 	needManager(t)
 
 	cmd := boundedCommand(t, enough, "50", "60", "sh", "-c", "echo out; exit 7")
-	standIn(t, cmd, "mkdir", leaveInGroup("0.3"))
+	standIn(t, cmd, makeDir, leaveInGroup("0.3"))
 	assertRan(t, cmd)
 }
 
@@ -524,20 +752,15 @@ func TestBoundedWrongScope(t *testing.T) {
 	t.Parallel()
 	needManager(t)
 
-	const (
-		run   = "systemd-run"
-		mkdir = "mkdir"
-	)
-
 	cases := []struct{ name, program, code, want string }{
 		// The value infinity is no limit.
-		{"no limit on the memory", run, changeArg(`MemoryMax=*) set -- "$@" MemoryMax=infinity`), noScope},
-		{"no limit on the processes", run, changeArg(`TasksMax=*) set -- "$@" TasksMax=infinity`), noScope},
-		{"another scope", run, changeArg(`--unit=*) set -- "$@" "--unit=bounded-other-$$.scope"`), noScope},
-		{"no folder for the group", mkdir, "exit 1", noGroup},
+		{"no limit on the memory", systemdRun, changeArg(`MemoryMax=*) set -- "$@" MemoryMax=infinity`), noScope},
+		{"no limit on the processes", systemdRun, changeArg(`TasksMax=*) set -- "$@" TasksMax=infinity`), noScope},
+		{"another scope", systemdRun, changeArg(`--unit=*) set -- "$@" "--unit=bounded-other-$$.scope"`), noScope},
+		{"no folder for the group", makeDir, "exit 1", noGroup},
 		// The system refuses to give the memory to the groups below a group that has
 		// a process.
-		{"no memory for the group", mkdir, leaveInGroup("600"), noGroup},
+		{"no memory for the group", makeDir, leaveInGroup("600"), noGroup},
 	}
 	compared := countCases(t, 5)
 
