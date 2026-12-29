@@ -3,7 +3,7 @@
 Date: 2026-12-29. Items: `B-292`, point 3 of `B-264` and a part of its point 8.
 Branch: `task/2026-12-29-guard-variables`, start tip `9f9b53c4`.
 
-This plan holds no product code. T1 to T6 are the criteria of the task, and L1 to L6 the rulings of the lead. The trial is
+This plan holds no product code. T1 to T6 are the criteria of the task, and L1 to L13 the rulings of the lead. The trial is
 a changed copy of the guard. Its scripts and outputs are in `outputs/data-developer/` of the task folder, later in its
 archive. The trial is no draft of the change: the change starts with its failing tests.
 
@@ -14,13 +14,15 @@ archive. The trial is no draft of the change: the change starts with its failing
 The guard judges a call more than one time:
 
 1. **The reading as written.** This is the guard of today, with no change. A path from a variable is a built path, and the
-   guard knows the value of a variable only in the cases of today.
-2. **The given readings.** In each one, each variable of the call has one of its possible values, and the text of the value
-   stands in the place of the variable. The rules then read the words as they read a call with no variable. There is one
-   given reading for each choice of the values.
+   guard knows the value of a variable only in the cases of today. A text that git runs (`check_git_texts`) is judged here
+   too, as it is written.
+2. **The given readings.** In each one, each variable that a word of the call uses has one of its possible values, and the
+   text of the value stands in the place of the variable. The rules then read the words as they read a call with no
+   variable. There is one given reading for each choice of the values. A call with no known value has none. A text that git
+   runs gets its own given readings here. When only this text has a variable, the call gets one more reading for it.
 
 The guard refuses the call when one of the readings refuses it. The reading as written comes first, so its rule and its
-reason stay. This gives two properties:
+reason stay, also for a call with a text that git runs. This gives two properties:
 
 - **T1.** No rule has code of its own for a variable. An option, a path, a name, a part of a word and a quoted text all have
   the text of the value, before any rule looks. So a form that nobody listed gets the same decision, when the guard knows
@@ -43,99 +45,113 @@ Three properties of a word in a given reading keep a careful rule careful, and n
 
 - `built` stays true for a word that a variable built. So `broad`, `check_recursive`, `gh_reads` and each other rule that
   refuses a built word still does. Without it, `o=-R; chmod $o 755 "$D"` would pass where `chmod -R 755 "$D"` is refused.
-- A sure word whose value has an unknown part stays as it is written. An example is `"$E"` in
-  `D=$(mktemp -d); E="${D:?}/a"; rm -r -- "$E"`. The value of `E` has an unknown start, and the reading as written knows more.
-  The first trial put the value in and refused the call. `TestGuardRecursiveRemoval` found this, and no past call has it.
+- In a sure word (`known`), a variable whose value has an unknown part stays as it is written, and only this variable. An
+  example is `"$E"` in `D=$(mktemp -d); E="${D:?}/a"; rm -r -- "$E"`: the reading as written knows more than "unknown text,
+  then `/a`". Each other variable of the same word gets its value: in `trap "rm -r -- '$E'; tee $p; ls" EXIT`, the
+  guard reads `$p`. The first trial kept the whole word, and lost `$p` with no message.
 - `open` (new) says that the guard does not have the whole text of the word. The rules that skip a word that they cannot
   read ask for `open` and not for `built`: `check_write` and `check_file_writer`. In the reading as written, the two are
   the same.
 
-### 1.3 The possible values
+### 1.3 The one reader of an expansion
 
-`variable_values` goes through the commands in the order of the call and collects the values of each variable:
+`expansions` (new) finds each expansion in a text, and `value_of` (new) gives its text in a reading. Both work on the text of a
+part of a word. So a word and a quoted text have the same reader, and no other new code looks for a `$`:
 
-- `n=<text>`, as a command of its own, in front of a command, behind `&&` or `||`, in a branch or in a subshell;
-- `n+=<text>`: each value until then, with the text behind it;
-- an assignment as a word of `export`, `declare`, `typeset`, `readonly` or `local`, the list `SETTERS`;
-- each word of the list of a `for` or `select` loop. The parser keeps the name of the variable, which it drops today;
-- a text with other variables: one value for each choice of their values;
-- `HOME` and the two config variables: the value of the environment of the guard, and each value that the call sets;
-- the empty text. `a=; export ${a}HC_SESSION=x` names `HC_SESSION`.
+- `give` puts the values into a word, and splits it at a blank as bash does;
+- `give_text` puts the values into the quoted text that another program runs (`text_commands`), also in single quotes, because `trap`
+  runs its text in the same shell, and `flock` gets an exported variable;
+- `word_uses` lists the names that a word uses, for `given_readings` and for the values that need other values.
 
-A value of a program, of `read`, of an array, or with a glob or a brace is not known. It counts as "as it is written". When a
-variable has such a value and a known one, both count.
+The reader works on the parts of a word and not on its joined text: `"$q"w` uses `q` and not `qw`. The random calls found this.
+Section 3 has the forms. A text behind an operator, as in `${n:-<text>}`, goes through the same code, so it can hold a variable, a quote or a `~`.
+A variable that has a text behind its operator can also be unset in one more reading, because the call cannot show that it is set.
 
-A value takes the place of `$n`, `${n}`, `${n:?<text>}` and `${n:-<text>}`. The last two need a value that is not empty. With
-`:-`, the text behind it counts too. Rule 1 of the core tells members to write `"${D:?}"`, so this form must not hide a path.
+`VARIABLE`, `DEFAULT` and `expanded` stay for the reading as written. They are the guard of today.
 
-Outside quotes, bash splits a value at a blank, and the given reading does the same. `split_words` gets the values as an
-argument and stays the one place that puts a value into a word and splits it.
+### 1.4 The possible values
 
-A quoted text that another program runs (`text_commands`) gets the values too, also in single quotes, because `trap` runs its
-text in the same shell. A text that git runs is a call of its own and gets its own given readings (`check_git_texts`).
+`sources` (new) collects each place of the call that gives a variable a value: the rows of section 3 that set one. Then
+`variable_values` reads them, each variable behind the ones that its values need. So the place in the call does not matter: a
+function that stands in front of an assignment gets the value too. The start values are `HOME` and the two config
+variables from the environment of the guard, and each value that the call sets for them counts as well.
 
-### 1.4 The limits
+A variable that needs its own value, as in `p+=x` and `p=${p}x`, has no such order, and neither do two variables that need
+each other. Their places are read one time, in the order of the call, first those that need no value of the group. So
+`p=a; p+=b; p+=c` gives `abc`, and the value that a loop builds in more than one pass is a limit.
+
+An empty text is a value. A value of a program, of `read`, of an array, or with a glob is not known: the variable then
+stays as it is written. When a variable has such a value and a known one, both count.
+
+### 1.5 The limits
 
 | Limit | What it counts | Past it |
 |---|---|---|
-| `MAX_VALUES` = 1000 | the values of one variable, and the given readings of one call | refused as `parse`: "its variables can have too many values" |
-| `MAX_GIVEN` = 1,000,000 | the characters of the words of all given readings of a call | the same |
+| `MAX_VALUES` = 1000 | the values of all variables of one call, and its given readings | refused as `parse`: "its variables can have too many values" |
+| `MAX_WORK` = 11,000 | the steps of all given readings of a call: one for each command, one for each reading of its options, and one for each 50 characters of its words. A quoted text counts three times, because the guard reads it again | the same |
 | `TIME_LIMIT` = 10 seconds (`internal/claude/hookcommon.py`) | the whole call, as today | the guard ends, and the call is refused |
 
 The guard refuses past a limit, because a call that passes there passes for no reason that a reader sees. Values multiply,
-so a short call reaches a limit: 10 variables with 2 values each give 1024 readings, and so do 10 `+=` of one variable. No
-past call reached a limit. Section 4 has the largest one. The longest call of `slow.out` that a limit does not stop has 300
-values in 20 commands. It took 1.1 seconds of a processor, against the 10 seconds.
+so a short call reaches a limit: 10 variables with 2 values each give 1024 readings, and so do 10 `+=` of one variable.
+
+`shapes.py` looks for the longest call that passes, for 56 shapes: many values, many commands, long words, quoted texts and many
+variables. The most time that the change adds to a call that passes is 1.83 seconds of a processor. The longest calls are
+slow today too: `env A=$a ls >f` 272 times with 40 values takes 3.30 seconds on the start tip and 4.69 on the trial. No past call reaches a limit. The one with the most work has 7,252 steps.
+
+The steps count the options, because `read_options` tries more than one reading of an option that no table lists. The
+characters alone let a call with 100 short commands take 3.2 seconds (the verdict on the first trial).
 
 ## 2. The rules and their places
 
 Each row is a place where a rule reads a word. The table comes from the code: `word_uses.py` lists each function that reads a
 word, and it fails when this section does not name one. "Text" is the word as it is written, "one value" the value that
 `set_texts` knows. In each row, the change adds each possible value. The column "Today" says what the reading as written
-reads, and that stays.
+reads, and that stays. The first column is the name that the seeds of N1 use.
 
-| Rule | Place | Functions | Today |
-|---|---|---|---|
-| `secret-read` | a path, a part behind an option letter or `=`, `@`, `<`, `,`, `:`, and the file of `<` | `named_paths`, `check_secret_words`, `split_patterns`, `patterns`, `default_parts` | one value |
-| | the folder of a search and of `find` | `check_secret_folders`, `find` | one value |
-| | the options of `grep` and `rg`, and the letters of `ps` | `search_words`, `ps_prints_environ`, `check_secret_read` | text |
-| | `-exec`, `-name` and its pattern | `find`, `finds_secret` | text, and a built pattern matches |
-| | the folder of `cd`, `-C`, `--chdir`, `--directory` | `cd_words`, `cd_folders`, `folders`, `folder_options`, `option_folders`, `last_folder` | the folder one value, the option text |
-| `parse` | the count of the folders of the options | `option_folders`, `folder_options` | one value |
-| | the count of the options that no table lists | `option_step`, `shell_step`, `source_step`, `read_options`, `read_git_options` | text |
-| `environment` | the options and names of `printenv`, `export`, `declare` | `dumps_environment` | text |
-| | the options of `sort`, and a program that gets the dump | `writes_input`, `filed_commands` | text |
-| `removal` | the paths | `check_removal`, `removed_words`, `removal_folder` | one value, else refused |
-| | the options of `rm`, `rmdir`, `shred`, `mv`, `rsync`, `tar`, `zip`, `find` | `removed_words`, `find`, `options_of`, `option_readings`, `has`, `values_of` | text |
-| `destructive` | the paths | `broad`, `destructive_paths`, `check_recursive`, `check_simple`, `unguarded`, `path_refusal` | a built path is refused |
-| | the options, and the words of `docker` | `destructive_paths`, `recursive`, `find` | text |
-| | a glob setting, for a recursive `rm` | `changes_globs`, `changing_words`, `tests_name` | text, and a built word counts |
-| `protected` | the target of a redirection, and the operands of `tee` | `check_write`, `absolute` | text, and a built word is skipped |
-| | the destination and the names of the sources of `cp`, `mv`, `ln`, `install`, `truncate` | `check_file_writer`, `copies`, `option_word` | text, and a built word is skipped |
-| | a git config or a hook that a program names (rule B) | `check_git_words`, `git_words`, `git_settings` | one value |
-| | a copy of a `.git` | `check_folder_copy`, `paths_in` | one value |
-| `git-config` | the subcommand, the actions and the options | `check_git_commands`, `writes_config`, `git_parts` | text |
-| | the folder of `git init`, and `GIT_DIR` | `init_paths`, `git_dirs` | one value |
-| | a quoted text | `text_commands` | `HOME` and the config variables |
-| `git-form`, `git-stash`, `git-push`, `git-folder`, `cd` | the options of git and the subcommand | `git`, `other_repository`, `read_git_options` | a built word is refused |
-| `git-force` | the options, and the start of a refspec | `forced_push`, `removing_push`, `forced_delete` | options and `+` text, `:` one value |
-| `git-shared` | the options, words, refs and branches | `shares_by_words`, `shares_by_options` | text |
-| `git-discard` | the options and paths | `discards` | text, and a built path counts |
-| the text that git runs | the text, and the option before it | `git_texts`, `check_git_texts` | the text one value, the option text |
-| `gh` | each word | `gh_reads`, `api_reads`, `check_gh` | a built word is refused, but for some operands |
-| `hc` | the name of a variable | `changed_names`, `check_hc` | one value |
-| | the command of `agent-team` | `check_hc` | a built word is refused |
-| `claude` | the name of a variable, and the arguments | `changed_names`, `check_claude` | one value, and a built argument is refused |
-| `shell` | the program behind a wrapper | `unwrap`, `wrapper_ends`, `option_step`, `name_of`, `program` | a built program is refused |
-| | the options of a shell and of `env`, and the script file | `shell_step`, `source_step`, `check_script_file` | text |
-| `sed` | the options | `check_sed` | text |
-| `no-input` | the operands and options of `cat` | `check_cat` | text |
-| `task-read` | the file, and the script and options of `sed` | `check_task_read`, `printed_files` | text |
+| Row | Rule | Place | Functions | Today |
+|---|---|---|---|---|
+| `secret-paths` | `secret-read` | a path, a part behind an option letter or `=`, `@`, `<`, `,`, `:`, and the file of `<` | `named_paths`, `check_secret_words`, `split_patterns`, `patterns`, `default_parts` | one value |
+| `secret-folders` | | the folder of a search and of `find` | `check_secret_folders`, `find` | one value |
+| `secret-options` | | the options of `grep` and `rg`, and the letters of `ps` | `search_words`, `ps_prints_environ`, `check_secret_read` | text |
+| `secret-find` | | `-exec`, `-name` and its pattern | `find`, `finds_secret` | text, and a built pattern matches |
+| `secret-cd` | | the folder of `cd`, `-C`, `--chdir`, `--directory` | `cd_words`, `cd_folders`, `folders`, `folder_options`, `option_folders`, `last_folder` | the folder one value, the option text |
+| `count-folders` | `parse` | the count of the folders of the options | `option_folders`, `folder_options` | one value |
+| `count-options` | | the count of the options that no table lists | `option_step`, `shell_step`, `source_step`, `read_options`, `read_git_options` | text |
+| `environment-words` | `environment` | the options and names of `printenv`, `export`, `declare` | `dumps_environment` | text |
+| `environment-filed` | | the options of `sort`, and a program that gets the dump | `writes_input`, `filed_commands` | text |
+| `removal-paths` | `removal` | the paths | `check_removal`, `removed_words`, `removal_folder` | one value, else refused |
+| `removal-options` | | the options of `rm`, `rmdir`, `shred`, `mv`, `rsync`, `tar`, `zip`, `find` | `removed_words`, `find`, `options_of`, `option_readings`, `has`, `values_of` | text |
+| `destructive-paths` | `destructive` | the paths | `broad`, `destructive_paths`, `check_recursive`, `check_simple`, `unguarded`, `path_refusal` | a built path is refused |
+| `destructive-options` | | the options, and the words of `docker` | `destructive_paths`, `recursive`, `find` | text |
+| `destructive-globs` | | a glob setting, for a recursive `rm` | `changes_globs`, `changing_words`, `tests_name` | text, and a built word counts |
+| `protected-write` | `protected` | the target of a redirection, and the operands of `tee` | `check_write`, `absolute` | text, and a built word is skipped |
+| `protected-copy` | | the destination and the names of the sources of `cp`, `mv`, `ln`, `install`, `truncate` | `check_file_writer`, `copies`, `option_word` | text, and a built word is skipped |
+| `protected-git` | | a git config or a hook that a program names (rule B) | `check_git_words`, `git_words`, `git_settings` | one value |
+| `protected-folder` | | a copy of a `.git` | `check_folder_copy`, `paths_in` | one value |
+| `config-words` | `git-config` | the subcommand, the actions and the options | `check_git_commands`, `writes_config`, `git_parts` | text |
+| `config-folders` | | the folder of `git init`, and `GIT_DIR` | `init_paths`, `git_dirs` | one value |
+| `config-text` | `git-config`, `protected` | a quoted text | `text_commands` | `HOME` and the config variables |
+| `git-words` | `git-form`, `git-stash`, `git-push`, `git-folder`, `cd` | the options of git and the subcommand | `git`, `other_repository`, `read_git_options` | a built word is refused |
+| `force` | `git-force` | the options, and the start of a refspec | `forced_push`, `removing_push`, `forced_delete` | options and `+` text, `:` one value |
+| `shared` | `git-shared` | the options, words, refs and branches | `shares_by_words`, `shares_by_options` | text |
+| `discard` | `git-discard` | the options and paths | `discards` | text, and a built path counts |
+| `git-text` | the text that git runs | the text, and the option before it | `git_texts`, `check_git_texts` | the text one value, the option text |
+| `gh-words` | `gh` | each word | `gh_reads`, `api_reads`, `check_gh` | a built word is refused, but for some operands |
+| `hc-names` | `hc` | the name of a variable | `changed_names`, `check_hc` | one value |
+| `hc-words` | | the command of `agent-team` | `check_hc` | a built word is refused |
+| `claude-words` | `claude` | the name of a variable, and the arguments | `changed_names`, `check_claude` | one value, and a built argument is refused |
+| `shell-program` | `shell`, `hc`, `claude` | the program behind a wrapper | `unwrap`, `wrapper_ends`, `option_step`, `name_of`, `program` | a built program is refused |
+| `shell-options` | `shell` | the options of a shell and of `env`, and the script file | `shell_step`, `source_step`, `check_script_file` | text |
+| `sed-options` | `sed` | the options | `check_sed` | text |
+| `no-input` | `no-input` | the operands and options of `cat` | `check_cat` | text |
+| `task-read` | `task-read` | the file, and the script and options of `sed` | `check_task_read`, `printed_files` | text |
 
 These functions read a word and are no place of a rule:
 
+- the new code in front of the rules: `read_parts`, `word_uses`, `reads_home`, `give`, `give_text`, `word_values`, `sources`
+  and `given_readings`. It gives the words of a reading, and refuses only past a limit;
 - the parser and the words: `__init__`, `keyword`, `join`, `written`, `redirect`, `check_index`, `add`, `word`, `braces`,
-  `backquote`, `array`, `condition` and `writes_file`. They read the call before a variable has a value. So a redirection into
+  `backquote`, `array`, `loop_head`, `condition` and `writes_file`. They read the call before a variable has a value. So a redirection into
   `$f` counts as a file also when the value is `/dev/null`, as today;
 - the sure values: `set_texts`, `mark_known`, `split_words` and `joins_name`;
 - the text of a reason: `shown`;
@@ -146,110 +162,154 @@ The rules `heredoc` and `recipient` read no word.
 
 ## 3. The forms
 
-| Form (A4) | Covered | Reason |
-|---|---|---|
-| The name one more time without `$` | yes | `variable_values` does not count names |
-| Two values, `p+=`, `export p=`, a `for` | yes | Each one is a value in the list (L4) |
-| A value from another variable | yes | One value for each choice |
-| A value in one branch, in a subshell or behind `\|\|` | yes | The place does not matter for a possible value |
-| An empty value | yes | It is a value. `a=; cat $a` is refused as `no-input`, and bash waits there too |
-| A value with a blank that gives an option and a path | yes | The given reading splits it |
-| A cluster, an option with its value, `--output=$p`, `-$o` | yes | The word has its whole text before a rule reads its options |
-| Both words of a copy in variables | yes | One reading has all variables |
-| `"${p:?}"` and `"${p:-x}"` | yes | Not in the item. Rule 1 teaches the first one |
-| `HOME` and the two config variables set by the call | yes, for `$HOME` | `~` stays the home of the guard. `HOME=/proc/self; cat ~/environ` passes, and nobody writes it |
-| A variable set inside a quoted text of `flock` or `trap` | no | `text_commands` splits the text at each blank and is no parser. A second parser for it is work of its own |
-| A value that a loop builds in more than one pass | no | A second pass over the commands doubles the values of each `+=`. `p=/; q=proc/self; for f in a b; do p+=$q; q=/environ; done; cat $p` passes |
-| `read`, `printf -v`, `mapfile`, an array, `$(...)` | no | Only bash or another program knows the value |
-| `${p%x}`, `${!n}`, `declare -n` | no | Each one is one more rule of bash to copy |
-| A glob in a value, and a brace behind a name | no | Points 4 and 8 of `B-264` keep them |
-| `IFS` | no | The guard splits only at a blank |
+The table has each form of the manual of bash (`man bash`, version 5.3) that sets, changes or reads a variable.
+`manual_forms.py` reads the forms from the text of the manual: each form of the section on parameter expansion, each special
+parameter, each builtin, and each compound command. It fails when one of them has no row here and is not in its list of the forms
+with no variable, when it does not know a row, and when a "no" has no line in section 7. Its output is the list
+`manual-forms.out`. Ten rows are no form of the manual by themselves: they combine forms, or say when a form gives another text.
 
-Each "no" keeps or gets a line on the page. Two lines are new: the variable that a quoted text sets, in the list of
-`git-config`, and the value that a loop builds, in the list of `secret-read`.
+| Row | Form | Covered | Reason |
+|---|---|---|---|
+| `plain` | `$n` and `${n}`, also in double quotes and in a quoted text | yes | The value stands in the call |
+| `default` | `${n:-<text>}` and `${n-<text>}` | yes | The text is one more value of this word |
+| `assigns` | `${n:=<text>}` and `${n=<text>}` | yes | The text is one more value of `n`, at each place |
+| `error` | `${n:?<text>}` and `${n?<text>}` | yes | Rule 1 of the core tells members to write it. With `:`, only a value that is not empty counts |
+| `other` | `${n:+<text>}` and `${n+<text>}` | yes | The text, or nothing |
+| `exported` | an assignment as a word of `export`, `declare`, `typeset`, `readonly` or `local` | yes | The list `SETTERS` of today |
+| `loop` | each word of the list of `for` and `select`, also from a brace | yes | The parser keeps the name of the variable, which it drops today |
+| `function` | a function in front of the value that it uses | yes | The place does not matter |
+| `branch` | an assignment in a branch, in a loop, in a subshell, or behind `&&` and `\|\|` | yes | The same |
+| `append` | `n+=<text>` | yes | Each value, with the text behind it. In the first place of the call that sets `n`, also the text alone |
+| `another` | a value from another variable | yes | One value for each choice |
+| `split` | a value with a blank, outside quotes | yes | bash splits it, and the given reading does the same |
+| `part` | a part of a word: `-$o`, `--output=$p`, `$D/x` | yes | The word has its whole text before a rule reads it |
+| `tilde` | `~` and `~/x` when the call sets `HOME` | yes | `~` is the value of `HOME` |
+| `text` | each row above in a text that `trap`, `flock -c` or another program runs | yes | The one reader reads this text too |
+| `changed` | `${n#x}`, `${n%x}`, `${n/x/y}`, `${n^}`, `${n,}`, `${n:1:2}`, `${#n}`, `${n@Q}` | no | Each one is one more rule of bash to copy |
+| `indirect` | `${!n}`, `${!n*}`, `${!n[@]}`, and `declare -n` | no | The value names a variable |
+| `array` | `n=(...)`, `n[0]=x`, `${n[0]}` | no | The parser keeps no words of an array |
+| `positional` | `$1`, `$@`, `$#`, with `set --`, `shift` or the arguments of a function | no | The guard does not follow a call of a function |
+| `shell` | a variable that bash sets: `$PWD`, `$_`, `$?`, `$RANDOM` | no | The text is not in the call |
+| `program` | `read`, `mapfile`, `printf -v`, `getopts`, `let`, `((...))`, `wait -p`, `coproc`, `$(...)` | no | Only bash or another program knows the value |
+| `unset` | `$n` that the call never sets, or that `unset` takes away | no | A variable of the environment can have any text, and the call does not say which one is empty |
+| `brace` | a range such as `{1..9}` in the list of a `for` | no | `brace_words` does not make its words. `{a,b}` is in the row `loop` |
+| `glob` | a glob in a value, and a brace behind a name | no | Points 4 and 8 of `B-264` keep them |
+| `file` | a variable that a sourced file sets | no | The text is in another file. `eval` is refused as `shell` |
+| `named` | a name of a variable from a variable: `declare $k=x`, `export $a` | no | The name is known only in a given reading, and the values come before it |
+| `passes` | a value that a loop or a function builds in more than one pass | no | A second pass doubles the values of each `+=` |
+| `inside` | a variable that a quoted text sets | no | `text_commands` splits the text at each blank and is no parser |
+| `IFS` | a value that `IFS` splits at another character | no | The guard splits only at a blank |
+| `colon` | `~` behind a `:` in a value, `~user` and `~+` | no | `option_word` reads a `~` only at the start |
+| `late` | the text alone of a second `n+=`, when bash skipped the first value of `n` | no | It adds a value for each `+=` of normal work |
+| `twice` | a variable that gets another value between two words that a rule reads together: a `cd` and the command behind it in one subshell, or two words of one command, as in `${n:-a} ${n:=b}` | no | A given reading has one value for each variable. With a value for each place, a loop with 32 folders and a `cd` is over the limit |
+| `typed` | `declare -l`, `-u` and `-i`, which change each value of `n` | no | The guard reads the text before the change |
+
+A "no" that the rulings do not name: `shell`, `unset`, `brace`, `file`, `named`, `IFS`, `colon`, `late`, `twice` and `typed`. Each one has its
+reason here and its line on the page.
+
+One form is read as more than bash gives: in `"${n:-'<text>'}"`, bash keeps the single quotes as text, and the reader of today takes them
+away. No path, option or name of a rule has such a quote, so this can only refuse more.
 
 `B-264` is narrowed: its point 3 goes. Its point 8 loses the two sentences on `r=+main` and on the options of `sort`, and
 keeps the braces. Its "Done when" then names points 4, 5 and 8 where it names "points 3 to 5 and 8" today.
 
 ## 4. The trial
 
-The report has each command and each output. All runs are on the machine of the team, with Python 3.14.4.
+`run-all.sh` runs everything, and the report has each command and each output. All runs are on the machine of the team, with Python 3.14.4.
 
-**Pairs** (`pairs.py`). A seed is a call that the guard of the start tip refuses. Each word of it goes into a variable, whole
-and in parts, in 5 ways to use it and 11 ways to set it. The seeds come from section 2, from the list "Calls with a variable"
-and from each option of the programs and git commands in `internal/claude/testdata/help`.
+**Pairs** (`pairs.py`, `seeds.py`). A seed is a call that the guard of the start tip refuses. Each word of it goes into a variable, whole
+and in parts. A seed names its row of section 2 and the kind of its word: a path, an option, a name or a quoted text. The
+first seed of each row and kind gets each way to use a variable, crossed with each way to set one. 22 ways and 26 forms come from the
+"yes" rows of section 3. Each seed with a quoted text also has it in single quotes, alone and beside a variable with an unknown part.
+Other seeds come from the list "Calls with a variable" and from each option of the programs and git commands in
+`internal/claude/testdata/help`.
 
 | Seeds from | Pairs | Pass on the start tip | Pass on the trial | Refused on the start tip, pass on the trial |
 |---|---|---|---|---|
-| section 2 and the page | 55,463 | 16,563 | 0 | 0 |
-| the help files | 571,965 | 96,305 | 0 | 0 |
+| section 2 and the page | 140,001 | 42,465 | 0 | 0 |
+| the help files | 234,573 | 36,346 | 0 | 0 |
 
-The column of the start tip is the control run: the same command finds the gaps there. The help
-files also give 447,218 pairs of a call that passes as text. With the variable, the start tip passes 427,581 of them, and the
-trial refuses 117 of these. They are the third kind of normal work below, and a few calls of `find` with `-exec` from a variable
+The column of the start tip is the control run: the same command finds the gaps there. The script fails when a row and a kind have no pair.
+Its control leaves out the option seeds of `force`: the rule `git-force` still has pairs, and the script says that the row has none.
+29 harmless calls with a variable must pass, and do.
+
+The help files also give 229,482 pairs of a call that passes as text. With the variable, the start tip passes 220,165 of them, and the
+trial refuses 105 of these. They are the second cause of normal work below (`rm` with its option in a variable), and a few calls of `find` with `-exec` from a variable
 and no command behind it, which `find` refuses too.
 
-**bash** (`random_values.py`). 20,000 random calls set and use three variables, and bash says which arguments the function
-`rec` gets. In a call with no loop, each list of bash is one of the given readings. 247 lists are not, all in calls with a loop.
-The 14 shortest of these calls are in the output: the loop builds a value in more than one pass, the limit of section 3. A guard
-that reads no loop, and calls with `read` and `printf -v`, are the control runs. Both find lists that no reading has.
+**The calls of the verdict** (`forms.py`, `sure_word.py`, `forms3.py`, copied into `verdict-1/`). Each call is refused but `set -- -r; grep $1 x ~/.claude`, which is the row `positional`, and the calls of normal work, which pass or have one of the causes below.
+
+**bash** (`bash_values.py`). 20,000 random calls set and use three variables and `HOME`, and bash says which arguments the function
+`rec` gets. They have a default text in words and in assignments, and functions that a call behind a later assignment runs.
+bash runs with `set -u`, so it stops at a variable of the row `unset`. Of the lists of arguments, 22,801 are one of the given readings, and
+one is not: its command has `${r:-$q} ${r="$q w"}`, the row `twice`. The test leaves such a command out. Two excuses are counted:
+
+- 1,702 lists: a word has an unknown part, and a variable of this word gets its value from `$(echo k)`, also through another variable;
+- 60 lists: the row `passes`, when a variable needs its own value and the call has a loop or a function.
+
+3,156 calls are over a limit, because random calls have many values. The controls: with the ways of the "no" rows, the script finds 242 misses; with `$(echo k)` for a variable that no word uses, it excuses 0 lists as unknown; a guard that reads no loop has 56 misses; a guard that reads `+=` as `=` has 28 misses; a guard that ignores a default text has 65 misses; a guard that reads the variables in the order of the call has 52 misses; a guard that says that each value of `+=` is not known has 97 misses.
 
 **Past calls** (`past.py`). The past Bash calls of this team, judged for three members:
 
 | Member | Different calls | Refused on the start tip | Passed on the start tip | Refused before, passes now | Passed before, refused now |
 |---|---|---|---|---|---|
-| `developer` | 8,845 | 3,865 | 4,980 | 0 | 6 |
-| `lead` | 8,845 | 3,000 | 5,845 | 0 | 6 |
-| `process-steward` | 8,845 | 3,866 | 4,979 | 0 | 6 |
+| `developer` | 9,244 | 3,907 | 5,337 | 0 | 7 |
+| `lead` | 9,244 | 3,019 | 6,225 | 0 | 7 |
+| `process-steward` | 9,244 | 3,908 | 5,336 | 0 | 7 |
 
 The new refusals are the same for each member, and all are `task-read`: `cat` or `sed` of a task file
 through a variable with its folder. The text is refused too. The calls are normal reads, so the page names them. The largest
 call has 256 given readings.
 
-**The lists of the page** (`list_lines.py`). Of the 148 lines of the lists "Not covered by", 28 get another
+**The lists of the page** (`list_lines.py`). Of the 148 lines of the lists "Not covered by", 29 get another
 decision. Section 7 says what becomes of them.
 
-**The tests of today** (`overlay-tests.sh`). Of the 95 guard tests, 81 pass on the trial, and 13 fail: they hold a call that
+**The tests of today** (`overlay-tests.sh`). Of the 95 guard tests, 82 pass on the trial, and 13 fail: they hold a call that
 passes today, or a count. Rows N4 and N6 to N8 of section 5 name them. No failure shows a refusal that goes.
-`TestGuardRemoversComeFromHelp` has no result: it reaches the limit of 4 GB, also on the start tip. So this test must run on
-the change with a higher limit.
 
 **The limits on options** (`parse_limits.py`). `cp`, `git reset`, `bash` and `make` have a call that is one option over the
 limit. With this option in a variable, in 5 ways to set it, the start tip passes 20 of 20 calls, and the trial passes none.
 
-**Normal work that is refused** (`claims.py`). Past calls show `task-read` only. Calls that I wrote show one more kind:
-`files=; for f in a b; do files="$files $f.txt"; done; cat $files` is refused as `no-input`. The empty value is possible, and
-`cat` with no file waits for its input. `cat -n $files` is refused too. `cat $files </dev/null`, `grep x $files` and
-`wc -l $files` pass. A third kind comes from the pairs: `C=-r; rm $C <path>` with a whole path of an own folder is refused as
-`destructive`, and `rm -r <path>` passes, because an option from a variable makes each removal unsure. `rm -r` with the option
-written out passes. The page names the three kinds. Question Q1 is about the second one.
+**Normal work that is refused** (`claims.py`, `forms3.py`). Past calls show `task-read` only. There are two causes for the rest:
+
+- **An empty value with no quotes takes its word away.** Then `cat $files` waits for its input (`no-input`), `bash $f` has no script file
+  (`shell`), and `printenv $v >f` prints each variable (`environment`). `v=; for n in a b; do v="$v $n"; done` in front of it is enough.
+- **Each value counts at each place.** `f=.claude/settings.json; cat $f; f=out; echo x >$f` is refused as `protected`, and
+  `C=-r; rm $C <path>` as `destructive`, because an option from a variable makes each removal unsure.
+
+The way out is the same for each rule: put the variable in double quotes, and give the other value a name of its own. The refusal of a
+given reading says both in one sentence. The lead decided that the empty value counts for each rule (L8).
 
 ## 5. The tests
 
 | ID | Test | Proves | Must fail on |
 |---|---|---|---|
-| N1 | `TestGuardVariablePairs` (new): the pairs of section 4, with each seed of section 2 in each way and form, and each option of the help files in two forms. It counts the pairs of each rule. It reads the names of the rules from the guard script, and fails when a rule has no pair and is not `heredoc`, `recipient` or `run` | T1 | the guard of the start tip; `given_readings` that gives no reading; a rule with its seeds removed |
-| N2 | `TestGuardGivenReadingOnlyAdds` (new): each call of N1, of the shell forms and of the page, on the guard and on the guard with no given reading. A call that the second one refuses is refused by the first one with the same rule | T2, R1, for later changes too | a guard that judges only the given readings, and one that judges them first |
-| N3 | `TestGuardValuesAgreeWithBash` (new): the random calls of section 4 with bash as the judge. It is written before `variable_values` | R2 | `variable_values` without each of its sources: `+=`, `export`, a loop, another variable, an empty text |
-| N4 | `TestGuardVariableNames`: the new kinds of calls of the page, and `nameConditions` and `passingCalls` with the new decisions | T4 | the guard of the start tip |
-| N5 | `TestGuardVariableLimits` (new): the last call that passes and the first one that is refused, for each of the two limits, and the time of the longest call | R3 | each limit one lower and one higher, and no limit |
-| N6 | The tests that run the lists "Not covered by" (`TestGuardGitNotCovered`, `TestGuardRemovalNotCovered`, `TestGuardRecursiveNotCovered`, `TestGuardSecretReadAgreesWithBash`, `TestGuardEnvironmentFormsAgreeWithBash`, `TestGuardGitConfigAgreesWithGit`, `TestGuardHC`, `TestGuardClaude`), with the lines that go and the new ones | T4 | a line of today that stays on the page |
-| N7 | `TestGuardProtected`, where two cases with a path from a variable change to `protected`, and `TestGuardProtectedFormsAgreeWithBash`, with each kind of file in a variable | L3 | `open` in place of `built` taken back, in each of its places |
+| N1 | `TestGuardVariablePairs` (new): the pairs of section 4 for each row of section 2, with each way and form, also in single quotes and beside a variable with an unknown part, and each option of the help files in one form. Each seed names its row and its kind. The test counts the pairs of each row and kind, and fails when one has none, when a seed has a rule that is not in its row, and when a rule of the guard script is in no row and is not `heredoc`, `recipient` or `run`. The harmless calls must pass | T1 | the guard of the start tip; `given_readings` that gives no reading; the option seeds of `force` removed; a sure word that stays whole; a guard that refuses each call with a variable |
+| N2 | `TestGuardGivenReadingOnlyAdds` (new): each call of N1, of the shell forms and of the page, also with a text that git runs, on the guard and on the guard with no given reading. A call that the second one refuses is refused by the first one with the same rule. It has no excuse, and it counts the refused calls | T2, R1, for later changes too | a guard that judges only the given readings, one that judges them first, and one that judges the given readings of a text of git in the reading as written |
+| N3 | `TestGuardValuesAgreeWithBash` (new): the random calls of section 4 with bash as the judge. An excuse needs a source with an unknown value for a variable of this word. The test counts the excused lists, each list that agrees, and each way that sets a value, against a least number. It is written before `variable_values` | R2 | `variable_values` without each of its sources, and with each source as "not known": `+=`, `export`, a loop, another variable, a default text, `:=`, `HOME`, an empty text, a later assignment. The control calls have an unknown value for a variable that no word uses, and a guard with a fault there: the excuse must not cover it |
+| N4 | `TestGuardVariableNames`: the new kinds of calls, ways and forms of the page, and `nameConditions` and `passingCalls` with the new decisions | T4 | the guard of the start tip |
+| N5 | `TestGuardVariableLimits` (new): the last call that passes and the first one that is refused, for many values, many commands, long words, many options and a quoted text. The steps are counted and not the time | R3 | each limit one lower and one higher, no limit, and each kind of step not counted |
+| N6 | `TestGuardValuesNotCovered` (new): each line of the new list of section 7 passes, and bash gives the word the text that the line says. Also the tests that run the lists "Not covered by" (`TestGuardGitNotCovered`, `TestGuardRemovalNotCovered`, `TestGuardRecursiveNotCovered`, `TestGuardSecretReadAgreesWithBash`, `TestGuardEnvironmentFormsAgreeWithBash`, `TestGuardGitConfigAgreesWithGit`, `TestGuardHC`, `TestGuardClaude`), with the lines that go. Each one counts the lines that it read | T4 | a line of today that stays on the page; a line that is refused |
+| N7 | `TestGuardProtected`, where two cases with a path from a variable change to `protected`, and `TestGuardProtectedFormsAgreeWithBash`, with each kind of file in a variable, also as `${n:?}` in single quotes | L3 | `open` in place of `built` taken back, in each of its places |
 | N8 | `TestGuardRecursiveRemoval` and `TestGuardRecursiveRemovalAgreesWithBash`, with no change. `TestGuardPlainRemovalAgreesWithBash`, `TestGuardEmptyValueNamesTheFolder` and `TestGuardBuiltinsAgreeWithBash` get new counts, and each call behind a new count is read before the count changes | R3 | a given reading that puts a value with an unknown part into a sure word |
+| N9 | `TestGuardValueReason` (new): the refusal of a given reading names the variable as the cause and the way out, one time, for `no-input`, `shell`, `environment`, `protected` and a text that git runs. A call that is refused as written, and one with no variable, does not have the sentence | L8 | the sentence missing, two times, or in a refusal of the reading as written |
 
 N2 compares the guard with itself, so it holds for each later change. For this one change, the report also gives a run of
 `past.py` and `pairs.py` with the guard of the start tip next to the final guard: no call may go from refused to passed.
 
-**Mutants.** One for each condition and call of the new code: each source of a value, each limit, the order of the readings,
-`built` and `open` of a given word, the split at a blank, a word that is empty and has no quotes, a sure word with an unknown
-part, the values in assignments, in redirections and in quoted texts, and the start values of a text that git runs. Each one runs
-with all tests of the package, with the time limit of the brief.
+What each test cannot find: N1, a form that is no "yes" row, which N3 finds when bash can run it; N2, a changed reading as written, which
+the run of the two guards finds for this change; N3, a value that only a program outside bash gives.
+
+**Mutants.** One for each condition and call of the new code: each source of a value, each operator of an expansion, each limit and each kind of step,
+the order of the readings, `built` and `open` of a given word, the split at a blank, a word that is empty and has no quotes, a variable with
+an unknown part in a sure word, the values in assignments, in redirections and in quoted texts, the order in which the variables are read,
+the start values of a text that git runs, and the sentence of the reason. Each one runs with all tests of the package, with the time limit of the brief.
 
 ## 6. The files
 
 | File | Change |
 |---|---|
-| `internal/claude/guard.py` | `Word`, `Parser.loop_head`, `Parser.simple`, `split_words`, `check_write`, `check_file_writer`, `text_commands`, `option_word`, `check_git_texts`, `check_call`, and the new `variable_values` and `given_readings`. The comments of `check_file_writer` and `check_folder_copy` ("A path that a variable builds is not checked") go. The one of `check_script_file` becomes "A path that the guard does not know is not checked" |
+| `internal/claude/guard.py` | `Word`, `Command`, `Parser.loop_head`, `Parser.simple`, `default_parts`, `check_write`, `check_file_writer`, `text_commands`, `option_word`, `read_options`, `check_git_texts`, `check_call`, and the new code of sections 1.3 to 1.5. The comments of `check_file_writer` and `check_folder_copy` ("A path that a variable builds is not checked") go. The one of `check_script_file` becomes "A path that the guard does not know is not checked" |
 | `internal/claude/guard_names_test.go`, a new `guard_values_test.go`, and the files of the tests of N6 and N7 | The tests |
 | `internal/session/testdata/golden/` | The copies of the guard, written again with the flag of the golden test |
 | `docs/20-config-generator.md` | Section 7 |
@@ -258,7 +318,7 @@ with all tests of the package, with the time limit of the brief.
 
 `library/` does not change, so `agent-team.lock` does not change.
 
-**The hits of the searches of the brief** (the command is `sh scripts/same-kind.sh '<pattern>'`):
+**The hits of the searches** (the command is `sh scripts/same-kind.sh '<pattern>'`). Each number is a line of the start tip:
 
 | Search | Change | Keep |
 |---|---|---|
@@ -268,45 +328,91 @@ with all tests of the package, with the time limit of the brief.
 | `... not\s+checked\|does\s+not\s+know\s+the\s+value` | the two sentences of "Protected files", and `guard.py:1022`, `:1813`, `:2288` | `B-292` |
 | `set_texts\|text_commands\|check_file_writer\|read_options\|mark_known` | the comments in `guard_names_test.go` that name the home of a condition | the two hits of the page on `read_options`, the closed items and ADR 0044: these functions keep their names |
 | `\bB-292\b` | the index, by `make index` | `B-288.md:29` |
+| `from\s+its\s+own\s+environment\|not\s+from\s+the\s+call` | `docs/20-config-generator.md:2574` and the comment at `guard_names_test.go:184`, whose calls with `HOME=` are refused now | `docs/20-config-generator.md:2959` and `guard.py:1039`, on the folder of the user settings: they name where the reading as written gets it. `docs/10-research`, `10-static-analysis.md`, `internal/testutil` |
+| `set\s+or\s+change\s+a\s+variable` | `docs/20-config-generator.md:2658` | none |
+| `gets\s+its\s+text\s+from\|not\s+from\s+.export` | `docs/20-config-generator.md:2480` | none |
+| `knows?\s+(only\s+)?the\s+value\|value\s+of\s+(a\|the\|each\|that)\s+variable` | `docs/20-config-generator.md:2587`, and `guard.py:1358`, on `split_words`, which says that it is for the reading as written | `docs/20-config-generator.md:2670` (the row `glob`) and `:2852`, `guard.py:1085`, `:1220` and `:1243`, on the sure value. The other plans, `B-292`, `internal/teamcore` and `internal/tools` |
 
 **The commits**, each with its tests, its docs and the golden files:
 
-1. The parser keeps the variable of a loop, `variable_values`, `given_readings` and the two readings, with N1 to N5, the page, ADR
+1. The parser keeps the variable of a loop, the values, the two kinds of readings and the reason, with N1 to N9, the page, ADR
    0061 and the lists. A smaller first commit would leave the page and the guard with two rules.
 2. `B-264` narrowed and `B-292` closed, with the index.
 
 ## 7. The page
 
 **"Calls with a variable"** moves out of "Reads of secrets" and becomes a part of its own in front of "Destructive commands on a
-built path", because it holds for each rule. It gets the text of 1.1 to 1.4 in short: the two kinds of readings, the possible
+built path", because it holds for each rule. It gets the text of 1.1 to 1.5 in short: the two kinds of readings, the possible
 values, and the limits. The list stays closed, with the test as its contract (owner, 2026-12-29). Its form changes:
 
 - The calls of today stay, in their lines.
-- A new list has the **ways to set** `C`, one for each row of section 3 with "yes". The test crosses each call with each way.
-  Today one sentence and the test hold the ways.
-- A new list has the **ways to use** `C`: `$C`, `"$C"`, `${C}`, `"${C:?}"`, `"${C:-x}"`, and a part of the word.
+- A new list has the **ways to set** `C`, one for each row of section 3 with "yes" that sets a variable. The test crosses each call with
+  each way. Today one sentence and the test hold the ways.
+- A new list has the **ways to use** `C`: `$C`, `"$C"`, `${C}`, the expansions with a text, a part of the word, and each one in a quoted
+  text, also in single quotes.
 - New lines have an option as the word, with the calls of `passingCalls`, and lines for `git-force`, `git-shared`,
   `git-discard`, `environment`, `shell`, `sed`, `no-input`, `task-read` and `parse`.
 - New lines have a copy into a folder, a settings file in `.claude`, and a word of a quoted text.
-- The sentence "Any other call with a variable can pass, for example with an option ..." names the forms of section 3 with "no".
+- The sentence "Any other call with a variable can pass, for example with an option ..." names the new list of the values that are
+  not known.
+- A paragraph **"Normal work that is refused"** has the two causes and the way out of section 4, for each rule, and the reads of a task
+  file through a variable.
+
+**The new list "Values that the guard does not know"** has one line for each "no" of section 3. It holds for each rule, so the lists
+"Not covered by" link to it and do not repeat it. `TestGuardValuesNotCovered` reads it. The calls, without the end `x ~/.claude`:
+
+- **changed**: `o=-rx; grep ${o%x}`, and the other forms that change a value.
+- **indirect**: `o=-r; n=o; grep ${!n}`, and `declare -n n=o; o=-r; grep $n`.
+- **array**: `o=(-r); grep ${o[0]}`, and `o[0]=-r; grep $o`.
+- **positional**: `set -- -r; grep $1`, and `f() { grep $1 x ~/.claude; }; f -r`.
+- **shell**: `true -r; grep $_`.
+- **program**: `read -r o <<<-r; grep $o`, `printf -v o %s -r; grep $o`, and `o=$(echo -r); grep $o`.
+- **unset**: `grep ${n}-r`, and `n=x; unset n; grep $n-r`.
+- **brace**: `for o in -{q..s}; do grep $o x ~/.claude; done`.
+- **glob**: `o=-[r]; grep $o` in a folder with a file `-r`, and `o=-r; grep {$o,-n}`.
+- **file**: `. ./set.sh; grep $o`, when the file sets `o`.
+- **named**: `n=o; declare $n=-r; grep $o`.
+- **passes**: `o=; for c in - r; do o+=$c; done; grep $o`.
+- **inside**: `flock l -c 'o=-r; grep $o x ~/.claude'`.
+- **IFS**: `IFS=,; v=-r,x; grep $v ~/.claude`.
+- **colon**: `p=x:~/.claude; IFS=:; grep -r x $p`. `~user` and `~+` count as they are written.
+- **late**: `(o=x); o+=-r; grep $o`.
+- **twice**: `d=.claude; (cd "$d"; d=settings.json; tee "$d")`.
+- **typed**: `declare -l p=/PROC/SELF/ENVIRON; cat $p`.
 
 **The lists "Not covered by".** These lines go: one more time without `$` (9 lists), an option in a variable (7), two words of a
 copy and a quoted text (`git-config`), and for `hc` and for `claude` the empty value, the loop, two values, `export n=` and
-`${n:-x}`. The line of `removal` with `read -r f` gets a value that the call does not show: `read -r f <<<../../proj/repo/f`. In
+`${n:-x}`. A line that shows a row of the new list goes too, when its rule has no reason of its own for it. The line of `removal` with
+`read -r f` gets a value that the call does not show: `read -r f <<<../../proj/repo/f`. In
 "Not covered by `destructive`", the brace `rm {-r,-f}` stays, and `rm -f$O` goes.
 
-**Other sentences.** "Protected files" says that a value that the guard knows counts, and drops the example with
-`CLAUDE_CONFIG_DIR`, which is refused now. "What the guard does not see" says "that the guard does not know" in the items on a
-destination, on a script file and on `task-read`. "How the guard reads a command" names `split_words` as the place of the split.
-The numbers of the time of a call at the end of the section are measured again.
+**Sentences that the change makes false.** Each one is a line of the start tip. They come from the searches of section 6, and from a read of
+each sentence of the section that names a variable, `$`, `~`, `HOME` or `CLAUDE_CONFIG_DIR`:
+
+| Line | Today | Then |
+|---|---|---|
+| `:2573` | S2 takes the values of `HOME` and the two config variables "from its own environment, and not from the call" | from its own environment, and each value that the call sets counts too, also for `~` |
+| `:2575`, `:2587` | "another variable in the kinds of calls of the list" | the new part, with its two lists |
+| `:2582` | "`secret-read` reads the text in `${x:-<text>}`" | each rule reads it |
+| `:2595` | "The call sets the variable one time, and names it at each other place as `$C`" | goes: the ways to set `C` are a list |
+| `:2657` | "each other way to set or change a variable than `p=<text>`" | the link to the new list |
+| `:2480` | "A variable gets its text from `D=<text>` and not from `export D=<text>`" | holds for the sure value of a removal, and the sentence says so |
+| `:2778` | a target is checked "when its text still names the file" | also when the guard knows the value |
+| `:2971` | "`echo x > "$CLAUDE_CONFIG_DIR/settings.json"` passes" | is refused, and the example goes |
+| `:3084` | "A script file of a shell that a variable builds" | that the guard does not know |
+
+"What the guard does not see" says "that the guard does not know" also in the items on a destination and on `task-read`. "How the guard
+reads a command" names `give` next to `split_words` as the place of the split. The numbers of the time of a call at the end of the section
+are measured again.
 
 ## 8. ADR 0061: the guard also judges a call with the values of its variables
 
 In short:
 
 - **Decision.** The two kinds of readings of 1.1. A refusal of the reading as written stays. A possible value adds refusals, and
-  only a sure value lets a recursive `rm` pass. Past a limit, the call is refused. It amends ADR 0044: a path that a variable
-  builds is no longer out of scope when the call shows the value.
+  only a sure value lets a recursive `rm` pass. An empty value counts for each rule. Past a limit, the call is refused. It amends ADR 0044: a
+  path that a variable builds is no longer out of scope when the call shows the value.
+- **The limit.** The "no" rows of section 3, with their reasons.
 - **Rejected alternatives.** The table of section 9.
 - **Rationale.** The last task found five forms of one kind, one after the other. Each fix taught one rule one more place. In the
   trial, one change in front of the rules gives each pair its refusal.
@@ -317,37 +423,41 @@ In short:
 |---|---|---|
 | Judge the call again with the values in place | No rule needs code for a variable, so no rule can miss one | Teach each rule to read a value at each place: section 2 has the places, and the next option is the next gap |
 | Keep the reading as written, unchanged and first | A value can never take a refusal away, by the form of the code and not by a test alone | Replace it: `p=/tmp/x/a; read p; rm -f "$p"` and `cat "${p:-/proc/self/environ}"` pass then (`claims.out`) |
+| Judge the given readings of a text that git runs only in the given phase | Then "its rule and its reason stay" is true for each call, and N2 needs no excuse. An excuse needs a control, and can hide a fault | Judge them in the reading as written, and excuse such a call in N2: `git submodule foreach 'm=-r; grep $m x ~/.claude'; hc ls` then changes from `hc` to `secret-read` |
+| One reader for a word and a quoted text | The first trial had two, and the second one did not know `"${D:?}"` | A second regular expression for a quoted text: the next form is missing in one of the two |
+| Read the variables in the order of their needs | A function in front of an assignment gets the value with no second pass | Read the commands in their order: it misses the function. Read them two times: each `+=` doubles its values |
+| Leave only the variable with the unknown part as it is written | A sure word can hold a second variable | Leave the word: the value of the second variable is lost with no message |
 | Do not count names in `set_texts` differently | Only the sure value uses it, and there the careful answer is right | Drop the count: a removal then trusts a value that `read p` can replace |
 | `built` stays true in a given reading, and `open` is new | Section 1.2: an option from a variable must not make a careful rule read the path from another variable as sure | Clear `built`: the call with the option in a variable passes where the text is refused |
 | Whole calls and not single commands | A `cd`, `GIT_DIR` and a pipe join the commands. The rules read them from the call | One reading for each command: fewer readings, but each rule that looks at the call needs the choice of the other commands. No past call needs it |
 | Refuse past a limit | The guard cannot say that such a call is harmless | Let it pass: ten `+=` hide each path. A stop at the first 1000 readings: the decision depends on the order of the values |
-| 1000 values and 1,000,000 characters | The largest past call had 256 readings, and the longest call takes less than a fifth of the time limit | 64 readings: it refuses 4 past calls that pass today. No limit: the hook waits 10 seconds |
+| 1000 values | The largest past call had 256 readings | 64 readings: it refuses 4 past calls that pass today. No limit: the hook waits 10 seconds |
+| 11,000 steps, and not characters | Many short commands and unknown options cost the most time. With this limit, the change adds less than 2 seconds to each shape that passes | A limit on the characters alone: 100 short commands take 3.2 seconds. 10,000 steps with one step for 25 characters: it refuses a past call of normal work |
+| One sentence in the refusal of a given reading, for each rule | The member sees a call that looks harmless, and the cause is a value at another place | Text in each rule: 20 places. No text: the member writes the call again in the same form |
+| The empty value counts for each rule (L8) | An exception for one rule is what failed before. `a=; cat $a` waits in bash too | No empty value for `no-input`: a call that waits passes |
 | `task-read` counts the value too | The call with the text is refused for a reason that also holds here: the review of the `auto` mode can refuse it with no reason. The page names it | An exception for this rule: a list with an exception is what failed before (L3) |
 
 ## 10. The attack list
 
 - **A bad input with no message.** Section 3 has each form that passes, and the page names it. A value is dropped with no message
-  only when it is not known. Then the word stays as it is written.
-- **A parser that follows another program.** (1) N3 is the random test, with bash as the judge. (2) A value that the guard cannot
-  read is not known, and past a limit the call is refused. (3) `IFS` changes how bash splits, and it stays a limit. `nounset`, `noglob`
-  and `allexport` change no value of a word that the guard reads. (4) The ways to set a variable
-  are in `otherChanges` of `guard_sureset_test.go` and in `TestGuardBuiltinsAgreeWithBash`. In the change, N3 names each one of
-  them as covered or as a limit. The trial did not do this comparison.
+  only when it is not known. Then the variable stays as it is written, and the other variables of the word get their values.
+- **A parser that follows another program.** The four parts of this question are in the self-check.
 
 ## Questions
 
-- **Q1: does the empty value count for `no-input`?** Today `f=; f=a.txt; cat $f` passes, and the trial refuses it. With "yes", all
-  rules have one reading, and `a=; cat $a`, which waits, is refused. The member writes `cat "$f"`, or adds
-  `</dev/null` for a list of files. With "no", the rule `no-input` gets an exception, and `a=; cat $a` passes as today. The plan has "yes", and the page names the cost. The
-  refusal of `no-input` then also says "or a variable can be empty".
+None. Q1 and Q2 of the first round have the answers L8 and L9.
 
 ## Self-check
 
 | Item (section 13.2 of the process page) | Result |
 |---|---|
-| Each rule has one home | A possible value: `variable_values`. A sure value: `set_texts` and `mark_known`. A value in a word: `split_words`. The behavior: "Calls with a variable" of the page. The reasons: ADR 0061 |
-| Each task has a criterion and a test that fails first | T1: N1, N3. T2: N2. T3: `past.py`, a run and no test. T4: N4, N6, N7. T5: the first commits of the branch. T6: the docs of section 7, and `make index` |
-| Each count is computed, not typed | Sections 1.4 and 4: `slow.out`, `pairs-table.out`, `pairs-help.out`, `random-values.out`, `past.out`, `parse-limits.out`, `claims.out`, `list-lines.out` and `overlay-tests.out`. The table of section 2: `word_uses.py` |
-| Each changed file and its dependents are listed | Section 6, with the six searches of the brief |
+| Each rule has one home | A possible value: `variable_values`. A sure value: `set_texts` and `mark_known`. An expansion in a given reading: `expansions` and `value_of`. The behavior: "Calls with a variable" of the page. The reasons: ADR 0061 |
+| Each task has a criterion and a test that fails first | T1: N1, N3. T2: N2. T3: `past.py`, a run and no test, and the harmless calls of N1. T4: N4, N6, N7. T5: the first commits of the branch. T6: the docs of section 7, and `make index` |
+| Each count is computed, not typed | Sections 1.5 and 4: `shapes.out`, `pairs-table.out`, `pairs-help.out`, `pairs-without.out`, `bash-values.out`, `past.out`, `parse_limits.out`, `claims.out`, `list-lines.out` and `overlay-tests.out`. The table of section 2: `word_uses.py`. The rows of section 3: `manual_forms.py` |
+| Each changed file and its dependents are listed | Section 6, with the ten searches of the two briefs |
+| Question b, part 1: a random test against the real program | N3, with bash as the judge, and two excuses that a control tests |
+| Question b, part 2: an input that the parser cannot read | It is not known, and the variable stays as it is written. Past a limit the call is refused |
+| Question b, part 3: the settings and the environment that change what the program does | `IFS` changes the split, and is a row. `set -u` only stops the call. `noglob`, `allexport` and `posix` change no value of a word that the guard reads. The environment gives the three start values, and each other variable of it is the row `unset` |
+| Question b, part 4: each form of the manual | `manual_forms.py`: 115 forms of the manual, each with a row of section 3 or with "no variable" |
 
 Not done: nothing ran on macOS, and `zsh` was not tried.
