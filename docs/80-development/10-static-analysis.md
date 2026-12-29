@@ -834,6 +834,11 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     each process of that group (`memory.oom.group`). When the time limit is reached,
     systemd ends each process of the scope. The limit on the processes kills
     nothing: a new process then does not start.
+  - The scope has the property `Delegate=yes`, so that systemd leaves the groups of the
+    script in the scope alone. Without it, a probe that changed a property of the scope
+    made systemd turn off the memory controller of the groups below it, and with it the
+    kill of the whole group. The command can make groups below its own. The limits of the
+    scope hold for them too, and the end of the run kills their processes.
   - The script turns on the memory limit for that group with a write of `+memory`. The
     kernel refuses the write while the scope has a process outside the groups below
     it. For a moment it still counts the `mkdir` of the script that just ended, and 4
@@ -857,6 +862,8 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     that, and the scope ends at its time limit. systemd then still lists the failed
     scope, and the file of the report stays in the temporary folder. The same can
     happen to an inner run when the outer run ends.
+  - A closed input of the script is an empty input for the command. The script gives its
+    input to the command, and with a closed one the command would else not run.
   - A caller can ignore signals, and its programs then ignore them too. The script sets
     `INT`, `QUIT` and `TERM` back for the command. A shell ignores the first two for a
     command in the background, and the script starts the scope there. With `TERM`
@@ -864,7 +871,8 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     waits before it kills. `HUP` stays as the caller has it, so a run below `nohup`
     goes on after the end of the terminal.
   - It prints the peak of the memory and of the processes, how often a limit was
-    reached, and the number of processes that were left. The part of the script that
+    reached, and the number of processes that were left, also in groups that the
+    command made below its own. The part of the script that
     reads the numbers is outside the group of the command, so it reports after a kill
     by the memory limit too. It says that this limit was reached only when the kernel
     killed a process, and then gives no number of the processes left, because a

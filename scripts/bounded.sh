@@ -36,6 +36,16 @@ if [ "${1-}" = --in-the-scope ]; then
 			fi
 		done <"$group/$1"
 	}
+	# count_left <group>: add the processes of the group, and of each group below it,
+	# to left. The command can make groups below its own.
+	count_left() {
+		while read -r _; do
+			left=$((left + 1))
+		done <"$1/cgroup.procs"
+		for below in "$1"/*/; do
+			[ ! -d "$below" ] || count_left "${below%/}"
+		done
+	}
 	# systemd ignores a limit that the system cannot set. Then the report stays
 	# empty, and the command does not run.
 	case $group in *"/$unit") ;; *) exit 1 ;; esac
@@ -73,9 +83,7 @@ if [ "${1-}" = --in-the-scope ]; then
 		number pids.events max
 		echo "process_hits $value"
 		left=0
-		while read -r _; do
-			left=$((left + 1))
-		done <"$group/command/cgroup.procs"
+		count_left "$group/command"
 		echo "left $left"
 	} >>"$report"
 	exit "$code"
@@ -143,8 +151,12 @@ read_state() {
 # stopped <signal> <number>: end the run after a signal to the script.
 stopped() {
 	trap '' HUP INT TERM
-	kill -s KILL "$child" 2>/dev/null
-	wait "$child" 2>/dev/null
+	# The signal can come before systemd-run starts.
+	child=${!-}
+	[ -z "$child" ] || {
+		kill -s KILL "$child"
+		wait "$child"
+	} 2>/dev/null
 	end_scope
 	read_state
 	case $state in '' | scope) set -- "$1 before the command ran" "$2" ;; esac
@@ -160,18 +172,22 @@ stopped() {
 # it, so that a run below nohup goes on. There is no --collect: systemd then forgets
 # the result of the scope. systemd-run changes a $ in the arguments of the command,
 # but for --expand-environment=no. The policy is not kill: the scope then gets the
-# result oom-kill, for which GNOME shows an alert. Delegate lets the script make
-# groups in the scope.
+# result oom-kill, for which GNOME shows an alert. Delegate keeps systemd from a change
+# of the groups that the script makes in the scope.
+#
+# The traps come before the start: a signal in the first moments would else end the
+# script with no message and leave the report.
+trap 'stopped HUP 1' HUP
+trap 'stopped INT 2' INT
+trap 'stopped TERM 15' TERM
+# With a closed input, the next line would fail and the command would not run.
+[ -e /dev/fd/0 ] || exec </dev/null
 exec 3<&0
 # shellcheck disable=SC2086 # unset_dir is two words or none
 systemd-run --user --scope --quiet --expand-environment=no --unit="$unit" -p MemoryMax="$memory" \
 	-p MemorySwapMax=0 -p TasksMax="$processes" -p RuntimeMaxSec="$seconds" -p OOMPolicy=continue -p Delegate=yes \
 	env $unset_dir --default-signal=INT,QUIT,TERM sh "$0" --in-the-scope "$report" "$unit" "$@" <&3 3<&- &
-child=$!
-trap 'stopped HUP 1' HUP
-trap 'stopped INT 2' INT
-trap 'stopped TERM 15' TERM
-wait "$child"
+wait "$!"
 code=$?
 trap '' HUP INT TERM
 end_scope

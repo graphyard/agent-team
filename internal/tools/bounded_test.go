@@ -152,20 +152,21 @@ type boundedCase struct {
 	want string
 }
 
+// The parts of the output that boundedCases wants.
+const (
+	numbers = `peak of the memory: \d+ MB, peak of the processes: \d+` + "\n"
+	timeUp  = `(Terminated\n)?bounded: exit 143, peak of the memory: \d+ MB, peak of the processes: unknown` +
+		"\nbounded: the limit on the time, 1 seconds, was reached, and each process was killed\n"
+	noHits   = `bounded: the limit on the memory was reached 0 times, the limit on the processes 0 times` + "\n"
+	noneLeft = "bounded: processes left behind and killed: 0\n"
+	plain    = numbers + noHits + noneLeft
+
+	noNumbers = "peak of the memory: unknown, peak of the processes: unknown\n" +
+		"bounded: the limit on the memory was reached unknown times, the limit on the processes unknown times\n" +
+		"bounded: processes left behind and killed: unknown\n"
+)
+
 func boundedCases() []boundedCase {
-	const (
-		numbers = `peak of the memory: \d+ MB, peak of the processes: \d+` + "\n"
-		timeUp  = `(Terminated\n)?bounded: exit 143, peak of the memory: \d+ MB, peak of the processes: unknown` +
-			"\nbounded: the limit on the time, 1 seconds, was reached, and each process was killed\n"
-		noHits   = `bounded: the limit on the memory was reached 0 times, the limit on the processes 0 times` + "\n"
-		noneLeft = "bounded: processes left behind and killed: 0\n"
-		plain    = numbers + noHits + noneLeft
-
-		noNumbers = "peak of the memory: unknown, peak of the processes: unknown\n" +
-			"bounded: the limit on the memory was reached unknown times, the limit on the processes unknown times\n" +
-			"bounded: processes left behind and killed: unknown\n"
-	)
-
 	return []boundedCase{
 		{"passes", enough, "50", "60", "echo out", 0, "out\nbounded: exit 0, " + plain},
 		{"fails", enough, "50", "60", "exit 7", 7, "bounded: exit 7, " + plain},
@@ -232,6 +233,13 @@ func boundedCases() []boundedCase {
 			"processes left behind", enough, "50", "60", "sleep 600 & sleep 600 & exit 3", 3,
 			"bounded: exit 3, " + numbers + noHits + "bounded: processes left behind and killed: 2\n",
 		},
+		// The command can make groups below its own.
+		{
+			"processes left in groups below", enough, "50", "60",
+			`g=/sys/fs/cgroup$(cat group); mkdir -p "$g/a/b" "$g/c"; ` +
+				`for d in . a a/b c; do sleep 600 & echo $! >"$g/$d/cgroup.procs"; done; exit 3`, 3,
+			"bounded: exit 3, " + numbers + noHits + "bounded: processes left behind and killed: 4\n",
+		},
 	}
 }
 
@@ -241,7 +249,7 @@ func TestBounded(t *testing.T) {
 	t.Parallel()
 	needManager(t)
 
-	compared := countCases(t, 15)
+	compared := countCases(t, 16)
 
 	for _, c := range boundedCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -281,6 +289,17 @@ func TestBounded(t *testing.T) {
 			assertNoneLeft(t, cmd.Dir)
 		})
 	}
+}
+
+// TestBoundedClosedInput runs the script with a closed input, which is an empty input
+// for the command.
+func TestBoundedClosedInput(t *testing.T) {
+	t.Parallel()
+	needManager(t)
+
+	cmd := boundedCommand(t, enough, "50", "60", "sh", "-c", "cat && echo out; exit 7")
+	cmd.Args = append([]string{"sh", "-c", `exec "$0" "$@" <&-`}, cmd.Args...)
+	assertRan(t, cmd)
 }
 
 // TestBoundedSignal ends the script with a signal while its command runs.
@@ -484,6 +503,13 @@ func TestBoundedBusyGroup(t *testing.T) {
 
 	cmd := boundedCommand(t, enough, "50", "60", "sh", "-c", "echo out; exit 7")
 	standIn(t, cmd, "mkdir", leaveInGroup("0.3"))
+	assertRan(t, cmd)
+}
+
+// assertRan runs cmd, whose command prints out and exits with 7, and fails t unless the
+// command ran.
+func assertRan(t *testing.T, cmd *exec.Cmd) {
+	t.Helper()
 
 	out, _ := cmd.CombinedOutput() //nolint:errcheck // The exit code is checked.
 	if got := cmd.ProcessState.ExitCode(); got != 7 || !strings.HasPrefix(string(out), "out\nbounded: exit 7, ") {
