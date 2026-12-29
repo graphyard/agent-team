@@ -1,0 +1,4 @@
+#!/bin/sh
+# An agent-team with no command judge.
+echo 'unknown command "judge serve"' >&2
+exit 2

@@ -212,14 +212,14 @@ func TestCapabilityReservedEnv(t *testing.T) {
 // starts like one passes.
 func TestReservedEnv(t *testing.T) {
 	t.Parallel()
-	names := []string{"HC_X", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "HCX"}
+	names := []string{"HC_X", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "AGENT_TEAM_PROGRAM", "HCX"}
 	capabilityOf := func(name string) string { return strings.ToLower(strings.ReplaceAll(name, "_", "-")) }
 	files := map[string]string{teamTFile: listTeamLead}
 	for _, name := range names {
 		files["capabilities/"+capabilityOf(name)+".yaml"] = "env: {" + name + ": x}\n"
 	}
 	f := newFixture(t, files)
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 10)
 	for _, name := range names {
 		capability := capabilityOf(name)
 		for by, layer := range map[string]string{

@@ -16,6 +16,9 @@ import (
 	"time"
 )
 
+// StandInFile is the slash path of the stand-in for claude in the judge folder.
+const StandInFile = "bin/" + program
+
 const (
 	varToken = "CLAUDE_CODE_OAUTH_TOKEN" //nolint:gosec // G101: the name of a variable, not a value.
 	varPath  = "PATH"
@@ -94,8 +97,8 @@ func sameForm(args []string) bool {
 }
 
 // NetworkVar reports whether name is a variable for a proxy or for certificates. A
-// request to the model can fail without it. "" is no such variable. Safe for
-// concurrent use.
+// request to the model can fail without it, so the real call gets each of them.
+// "" is no such variable. Safe for concurrent use.
 func NetworkVar(name string) bool {
 	return slices.Contains([]string{
 		"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",

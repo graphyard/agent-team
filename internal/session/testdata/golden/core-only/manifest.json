@@ -366,6 +366,7 @@
         "machines/local/adversarial-reviewer/claude/mcp.json": "sha256:<varies>",
         "machines/local/adversarial-reviewer/claude/settings.json": "sha256:<varies>",
         "machines/local/adversarial-reviewer/claude/system-prompt.md": "sha256:<varies>",
+        "machines/local/adversarial-reviewer/judge/bin/claude": "sha256:<varies>",
         "machines/local/adversarial-reviewer/launch": "sha256:<varies>"
       }
     },
@@ -703,6 +704,7 @@
         "machines/local/developer/claude/mcp.json": "sha256:<varies>",
         "machines/local/developer/claude/settings.json": "sha256:<varies>",
         "machines/local/developer/claude/system-prompt.md": "sha256:<varies>",
+        "machines/local/developer/judge/bin/claude": "sha256:<varies>",
         "machines/local/developer/launch": "sha256:<varies>"
       }
     },
@@ -1026,6 +1028,7 @@
         "machines/local/lead/claude/mcp.json": "sha256:<varies>",
         "machines/local/lead/claude/settings.json": "sha256:<varies>",
         "machines/local/lead/claude/system-prompt.md": "sha256:<varies>",
+        "machines/local/lead/judge/bin/claude": "sha256:<varies>",
         "machines/local/lead/launch": "sha256:<varies>"
       }
     },
@@ -1362,6 +1365,7 @@
         "machines/local/reviewer/claude/mcp.json": "sha256:<varies>",
         "machines/local/reviewer/claude/settings.json": "sha256:<varies>",
         "machines/local/reviewer/claude/system-prompt.md": "sha256:<varies>",
+        "machines/local/reviewer/judge/bin/claude": "sha256:<varies>",
         "machines/local/reviewer/launch": "sha256:<varies>"
       }
     }

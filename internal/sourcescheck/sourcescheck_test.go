@@ -6,7 +6,8 @@
 // Package sourcescheck_test checks the real sources of the core library. It
 // fetches and prepares each source at its tested version and at the newest
 // version of its track, and runs the tools: the TokenEconomizer SessionStart
-// hook, the te toolprune refusal, the file modes of the plugins, the content
+// hook, the judge of its loop guard in a member, the te toolprune refusal, the
+// file modes of the plugins, the content
 // of the copy of superpowers, and codegraph --version. A failure at the tested
 // version fails the test. A failure at the newest version is a warning line in
 // the log: an update would fail. The tests need the network, git and python3.
@@ -90,13 +91,12 @@ type pickFunc func(ctx context.Context, s sources.Spec) (sources.Resolved, error
 type reportFunc func(t *testing.T, format string, args ...any)
 
 // TestSources checks each core source at its tested version, then at the
-// newest version of its track. Both runs share one cache.
+// newest version of its track.
 //
-//nolint:tparallel // the newest run comes after the tested run; see below
+//nolint:tparallel // The newest run comes after the tested run; see bothVersions.
 func TestSources(t *testing.T) {
 	t.Parallel()
-	cache := t.TempDir()
-	lib, err := library.Core(cache)
+	lib, err := library.Core(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,6 +104,18 @@ func TestSources(t *testing.T) {
 	want := []string{codegraph, plainEnglish, superpowers, tokenEconomizer}
 	if !slices.Equal(names, want) {
 		t.Fatalf("core sources %v, want checks for exactly %v", names, want)
+	}
+	bothVersions(t, checks)
+}
+
+// bothVersions runs the checks of the table for each of its sources, at the tested
+// version and then at the newest one. Both runs share one cache.
+func bothVersions(t *testing.T, table map[string][]checkFunc) {
+	t.Helper()
+	cache := t.TempDir()
+	lib, err := library.Core(cache)
+	if err != nil {
+		t.Fatal(err)
 	}
 	f := &sources.Fetcher{CacheDir: cache}
 	tested := func(ctx context.Context, s sources.Spec) (sources.Resolved, error) { return f.Resolve(ctx, s, "") }
@@ -114,22 +126,25 @@ func TestSources(t *testing.T) {
 	// The newest run comes after the tested run, so that a version that both
 	// use is fetched once. So the two groups are not parallel; the sources in
 	// each group are.
-	t.Run("tested", func(t *testing.T) { //nolint:paralleltest // see above
-		runAll(t, lib, f, names, tested, (*testing.T).Errorf)
+	t.Run("tested", func(t *testing.T) {
+		runAll(t, lib, f, table, tested, (*testing.T).Errorf)
 	})
-	t.Run("newest", func(t *testing.T) { //nolint:paralleltest // see above
-		runAll(t, lib, f, names, f.Newest, warn)
+	t.Run("newest", func(t *testing.T) {
+		runAll(t, lib, f, table, f.Newest, warn)
 	})
 }
 
-// runAll runs the checks of each source in names, in parallel subtests. pick
+// runAll runs the checks of each source in table, in parallel subtests. pick
 // chooses the version, and report gets each failure.
-func runAll(t *testing.T, lib *library.Library, f *sources.Fetcher, names []string, pick pickFunc, report reportFunc) {
+func runAll(
+	t *testing.T, lib *library.Library, f *sources.Fetcher, table map[string][]checkFunc, pick pickFunc,
+	report reportFunc,
+) {
 	t.Helper()
-	for _, name := range names {
+	for name, own := range table {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			errs := checkSource(t, lib, f, name, pick)
+			errs := checkSource(t, lib, f, name, own, pick)
 			for _, err := range errs {
 				report(t, "%v", err)
 			}
@@ -137,9 +152,11 @@ func runAll(t *testing.T, lib *library.Library, f *sources.Fetcher, names []stri
 	}
 }
 
-// checkSource prepares the source name at the version of pick and runs its
-// checks. It returns one error for each failure.
-func checkSource(t *testing.T, lib *library.Library, f *sources.Fetcher, name string, pick pickFunc) []error {
+// checkSource prepares the source name at the version of pick and runs the checks
+// own. It returns one error for each failure.
+func checkSource(
+	t *testing.T, lib *library.Library, f *sources.Fetcher, name string, own []checkFunc, pick pickFunc,
+) []error {
 	t.Helper()
 	s := lib.Sources[name]
 	r, err := pick(t.Context(), s)
@@ -157,16 +174,16 @@ func checkSource(t *testing.T, lib *library.Library, f *sources.Fetcher, name st
 		return []error{fmt.Errorf("%s %s: %w", name, label, err)}
 	}
 	var errs []error
-	for _, check := range checks[name] {
+	for _, check := range own {
 		err := check(t, lib, dir, r)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s %s: %w", name, label, err))
 		}
 	}
-	if len(checks[name]) == 0 {
+	if len(own) == 0 {
 		errs = append(errs, fmt.Errorf("%w: %s has no check", errCheck, name))
 	}
-	t.Logf("%s %s: %d checks in %s", name, label, len(checks[name]), dir)
+	t.Logf("%s %s: %d checks in %s", name, label, len(own), dir)
 	return errs
 }
 
@@ -270,28 +287,53 @@ func memberEnv(lib *library.Library, stateDir string) (map[string]string, error)
 	return c.Env, nil
 }
 
-// command makes a command for the script name of the TokenEconomizer copy
-// dir, with the member env of lib, the HOME home and the values extra.
-func command(t *testing.T, lib *library.Library, dir, home, name string, extra ...string) (*exec.Cmd, error) {
-	t.Helper()
+// toolEnv returns the PATH and the HOME of the programs of TokenEconomizer: the
+// folder first, when it is not "", then the one of python3 and those of the system.
+func toolEnv(first, home string) ([]string, error) {
 	python, err := exec.LookPath("python3")
 	if err != nil {
 		return nil, fmt.Errorf("TokenEconomizer needs python3: %w", err)
 	}
-	env, err := memberEnv(lib, t.TempDir())
+	path := filepath.Dir(python) + ":/usr/bin:/bin"
+	if first != "" {
+		path = first + ":" + path
+	}
+	return []string{"PATH=" + path, "HOME=" + home}, nil
+}
+
+// notWritten returns an error for each of files that TokenEconomizer wrote into its
+// state teHome.
+func notWritten(teHome string, files ...string) error {
+	var errs []error
+	for _, file := range files {
+		data, err := os.ReadFile(filepath.Join(teHome, file)) //nolint:gosec // G304: a test folder
+		if !errors.Is(err, fs.ErrNotExist) {
+			//nolint:errorlint // err can be nil
+			errs = append(errs, fmt.Errorf("%w: the plugin wrote %s: %v\n%s", errCheck, file, err, data))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// command makes a command for the script name of the TokenEconomizer copy
+// dir, with the member env of lib, the HOME home and the values extra.
+func command(t *testing.T, lib *library.Library, dir, home, name string, extra ...string) (*exec.Cmd, error) {
+	t.Helper()
+	env, err := toolEnv("", home)
+	if err != nil {
+		return nil, err
+	}
+	own, err := memberEnv(lib, t.TempDir())
 	if err != nil {
 		return nil, err
 	}
 	//nolint:gosec // G204: a script of the prepared copy
 	cmd := exec.CommandContext(t.Context(), filepath.Join(dir, "scripts", name))
-	cmd.Env = []string{
-		"PATH=" + filepath.Dir(python) + ":/usr/bin:/bin", "HOME=" + home,
-		"CLAUDE_PLUGIN_ROOT=" + dir, "TE_FOLD_SYNC=1", "TE_JUDGE_SYNC=1",
+	env = append(env, "CLAUDE_PLUGIN_ROOT="+dir, "TE_FOLD_SYNC=1", "TE_JUDGE_SYNC=1")
+	for k, v := range own {
+		env = append(env, k+"="+v)
 	}
-	for k, v := range env {
-		cmd.Env = append(cmd.Env, k+"="+v)
-	}
-	cmd.Env = append(cmd.Env, extra...)
+	cmd.Env = slices.Concat(env, extra)
 	return cmd, nil
 }
 
@@ -324,10 +366,7 @@ func checkHookRuns(t *testing.T, lib *library.Library, dir string, _ sources.Res
 	if err != nil || len(state) != 1 {
 		errs = append(errs, fmt.Errorf("hook state files %v, %w; want one repos/*/repo.json", state, err))
 	}
-	errLog, err := os.ReadFile(filepath.Join(teHome, "errors.log")) //nolint:gosec // G304: a test folder
-	if !errors.Is(err, fs.ErrNotExist) {
-		errs = append(errs, fmt.Errorf("hook errors.log: %w\n%s", err, errLog))
-	}
+	errs = append(errs, notWritten(teHome, "errors.log"))
 	after, err := treeHash(dir)
 	if err != nil || after != before {
 		errs = append(errs, fmt.Errorf("the hook changed the copy: %w", err))

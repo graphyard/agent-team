@@ -13,6 +13,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"time"
@@ -105,21 +106,21 @@ func exchange(c net.Conn, text []byte, out io.Writer, l limits) error {
 // version runs claude --version with the next claude on the PATH that is not the
 // stand-in.
 func version(o *AskOptions) error {
-	own, _ := os.Stat(filepath.Join(o.Dir, "bin")) //nolint:errcheck // With no folder there is no stand-in.
+	own, _ := os.Stat(filepath.Join(o.Dir, path.Dir(StandInFile))) //nolint:errcheck // No folder, no stand-in.
 	for _, dir := range filepath.SplitList(value(o.Environ, varPath)) {
 		info, err := os.Stat(dir)
 		if err != nil || !filepath.IsAbs(dir) || os.SameFile(own, info) {
 			continue
 		}
-		path, err := exec.LookPath(filepath.Join(dir, program))
+		found, err := exec.LookPath(filepath.Join(dir, program))
 		if err != nil {
 			continue
 		}
-		cmd := exec.CommandContext(context.Background(), path, "--version") //nolint:gosec // G204: claude of the PATH.
+		cmd := exec.CommandContext(context.Background(), found, "--version") //nolint:gosec // G204: claude of the PATH.
 		cmd.Env, cmd.Stdout = o.Environ, o.Stdout
 		err = cmd.Run()
 		if err != nil {
-			return fmt.Errorf("%s --version: %w", path, err)
+			return fmt.Errorf("%s --version: %w", found, err)
 		}
 		return nil
 	}

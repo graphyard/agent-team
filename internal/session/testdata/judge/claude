@@ -1,0 +1,10 @@
+#!/bin/sh
+# The program claude of TestLaunchJudge. It prints its PID, its path, the PATH, a
+# variable that no member gets, and each argument. It first waits until the file
+# WAIT has a text, so that the service still has its parent when it looks.
+n=0
+while [ -n "$WAIT" ] && [ ! -s "$WAIT" ] && [ "$n" -lt 500 ]; do
+	sleep 0.02
+	n=$((n + 1))
+done
+printf '%s\n' "$$" "$0" "$PATH" "${SSH_AUTH_SOCK-unset}" "$@"

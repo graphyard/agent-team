@@ -3,7 +3,8 @@
 
 // Package session builds the session folder of a team: the herdr config,
 // templates and members.json, the launch script and Claude files of each
-// member, the plugin copies of each machine and manifest.json.
+// member, the judge folder of a member with TokenEconomizer, the plugin copies
+// of each machine and manifest.json.
 package session
 
 import (
@@ -24,6 +25,7 @@ import (
 
 	"github.com/graphyard/agent-team/internal/claude"
 	"github.com/graphyard/agent-team/internal/herdr"
+	"github.com/graphyard/agent-team/internal/judge"
 	"github.com/graphyard/agent-team/internal/project"
 	"github.com/graphyard/agent-team/internal/resolve"
 )
@@ -39,6 +41,9 @@ const (
 	dirPerm    = 0o750
 	filePerm   = 0o600
 	launchPerm = 0o755
+	// privatePerm is the mode of the judge folder: the service of the judge has the
+	// token, and only the user may reach its socket.
+	privatePerm = 0o700
 	// templatePerm is the mode of a copy of a task file template: each member
 	// of the machine reads it.
 	templatePerm = 0o644
@@ -51,6 +56,12 @@ const (
 	// XDG_CONFIG_HOME and XDG_STATE_HOME.
 	configDir = "config"
 	stateDir  = "state"
+	// judgeDir is the folder of the judge in the folder of a member.
+	judgeDir = "judge"
+	// judgeTool is the capability of the members with a judge, and judgeHomeVar its
+	// variable with the state folder of the tool.
+	judgeTool    = "core:tokeneconomizer"
+	judgeHomeVar = "TOKENECONOMIZER_HOME"
 	// manifestFile is the name of the manifest in the session folder.
 	manifestFile = "manifest.json"
 
@@ -350,7 +361,11 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 	if err != nil {
 		return memberOutput{}, err
 	}
-	launch, err := launchScript(w.id, m.Name, m.SessionName, team.WorkRoot, out)
+	judgePath := ""
+	if slices.Contains(m.Capabilities, judgeTool) {
+		judgePath = filepath.Join(dir, judgeDir)
+	}
+	launch, err := launchScript(w.id, m.Name, m.SessionName, team.WorkRoot, judgePath, out)
 	if err != nil {
 		return memberOutput{}, err
 	}
@@ -377,11 +392,19 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 	if out.Hook != nil {
 		files = append(files, file{filepath.Join(cdir, filepath.FromSlash(claude.HookFile)), out.Hook, filePerm})
 	}
+	if judgePath != "" {
+		err = w.privateDir(filepath.Join(rel, judgeDir))
+		files = append(files, file{
+			filepath.Join(rel, judgeDir, filepath.FromSlash(judge.StandInFile)), standIn(judgePath), launchPerm,
+		})
+	}
 	for _, f := range files {
-		err = w.record(hashes, f.path, f.data, f.perm)
-		if err != nil {
-			return memberOutput{}, err
+		if err == nil {
+			err = w.record(hashes, f.path, f.data, f.perm)
 		}
+	}
+	if err != nil {
+		return memberOutput{}, err
 	}
 	for _, rel := range slices.Sorted(maps.Keys(out.Plugins)) {
 		err = w.plugin(out.Plugins[rel], filepath.Join("machines", team.Machine, filepath.FromSlash(rel)))
@@ -390,6 +413,12 @@ func (w *writer) member(team *resolve.Team, m *resolve.Member, core string) (mem
 		}
 	}
 	return memberOutput{hashes: hashes, effective: out.Effective}, nil
+}
+
+// privateDir makes the folder rel below the temporary folder, for the user only.
+func (w *writer) privateDir(rel string) error {
+	abs := filepath.Join(w.tmp, rel)
+	return errors.Join(os.MkdirAll(filepath.Dir(abs), dirPerm), os.Mkdir(abs, privatePerm))
 }
 
 // plugin copies the plugin folder src to dst, relative to the session

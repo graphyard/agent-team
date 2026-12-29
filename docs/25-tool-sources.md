@@ -442,7 +442,8 @@ repository does not change (section 12).
   `exclude` list apply to the real upstream, and the TokenEconomizer hook
   test moves to the live tests. A new target, `make sources-check`, fetches
   and prepares each real source at its `tested` version and runs the hook
-  test and the `te toolprune` test; a failure fails the target. Then it does
+  test, the test of the judge in a member and the `te toolprune` test; a
+  failure fails the target. Then it does
   the same for the newest version of each track, and reports a failure there
   as a warning: an `update` would fail. For `superpowers` it also checks that
   the root of the copy holds only `.claude-plugin/`, `LICENSE`,
@@ -472,7 +473,8 @@ repository does not change (section 12).
 - Live tests (`-tags live`) fetch the real sources of the lock file of a
   test project. The isolation test runs the TokenEconomizer hooks through
   Claude, and checks that the codegraph MCP server runs from the cache. The
-  hook test and the `te toolprune` test run in `make sources-check`, on the
+  hook test, the test of the judge and the `te toolprune` test run in
+  `make sources-check`, on the
   prepared copy, with the env of the core capability.
 
 ## 13. Left to the builder

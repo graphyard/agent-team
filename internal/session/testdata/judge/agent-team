@@ -1,0 +1,9 @@
+#!/bin/sh
+# The program agent-team of the tests of the judge. As judge serve, it prints the
+# PID of its parent, a variable that no member gets, and its arguments. As judge
+# ask, it prints its arguments.
+if [ "$1 $2" = 'judge serve' ]; then
+	echo "$PPID ${SSH_AUTH_SOCK-unset} $*"
+else
+	printf '%s\n' "$@"
+fi

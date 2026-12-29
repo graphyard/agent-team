@@ -1,6 +1,6 @@
 # Plan: a login for the judge of the loop guard
 
-Date: 2026-12-29. Item: [B-274](../backlog/B-274.md). Branch: `task/2026-12-29-judge-login`, start tip
+Date: 2026-12-29. Item: [B-274](../backlog/done/B-274.md). Branch: `task/2026-12-29-judge-login`, start tip
 `3cba2856`. T1 to T5 are the criteria of the task, in the order of "Done when" of the item.
 
 A trial ran on 2026-12-29 with throwaway code, the real hooks of the plugin and a fake `claude`. Section 13 has its results
@@ -56,7 +56,7 @@ Then a member with the judge has this end:
 agent_team_claude=$(command -v claude)
 agent_team_off=
 case $agent_team_claude in
-*=* | [!/]* | '') agent_team_off='the path of claude is not usable' ;;
+*=* | [!/]*) agent_team_off='the path of claude is not usable' ;;
 esac
 [ -f "$agent_team_claude" ] && [ -x "$agent_team_claude" ] || agent_team_off='there is no claude to run'
 case ${AGENT_TEAM_PROGRAM-} in
@@ -65,12 +65,13 @@ esac
 [ -z "$agent_team_off" ] && [ ! -x "$AGENT_TEAM_PROGRAM" ] && agent_team_off="$AGENT_TEAM_PROGRAM is not there"
 if [ -n "$agent_team_off" ]; then
   (echo "the judge is off: $agent_team_off" >>'<judge>/log') 2>/dev/null
-  exec /usr/bin/env "$@" claude <arguments>
+  agent_team_claude=claude
+else
+  /usr/bin/env "$@" "$AGENT_TEAM_PROGRAM" judge serve --parent "$$" --claude "$agent_team_claude" '<judge>' \
+    </dev/null >>'<judge>/log' 2>&1 &
+  PATH='<judge>/bin':$PATH
+  export PATH
 fi
-/usr/bin/env "$@" "$AGENT_TEAM_PROGRAM" judge serve --parent "$$" --claude "$agent_team_claude" '<judge>' \
-  </dev/null >>'<judge>/log' 2>&1 &
-PATH='<judge>/bin':$PATH
-export PATH
 exec /usr/bin/env "$@" "$agent_team_claude" <arguments>
 ```
 
@@ -374,7 +375,7 @@ Then the user ends the process `judge serve` of this member with `kill -9` and i
 | Commit | Files |
 |---|---|
 | 1. The commands | the new package `internal/judge` (service, stand-in, lift), `cmd/agent-team/commands.go` and `help.go` with their tests, `CLAUDE.md` (package map), ADR 0062 with its index row and the notes in ADR 0002 and ADR 0053, `docs/20-config-generator.md` (section 10) |
-| 2. The members use them | `internal/session/launch.go`, `session.go` and `open.go` (a member names its TokenEconomizer state), `internal/teamcore/start.go`, `host.go` and `variables.go`, `internal/project/project.go` and `internal/resolve/capability.go` (the reserved name `AGENT_TEAM_PROGRAM`), the tests, the golden files, `internal/sourcescheck`, the docs below, and `B-274` to `done/` with `make index` |
+| 2. The members use them | `internal/session/launch.go`, `session.go` and `open.go` (a member names its TokenEconomizer state), `internal/teamcore/start.go` and `variables.go`, `internal/project/project.go` and `internal/resolve/capability.go` (the reserved name `AGENT_TEAM_PROGRAM`), the tests, the golden files, `.gitignore` (git must not ignore the golden `judge/bin/`), `internal/sourcescheck`, the docs below, and `B-274` to `done/` with `make index` |
 
 These places change with commit 2, and no search of the table below finds them:
 

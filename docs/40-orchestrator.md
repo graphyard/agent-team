@@ -8,7 +8,8 @@
 > [ADR 0054](90-decisions/0054-help-and-first-steps.md),
 > [ADR 0056](90-decisions/0056-ready-accepts-a-message.md),
 > [ADR 0057](90-decisions/0057-start-lists-the-sessions.md),
-> [ADR 0060](90-decisions/0060-no-claude-in-a-member.md)).
+> [ADR 0060](90-decisions/0060-no-claude-in-a-member.md),
+> [ADR 0062](90-decisions/0062-a-login-for-the-judge.md)).
 > Not yet: of section 5.2, the removal of the session folder with `stop --keep`,
 > `start --app`, `start --check`, step 2 of `start`, `stop` of one member and the
 > hold; the viewer and the spaces of section 5.10; the other delivery steps, and
@@ -292,6 +293,14 @@ lines, and exits 0. When `hc` does not accept the stop, `stop` exits 1
    `ANTHROPIC_BASE_URL` in `env` of the project or local settings of a working folder, which that command does not show (ADR 0053). Refuse when the output has live terminals, or a process
    that is not the core of this session.
 
+   Between the check of the login and the record, lift the old pause of
+   [the judge](20-config-generator.md#the-judge-of-the-loop-guard)
+   ([ADR 0062](90-decisions/0062-a-login-for-the-judge.md)). TokenEconomizer writes the file `hosts/claude/sidecall.json`
+   in its state folder when a model call has no login, and then makes no more calls. `start` removes this file for each
+   member with the judge, and prints `lifted the pause of the judge`. It goes by the form of the file: a regular file of
+   at most 64 KiB, with a JSON object that has a number in `at`. Each other file stays, and one line on stderr has its
+   path and the reason. `start` then goes on.
+
    `start` refuses these Claude configs of the session
    ([ADR 0060](90-decisions/0060-no-claude-in-a-member.md)). It reads the keys with their exact case, and
    takes the last one of two equal keys. Claude Code is expected to do the same, but no run checked it:
@@ -364,7 +373,8 @@ while a window of the herdr app is open on it, because the window starts the cor
 again (U3). Remove the link of the viewer (section 5.10). End the core of this session
 with `hc server stop`. Then confirm that its processes are gone, and remove the session
 folder, except with `--keep`. Never follow a link out of the folder. When it has an entry
-that neither the build nor the core wrote, keep the whole folder and name the entry: one
+that neither the build, the core nor the judge of a member wrote (`judge/log`, `judge/socket` and `judge/call-<random>/`
+in the folder of the member), keep the whole folder and name the entry: one
 command always ends the team, and no data is lost without the word of the user. The Claude config of the
 session stays: it holds the transcripts, which the improve step counts. The command also ends the cores that members started with a
 private name (section 5.8), after the core of the team is gone.

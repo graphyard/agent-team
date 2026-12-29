@@ -1,0 +1,28 @@
+#!/bin/sh
+# The fake claude of TestJudgeWithRealHook. With -p it is a model call, which needs
+# a token. Else it is the member: it runs a hook for each file in the folder hooks
+# of HOME, and gives it no token, as Claude Code does. It writes no value of a token.
+if [ "$1" = -p ]; then
+	text=$(cat)
+	if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+		echo 'with no token' >>"$HOME/calls"
+		echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'
+		exit 1
+	fi
+	echo 'with a token' >>"$HOME/calls"
+	answer='{\"stuck\": true, \"confidence\": 0.9, \"reason\": \"the same test fails\"}'
+	case $text in *'Write the redirect:'*) answer='Try another file.' ;; esac
+	printf '{"type":"result","is_error":false,"result":"%s","usage":{"input_tokens":10,"output_tokens":5}}\n' "$answer"
+	exit
+fi
+unset CLAUDE_CODE_OAUTH_TOKEN
+# The job of the plugin runs in its hook, so no process of it is left at the end.
+export CLAUDE_PLUGIN_ROOT="$HOME/plugin" TE_JUDGE_SYNC=1 TE_FOLD_SYNC=1
+for input in "$HOME"/hooks/*; do
+	env | grep -oE '^(CLAUDE_CODE_OAUTH_TOKEN|AGENT_TEAM_MEMBER_ENV)=' >>"$HOME/hooks.names"
+	"$CLAUDE_PLUGIN_ROOT/scripts/te-hook" <"$input" >>"$HOME/hooks.out"
+	# The first hook makes the folder of the repository.
+	for repo in "$TOKENECONOMIZER_HOME"/repos/*/claude; do
+		[ -e "$repo/envelope.json" ] || cp "$HOME/envelope.json" "$repo/"
+	done
+done

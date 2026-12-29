@@ -121,7 +121,7 @@ func launchEnv(t *testing.T, shell string, script []byte, env []string) []string
 // values of XDG_CONFIG_HOME, XDG_STATE_HOME, DISABLE_AUTOUPDATER and GREETING.
 func stubPath(t *testing.T, name string) string {
 	t.Helper()
-	return testutil.Testdata(t, name) + ":/usr/bin:/bin"
+	return testutil.Testdata(t, name) + usualPath
 }
 
 // TestMemberEnv compares the text that a launch script evaluates.

@@ -248,6 +248,10 @@ On macOS, `stop` cannot look at the processes of the core, so it prints a
 warning.
 
 To change a persona, stop the team, build again and start the new session.
+Always stop the older session of a team before you start a new one. Both use
+the same state of TokenEconomizer. In a session that an older `agent-team`
+built, the loop guard has no login for its small model. Its next call then
+turns these calls off for both sessions, until the next start.
 The transcripts stay in `.agent-team/state/<team>/claude/<session id>/`.
 Remove that folder when you do not need them.
 

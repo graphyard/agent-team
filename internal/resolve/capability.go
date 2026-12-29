@@ -253,10 +253,11 @@ func FixedEnv() map[string]string {
 }
 
 // startEnv reports whether the launch or agent-team start sets the variable name
-// to a value of the member or of the session (ADR 0053). A value in an env would
-// do nothing, or take the config or the login of the member away.
+// to a value of the member or of the session (ADR 0053, ADR 0062). A value in an env
+// would do nothing, or take the config, the login or the judge of the member away.
 func startEnv(name string) bool {
-	return strings.HasPrefix(name, "HC_") || name == "CLAUDE_CONFIG_DIR" || name == "CLAUDE_CODE_OAUTH_TOKEN"
+	return strings.HasPrefix(name, "HC_") || name == "CLAUDE_CONFIG_DIR" || name == "CLAUDE_CODE_OAUTH_TOKEN" ||
+		name == "AGENT_TEAM_PROGRAM"
 }
 
 // The capability keys that make a capability valid without a mapping for the

@@ -11,7 +11,9 @@
 > [ADR 0050](90-decisions/0050-lead-files-and-task-design.md),
 > [ADR 0051](90-decisions/0051-recorded-design-reasons.md)) and the command
 > `agent-team task cleanup` (section 10.2,
-> [ADR 0052](90-decisions/0052-task-cleanup-command.md)).
+> [ADR 0052](90-decisions/0052-task-cleanup-command.md)), and the judge folder of a
+> member with its commands (sections 9.2 and 10,
+> [ADR 0062](90-decisions/0062-a-login-for-the-judge.md)).
 > Of the protocols between members (section 7.9,
 > [ADR 0039](90-decisions/0039-protocols-between-members.md)), built: the
 > protocol file, the include of a role, the merge of the files of a protocol,
@@ -352,18 +354,21 @@ values of the caller. A name that the caller does not have is left out. The reas
 
 `start` itself sets `HC_SESSION`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` to the core and the session,
 `CLAUDE_CONFIG_DIR` to the Claude config of the session, `AGENT_TEAM_USER_CLAUDE_DIR` to the Claude config folder of the
-user, for the guard, and `CLAUDE_CODE_OAUTH_TOKEN`, the login of the members.
+user, for the guard, `CLAUDE_CODE_OAUTH_TOKEN`, the login of the members, and `AGENT_TEAM_PROGRAM` to its own path, for
+[the judge](#the-judge-of-the-loop-guard).
 
 The terminal of a member can have more variables than `start` gave to `hc server start`, such as those of the service
 manager of the user. So `start` also puts the variables of the members into one variable, `AGENT_TEAM_MEMBER_ENV`, and
-the [launch script](#92-launch) starts Claude Code with these, with its own, and with no others. It keeps five
+the [launch script](#92-launch) starts Claude Code with these, with its own, and with no others. For a member with the
+judge, it puts one folder before the `PATH`. It keeps five
 variables of the terminal: `TERM`, `COLORTERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION` and `OSC7577_TOKEN`. herdr sets
 them, and the screen and the status of a member can need them.
 
 `pass_env` is a list of different names of variables, for all members. It has no pattern such as `AWS_*`, because a
 person must see each name, and no value, because the file is in git. A command that reads `project.yaml` refuses a name
 that agent-team sets for each member (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `GIT_CONFIG_*`,
-`AGENT_TEAM_USER_CLAUDE_DIR`, `AGENT_TEAM_MEMBER_ENV` and `DISABLE_AUTOUPDATER`), and one that is a login or a setting of the Claude session or
+`AGENT_TEAM_USER_CLAUDE_DIR`, `AGENT_TEAM_MEMBER_ENV`, `AGENT_TEAM_PROGRAM` and `DISABLE_AUTOUPDATER`), and one that
+is a login or a setting of the Claude session or
 the core of the caller (`HC_*`, `CLAUDE*`, `ANTHROPIC_*` and `AI_AGENT`). The build writes the names into the manifest,
 and `start` reads them there.
 
@@ -740,10 +745,11 @@ fixes (`DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
 `GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0`, `GIT_CONFIG_PARAMETERS`). A capability `env` that sets
 one of them fails the build. A persona `env` value for one of them is
 replaced by the fixed value. The build also refuses `HC_*`,
-`CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN` in the `env` of a capability
+`CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_OAUTH_TOKEN` and `AGENT_TEAM_PROGRAM` in the
+`env` of a capability
 and of a persona: the launch or `agent-team start` sets them for the member, so
-a value there would do nothing, or take the config or the login of the member
-away ([ADR 0053](90-decisions/0053-start-and-stop.md)).
+a value there would do nothing, or take the config, the login or the judge of
+the member away ([ADR 0053](90-decisions/0053-start-and-stop.md)).
 
 A persona that names a capability with no mapping for its provider fails
 the build, unless the capability gives `mcp_servers`, `env` or `tools`.
@@ -830,8 +836,10 @@ prepares them.
   `{{team.state_dir}}/tokeneconomizer`, that is
   `<repo.path>/.agent-team/state/<team name>/tokeneconomizer`. It learns
   facts from the environment (`TE_MICROSKILLS: envfacts`, no model call).
-  Its loop guard is on, as upstream sets it; the judge of the loop guard
-  makes small `claude -p --safe-mode` calls on `haiku`. Tool pruning is off
+  Its loop guard is on, as upstream sets it. The judge of the loop guard
+  asks a small model, and
+  [a service of the member](#the-judge-of-the-loop-guard) makes this call,
+  because a hook has no login. Tool pruning is off
   (`TE_TOOLPRUNE: "off"`), because it writes deny rules into the
   repository's `.claude/settings.local.json`, which the user's own sessions
   also read. `PYTHONDONTWRITEBYTECODE: "1"` keeps Python from writing
@@ -870,7 +878,9 @@ prepares them.
 - `make sources-check` checks the real sources (section 12). It runs the
   SessionStart hook of TokenEconomizer with the env of a member, and checks
   that the hook writes its state files into `TOKENECONOMIZER_HOME` and
-  nothing into the plugin folder or `HOME`. A hook that cannot import its
+  nothing into the plugin folder or `HOME`. It also runs the hooks of a stuck
+  turn in a member with a fake `claude`, and checks that the judge answers. A
+  hook that cannot import its
   package also prints `{}` and exits 0, so only the state files show that
   it works. It runs `te toolprune apply` and `te toolprune restore` with
   the member env, and checks that they refuse and that the repository's
@@ -1634,6 +1644,7 @@ Rules:
       claude/system-prompt.md
       claude/hooks/send-message.py          # only for a member with recipients
       claude/hooks/guard.py                 # the guard, for each member
+      judge/bin/claude                      # only for a member with TokenEconomizer (section 9.2)
 ```
 
 The members of a machine share one copy of each plugin folder. `<name>` is
@@ -1653,7 +1664,8 @@ the default is `<team name>-<YYYYMMDD-HHMMSS>-<4 hex>` in UTC.
 
 - `.agent-team/sessions/<id>/` belongs to one build. The build writes it, and a new build makes a new
   folder. Its `herdr/state/` is empty at the build, and the core writes in it while the team runs.
-  `agent-team start` adds `run.json` and `run.lock`. When the core is gone, the folder can be removed as a whole.
+  `agent-team start` adds `run.json` and `run.lock`, and a member with the judge adds `log`, `socket` and
+  `call-<random>/` in its `judge/`. When the core is gone, the folder can be removed as a whole.
 - `.agent-team/state/<team>/` belongs to the team, with one part that belongs to a session:
   `claude/<session id>/`, the Claude config that `agent-team start` writes. The build never creates or writes the
   folder: the members and their hooks write the rest. It holds the state of TokenEconomizer and
@@ -3168,8 +3180,48 @@ A POSIX shell script that:
    a member never reaches the core of the team
    ([ADR 0053](90-decisions/0053-start-and-stop.md)). The arguments of `env`
    have names and no values, because each user of the machine can read them.
+   For a member with TokenEconomizer, it first starts
+   [the service of the judge](#the-judge-of-the-loop-guard).
 
 Its only input is its environment. It has the same effect every time it runs.
+
+#### The judge of the loop guard
+
+The loop guard of TokenEconomizer asks a small model if a turn is stuck. It runs `claude` in a hook, and Claude Code
+gives no login to a hook. So a member whose capabilities have `core:tokeneconomizer` gets the folder `judge/`
+([ADR 0062](90-decisions/0062-a-login-for-the-judge.md) has the reasons and the limits):
+
+| Entry | What it is |
+|---|---|
+| `judge/` | The build makes it with the mode `0700`, so no other user reaches an entry. |
+| `bin/claude` | The stand-in, from the build. It gives its arguments and its input to `agent-team judge ask`. |
+| `log` | The launch script makes it. It has a line for each start, each end and each call, and no text of a call. |
+| `socket` | The service listens there. Its mode is `0600`. |
+| `call-<random>/` | The files of one call: an empty config folder and an empty list of MCP servers. The service makes them new for each call, and removes them. |
+
+The end of the launch script does this:
+
+1. It finds the path of `claude` on the `PATH`. The member and the service run this path, so neither one can start the
+   stand-in.
+2. It starts `agent-team judge serve` in the background, from the path in `AGENT_TEAM_PROGRAM`, with the variables of the
+   member. The service has the token. Its parent is the shell, which then becomes the member and keeps its PID. The
+   service ends when that process ends.
+3. It puts `judge/bin` first on the `PATH`, and starts the member.
+
+The member starts in each case that has a `claude`:
+
+| Fault | The member | The judge |
+|---|---|---|
+| No absolute path of `claude`, or a path with `=`, which `env` reads as a variable | starts with the name `claude`, or fails when there is none | off. The log has the reason. |
+| A file `claude` that is no program stands first on the `PATH` | starts with the next one | on, with the next one |
+| No token | starts | off. The log has the reason. |
+| `AGENT_TEAM_PROGRAM` is not set, has no usable path, or names no program | starts, with no stand-in | off. The log has the reason. |
+| That `agent-team` has no command `judge serve`, or the service cannot listen, or it ends | starts, with the stand-in | off. The log has the reason, and the stand-in fails with a message. |
+| Nobody can write the log | starts, with the stand-in | off. The terminal shows the error of the shell. |
+
+The stand-in accepts the one model call of the plugin, `--help` and `--version`, and refuses each other call. The service
+runs `claude` with one fixed list of arguments, with no tools and no settings source. A Bash command of a member can also
+run the stand-in. It gets an answer to its own text, in the limits, and no token.
 
 ### 9.3 herdr outputs
 
@@ -3202,7 +3254,7 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
   effective configuration,
   the source files that contributed, and the hash of each file written for
   the member: `launch`,
-  the files in `claude/`, and its herdr template. The shared files
+  the files in `claude/`, `judge/bin/claude`, and its herdr template. The shared files
   `config.toml` and `members.json` have no hash. Each source file records
   its library, path, version and content hash. The version is the commit
   for an extension library and the agent-team version for the core library.

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/graphyard/agent-team/internal/judge"
 	"github.com/graphyard/agent-team/internal/session"
 )
 
@@ -22,10 +23,7 @@ func listed(name string) bool {
 // oftenNeeded reports whether a push, gh or each request of a member can fail
 // without the variable name, and nothing says why.
 func oftenNeeded(name string) bool {
-	return slices.Contains([]string{
-		"SSH_AUTH_SOCK", "GH_TOKEN", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
-		"SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS",
-	}, name)
+	return name == "SSH_AUTH_SOCK" || name == "GH_TOKEN" || judge.NetworkVar(name)
 }
 
 // memberEnv is the environment of a core and so of its members. text tells the
@@ -37,11 +35,12 @@ type memberEnv struct {
 
 // membersEnv returns the environment of the core of s with the name name: the
 // listed variables of the caller env, the ones of pass_env, and the ones that
-// start sets. user is the Claude config folder of the user.
-func membersEnv(env []string, s *session.Session, name, user string) memberEnv {
+// start sets. user is the Claude config folder of the user, and program the path of
+// this agent-team.
+func membersEnv(env []string, s *session.Session, name, user, program string) memberEnv {
 	asked := func(n string) bool { return slices.Contains(s.PassEnv, n) }
 	vars := append(coreEnv(without(env, func(n string) bool { return !listed(n) && !asked(n) }), s, name),
-		entry(varConfigDir, claudeConfigDir(s)), entry(varUserConfig, user))
+		entry(varConfigDir, claudeConfigDir(s)), entry(varUserConfig, user), entry(session.ProgramVar, program))
 	callers, got := names(env), names(vars)
 	var passed, extra, needed []string
 	others := 0

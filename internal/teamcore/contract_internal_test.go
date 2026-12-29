@@ -208,7 +208,7 @@ func newContract(t *testing.T, base string, environ []string) *contract {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.env = membersEnv(environ, s, r.core, filepath.Join(base, "user")).vars
+	r.env = membersEnv(environ, s, r.core, filepath.Join(base, "user"), "").vars
 	return &contract{t: t, h: h, r: r}
 }
 

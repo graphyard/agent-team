@@ -13,10 +13,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 
 	"github.com/graphyard/agent-team/internal/herdr"
+	"github.com/graphyard/agent-team/internal/judge"
 	"github.com/graphyard/agent-team/internal/session"
 )
 
@@ -160,6 +162,7 @@ func (h *Host) startTeam(ctx context.Context, dir string, o StartOptions) error 
 	if err != nil {
 		return err
 	}
+	r.liftPauses()
 	// The record comes before the core, so that stop and hc know the name of
 	// the core also after a crash.
 	err = r.record()
@@ -175,6 +178,27 @@ func (h *Host) startTeam(ctx context.Context, dir string, o StartOptions) error 
 		r.wait(ctx)
 	}
 	return r.report(ctx)
+}
+
+// liftPauses removes the pause that a judge with no login left in the state of
+// TokenEconomizer. Here the login is there, and no hook of the new members runs. A
+// file that stays is no reason to stop.
+func (r *run) liftPauses() {
+	var done []string
+	for i := range r.s.Members {
+		home := r.s.Members[i].JudgeHome
+		if slices.Contains(done, home) {
+			continue
+		}
+		done = append(done, home)
+		lifted, err := judge.Lift(home)
+		if err != nil {
+			sayf(r.Stderr, "the pause of the judge stays: %v\n", err)
+		}
+		if lifted {
+			sayf(r.Stdout, "lifted the pause of the judge\n")
+		}
+	}
 }
 
 // check does each check that needs no lock, and fills r. It writes nothing and
@@ -204,7 +228,8 @@ func (r *run) check(prefix, task string) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	env := membersEnv(r.Environ, r.s, r.core, user)
+	program, _ := os.Executable() //nolint:errcheck // With no path, the members have no judge, and its log says it.
+	env := membersEnv(r.Environ, r.s, r.core, user, program)
 	r.env, p.vars = env.vars, env.text
 	r.hc, err = r.find(progHC)
 	if err != nil {

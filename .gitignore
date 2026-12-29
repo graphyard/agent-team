@@ -4,7 +4,7 @@
 .worktrees/
 
 # Build and tool output
-bin/
+/bin/
 /agent-team
 node_modules/
 *.test

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/graphyard/agent-team/internal/herdr"
+	"github.com/graphyard/agent-team/internal/judge"
 	"github.com/graphyard/agent-team/internal/project"
 )
 
@@ -76,6 +77,9 @@ type Member struct {
 	// HCSession is the private herdr name of the member: hc in the member uses
 	// the core with this name, and not the core of the team.
 	HCSession string
+	// JudgeHome is the state folder of TokenEconomizer of a member with a judge, or
+	// "" for a member with none.
+	JudgeHome string
 }
 
 // Open reads the session folder dir. It returns an error that matches
@@ -154,14 +158,27 @@ func readMembers(dir string, m *manifest) ([]Member, error) {
 	}
 	members := make([]Member, 0, len(doc.Members))
 	for _, r := range doc.Members {
-		private := m.Members[r.Name].HCSession
-		if private == "" {
+		own := m.Members[r.Name]
+		if own.HCSession == "" {
 			return nil, olderError(dir)
 		}
-		mode, _ := m.Members[r.Name].Persona["permission_mode"].(string) //nolint:errcheck,revive // "" is no mode.
-		members = append(members, Member{Name: r.Name, Mode: mode, Args: r.Args, HCSession: private})
+		mode, _ := own.Persona["permission_mode"].(string) //nolint:errcheck,revive // "" is no mode.
+		members = append(members, Member{
+			Name: r.Name, Mode: mode, Args: r.Args, HCSession: own.HCSession, JudgeHome: judgeHome(&own),
+		})
 	}
 	return members, nil
+}
+
+// judgeHome returns the state folder of TokenEconomizer of the member m when the
+// build gave it a judge, or "".
+func judgeHome(m *manifestMember) string {
+	for rel := range m.Outputs {
+		if strings.HasSuffix(rel, "/"+judgeDir+"/"+judge.StandInFile) {
+			return m.Effective.Env[judgeHomeVar]
+		}
+	}
+	return ""
 }
 
 // readJSON reads the JSON file into v. The error names the file.

@@ -364,7 +364,8 @@ func TestStartPassesListedVariables(t *testing.T) {
 		tm.set(name + "=" + marked + "-" + name)
 	}
 	tm.check(tm.start(StartOptions{}))
-	want := append(slices.Clone(listed), varSession, varConfigHome, varStateHome, varConfigDir, varUserConfig)
+	want := append(slices.Clone(listed), varSession, varConfigHome, varStateHome, varConfigDir, varUserConfig,
+		session.ProgramVar)
 	more := map[string][]string{callAuth: {varToken}, callStart: {varToken, session.MemberEnvVar}}
 	calls, values := map[string]int{}, 0
 	for _, c := range tm.fake.calls {
@@ -387,9 +388,12 @@ func TestStartPassesListedVariables(t *testing.T) {
 		t.Errorf("compared the calls %v with %d values, want %v with 528", calls, values, kinds)
 	}
 	handed := without(tm.host.Environ, func(n string) bool { return !slices.Contains(listed, n) })
-	handed = append(handed, varConfigDir+"="+tm.configDir(), varUserConfig+"="+tm.user, varToken+"="+token)
+	program, err := os.Executable()
+	tm.check(err)
+	handed = append(handed, varConfigDir+"="+tm.configDir(), varUserConfig+"="+tm.user,
+		session.ProgramVar+"="+program, varToken+"="+token)
 	got := entry(session.MemberEnvVar, value(tm.core().Env, session.MemberEnvVar))
-	if want := session.MemberEnv(handed, nil); len(handed) != 19 || got != want {
+	if want := session.MemberEnv(handed, nil); len(handed) != 20 || got != want {
 		t.Errorf("the launch scripts get\n%s\nwant %d variables:\n%s", got, len(handed), want)
 	}
 }
