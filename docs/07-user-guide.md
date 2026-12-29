@@ -123,9 +123,9 @@ member. `start` refuses when the project settings have another login, such
 as an API key, and names it.
 
 A second `start` of a session keeps its Claude config. `start` refuses that
-config when something added an MCP server, a hook, a plugin or a trusted
-folder to it, and names the file and the key. Look at that key, then build a
-new session and start that one.
+config when something added an MCP server, a hook, a plugin, a trusted
+folder or the older config file `.config.json` to it, and names the file and
+the key. Look at that file, then build a new session and start that one.
 
 The command returns when each member is ready. The members get only listed
 variables, such as `PATH` and `HOME`, and `start` prints their names. When

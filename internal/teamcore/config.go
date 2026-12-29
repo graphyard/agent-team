@@ -172,8 +172,8 @@ type projectConfig struct {
 // writeConfig makes the Claude config of the session, which trusts the folders
 // of trust and no other. It leaves the text of a config that is there as it is,
 // because Claude Code wrote it since, and refuses one with a server, a hook, a
-// plugin or a trusted folder that the build did not write. It reads the version of
-// the program claude.
+// plugin, a trusted folder or an older config file that the build did not write. It
+// reads the version of the program claude.
 func (r *run) writeConfig(ctx context.Context, trust []string, claude string) error {
 	dir := claudeConfigDir(r.s)
 	for _, d := range []string{filepath.Dir(dir), dir} {
@@ -195,7 +195,10 @@ func (r *run) writeConfig(ctx context.Context, trust []string, claude string) er
 	if a.code != 0 || !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(r.claudeVersion) {
 		return fmt.Errorf("%w: exit code %d, output: %s", errVersion, a.code, a.text())
 	}
-	err = checkSettings(filepath.Join(dir, "settings.json"))
+	err = checkNoOlderFile(filepath.Join(dir, ".config.json"))
+	if err == nil {
+		err = checkSettings(filepath.Join(dir, "settings.json"))
+	}
 	if err != nil {
 		return err
 	}
@@ -208,6 +211,17 @@ func (r *run) writeConfig(ctx context.Context, trust []string, claude string) er
 		config.Projects[p] = projectConfig{Trusted: true}
 	}
 	return writeJSON(file, config)
+}
+
+// checkNoOlderFile refuses the older config file of the Claude config folder,
+// whatever is in it: Claude Code can take it in place of .claude.json
+// (docs/40-orchestrator.md, section 5.2).
+func checkNoOlderFile(file string) error {
+	_, err := os.Lstat(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return fmt.Errorf("%w: %s is there, which the build did not write", errOldConfig, file)
 }
 
 // checkSettings refuses hooks and plugins in the settings file of the Claude

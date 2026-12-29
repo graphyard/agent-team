@@ -20,7 +20,8 @@ import (
 // folder of the member, which the build trusts.
 type changedConfig struct {
 	config, settings string
-	want             string // want is in the error, behind the path of the file; "" is a start.
+	older            func(tm *team, file string) // older makes the file .config.json; nil is no file.
+	want             string                      // want is in the error, behind the path of the file; "" is a start.
 }
 
 // settingsPath is the settings.json of the Claude config folder of the session.
@@ -38,6 +39,10 @@ func (c *changedConfig) run(t *testing.T) {
 			tm.write(file, text)
 		}
 	}
+	older := filepath.Join(tm.configDir(), ".config.json")
+	if c.older != nil {
+		c.older(tm, older)
+	}
 	err = tm.start(StartOptions{})
 	for file, text := range texts {
 		if text != "" {
@@ -51,6 +56,9 @@ func (c *changedConfig) run(t *testing.T) {
 	file := tm.configFile()
 	if c.settings != "" {
 		file = tm.settingsPath()
+	}
+	if c.older != nil {
+		file = older
 	}
 	tm.failed(err, file+inRoot(c.want))
 	if !errors.Is(err, errOldConfig) {
@@ -82,6 +90,8 @@ const (
 	onboarded = `{"hasCompletedOnboarding": true, "lastOnboardingVersion": "2.1.300", "projects": `
 	// trusting is the entry of the working folder in projects.
 	trusting = `"{root}": {"hasTrustDialogAccepted": true}`
+	// there is a config that starts.
+	there = onboarded + `{` + trusting + `}}`
 	// server is a value of mcpServers with one server.
 	server   = `{"x": {"command": "` + marked + `"}}`
 	noObject = ": it has no JSON object"
@@ -174,7 +184,6 @@ func TestStartRefusesTrust(t *testing.T) {
 func TestStartRefusesSettings(t *testing.T) {
 	t.Parallel()
 	const (
-		there   = onboarded + `{` + trusting + `}}`
 		hooks   = `{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "` + marked + `"}]}]}}`
 		plugins = `{"enabledPlugins": {"` + marked + `": true}}`
 		hasHook = " has hooks, "
@@ -196,6 +205,29 @@ func TestStartRefusesSettings(t *testing.T) {
 		"empty file":                  {settings: "\n", want: ": unexpected end of JSON input"},
 		"list":                        {settings: `["` + marked + `"]`, want: noObject},
 		"settings are null":           {settings: `null`, want: noObject},
+	})
+}
+
+// TestStartRefusesOlderFile checks that start refuses a .config.json in the Claude
+// config folder, whatever is in it, and before it looks at the other files.
+func TestStartRefusesOlderFile(t *testing.T) {
+	t.Parallel()
+	const isThere = " is there, which the build did not write"
+	empty := func(tm *team, file string) { tm.write(file, "") }
+	runChanged(t, 6, map[string]changedConfig{
+		"good .claude.json": {config: there, older: empty, want: isThere},
+		"server in .claude.json, hook in settings.json": {
+			config: `{"mcpServers": ` + server + `}`, settings: `{"hooks": {"Stop": []}}`, older: empty, want: isThere,
+		},
+		"no .claude.json, a server": {older: func(tm *team, file string) {
+			tm.write(file, `{"mcpServers": `+server+`}`)
+		}, want: isThere},
+		"empty file, no .claude.json": {older: empty, want: isThere},
+		"link to nothing": {older: func(tm *team, file string) {
+			tm.check(os.MkdirAll(tm.configDir(), 0o750))
+			tm.check(os.Symlink("none", file))
+		}, want: isThere},
+		"folder": {older: func(tm *team, file string) { tm.check(os.MkdirAll(file, 0o750)) }, want: isThere},
 	})
 }
 

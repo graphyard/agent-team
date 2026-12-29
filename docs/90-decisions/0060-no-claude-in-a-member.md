@@ -16,12 +16,13 @@ The owner decided the scope on 2026-12-29: refuse `claude` for each member, exce
   [design of the guard](../20-config-generator.md#the-guard-and-the-member-boundary)
   has the forms, and the forms that the rule does not cover.
 - **The check of `start`.** `start` refuses a Claude config of the session that has an MCP
-  server, a hook, a plugin, or a trusted folder that the build did not name. The
+  server, a hook, a plugin, or a trusted folder that the build did not name, and an older
+  config file `.config.json`, which Claude Code can take in place of `.claude.json`. The
   [design of `start`](../40-orchestrator.md#52-commands) has the keys. The
   error names the file and the key, and no value, because a server entry can hold a
   secret. The user then builds a new session, which gets a new config.
 - **Exact keys.** The check reads the keys with their exact case.
-- **No rule for `settings.json` of the session config.** A member does
+- **No rule of the guard for `settings.json` of the session config.** A member does
   not read this file ([probe](../10-research/50-start-stop-probes.md#the-settings-file-of-the-config-folder)).
 
 ## Rejected alternatives
@@ -49,6 +50,10 @@ A second start of a session keeps the config of the first one. So a server that 
 wrote there would come back with the next start. A member has the flag
 `--strict-mcp-config`. Nobody checked with a run whether that flag stops such a server, so
 the check does not rely on it.
+
+`start` also checks `settings.json`. A second start keeps this file with the rest of the
+config. A member does not read it, but a `claude` that a hook or a plugin starts gets the
+same folder, and nothing makes it start with the flags of a member.
 
 Both parts stop a mistake or a wrong text. They are no boundary: a script that a member
 runs can still call `claude`.

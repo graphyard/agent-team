@@ -296,6 +296,9 @@ lines, and exits 0. When `hc` does not accept the stop, `stop` exits 1
    ([ADR 0060](90-decisions/0060-no-claude-in-a-member.md)). It reads the keys with their exact case, and
    takes the last one of two equal keys. Claude Code is expected to do the same, but no run checked it:
 
+   - a `.config.json` in the same folder, whatever is in it. The build writes none. A message in the program file of
+     Claude Code 2.1.358 says that MCP servers go into this older file when it is there and not empty, and else into
+     `.claude.json`. The text was read on 2026-12-29, and not run;
    - a `.claude.json` or a `settings.json` that is no regular file with a JSON object, or that it cannot read;
    - a `.claude.json` that does not trust each of the `trust_paths`;
    - in `.claude.json`, an entry in `mcpServers`, at the top or in an entry of `projects`;
