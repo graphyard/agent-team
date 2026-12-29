@@ -26,6 +26,9 @@ const (
 	noScope   = "systemd made no scope with these limits"
 	noGroup   = "the scope got no group for the command"
 
+	// beforeCommand is in the message of a signal that comes before the command.
+	beforeCommand = " before the command ran"
+
 	// Two limits on the memory. The second one is easy to reach.
 	enough = "256M"
 	small  = "64M"
@@ -151,8 +154,9 @@ type boundedCase struct {
 
 func boundedCases() []boundedCase {
 	const (
-		numbers  = `peak of the memory: \d+ MB, peak of the processes: \d+` + "\n"
-		killed   = `peak of the memory: \d+ MB, peak of the processes: unknown` + "\n"
+		numbers = `peak of the memory: \d+ MB, peak of the processes: \d+` + "\n"
+		timeUp  = `(Terminated\n)?bounded: exit 143, peak of the memory: \d+ MB, peak of the processes: unknown` +
+			"\nbounded: the limit on the time, 1 seconds, was reached, and each process was killed\n"
 		noHits   = `bounded: the limit on the memory was reached 0 times, the limit on the processes 0 times` + "\n"
 		noneLeft = "bounded: processes left behind and killed: 0\n"
 		plain    = numbers + noHits + noneLeft
@@ -206,8 +210,17 @@ func boundedCases() []boundedCase {
 		// 90 seconds and then kill it, which gives 137.
 		{
 			"time", enough, "50", "1", "trap '' TERM; sleep 600 & while :; do sleep 600; done", 143,
-			"(Terminated\n)?bounded: exit 143, " + killed +
-				"bounded: the limit on the time, 1 seconds, was reached, and each process was killed\n",
+			timeUp,
+		},
+		// The folder has only the file of this run.
+		{
+			"time, and the report is gone", enough, "50", "1",
+			`rm -- "${TMPDIR:?}"/tmp.*; exec sleep 600`, 143, timeUp,
+		},
+		{
+			"a report that cannot be read", enough, "50", "60",
+			`chmod 0 "${TMPDIR:?}"/tmp.*; exit 4`, 4,
+			".*Permission denied\nbounded: exit 4, " + noNumbers,
 		},
 		{
 			"processes", enough, "6", "60", "for i in 1 2 3 4 5 6 7 8; do sleep 600 & done", 2,
@@ -228,7 +241,7 @@ func TestBounded(t *testing.T) {
 	t.Parallel()
 	needManager(t)
 
-	compared := countCases(t, 13)
+	compared := countCases(t, 15)
 
 	for _, c := range boundedCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -256,9 +269,13 @@ func TestBounded(t *testing.T) {
 			}
 
 			// GNOME shows an alert for a scope with the result oom-kill.
-			result := readText(t, filepath.Join(cmd.Dir, "result"))
-			if result != "Result=success\n" && (c.name != "time" || result != "Result=timeout\n") {
-				t.Errorf("systemd has %q for the scope", result)
+			want := "Result=success\n"
+			if strings.Contains(c.want, "the limit on the time") {
+				want = "Result=timeout\n"
+			}
+
+			if result := readText(t, filepath.Join(cmd.Dir, "result")); result != want {
+				t.Errorf("systemd has %q for the scope, want %q", result, want)
 			}
 
 			assertNoneLeft(t, cmd.Dir)
@@ -288,12 +305,36 @@ func TestBoundedSignal(t *testing.T) {
 				t.Errorf("exit %d, want %d", got, 128+int(signal))
 			}
 
-			if !strings.Contains(stderr, "bounded: stopped by ") {
-				t.Errorf("the output %q does not name the signal", stderr)
+			if !strings.Contains(stderr, "bounded: stopped by ") || strings.Contains(stderr, beforeCommand) {
+				t.Errorf("the output %q does not name the signal, or says that the command did not run", stderr)
 			}
 
 			assertNoneLeft(t, cmd.Dir)
 		})
+	}
+}
+
+// TestBoundedSignalBeforeTheCommand ends the script with a signal while systemd still
+// makes the scope, and while the scope still makes its groups. A stand-in waits there.
+func TestBoundedSignalBeforeTheCommand(t *testing.T) {
+	t.Parallel()
+	needManager(t)
+
+	compared := countCases(t, 6)
+
+	for _, program := range []string{"systemd-run", "mkdir"} {
+		for _, signal := range []syscall.Signal{syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM} {
+			t.Run(program+" "+signal.String(), func(t *testing.T) {
+				t.Parallel()
+				defer compared()
+
+				cmd := boundedCommand(t, enough, "50", "60", "touch", "ran")
+				standIn(t, cmd, program, "echo ready; exec sleep 600 >/dev/null 2>&1")
+
+				stderr := signalWhenReady(t, cmd, signal)
+				assertEnd(t, cmd, stderr, 128+int(signal), beforeCommand+", and no process is left")
+			})
+		}
 	}
 }
 
@@ -337,7 +378,15 @@ func assertDidNotRun(t *testing.T, cmd *exec.Cmd, status int, want string) {
 	t.Helper()
 
 	out, _ := cmd.CombinedOutput() //nolint:errcheck // The exit code is checked.
-	if got := cmd.ProcessState.ExitCode(); got != status || !strings.Contains(string(out), want) {
+	assertEnd(t, cmd, string(out), status, want)
+}
+
+// assertEnd fails t unless cmd, which printed out, exited with status and printed
+// want, and its command, which makes the file ran, did not run.
+func assertEnd(t *testing.T, cmd *exec.Cmd, out string, status int, want string) {
+	t.Helper()
+
+	if got := cmd.ProcessState.ExitCode(); got != status || !strings.Contains(out, want) {
 		t.Errorf("exit %d and %q, want exit %d with %q", got, out, status, want)
 	}
 

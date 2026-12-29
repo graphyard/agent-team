@@ -129,12 +129,25 @@ end_scope() {
 	systemctl --user reset-failed "$unit" 2>/dev/null
 }
 
+# read_state reads how far the run came from the first line of the report: nothing
+# with no scope, and scope before the command. A command that ran has replaced it. The
+# command can also remove the file, or make it unreadable: then the state is gone.
+read_state() {
+	state=gone
+	[ ! -r "$report" ] || {
+		state=
+		read -r state <"$report"
+	}
+}
+
 # stopped <signal> <number>: end the run after a signal to the script.
 stopped() {
 	trap '' HUP INT TERM
 	kill -s KILL "$child" 2>/dev/null
 	wait "$child" 2>/dev/null
 	end_scope
+	read_state
+	case $state in '' | scope) set -- "$1 before the command ran" "$2" ;; esac
 	say "stopped by $1, and no process is left"
 	exit "$((128 + $2))"
 }
@@ -163,10 +176,7 @@ code=$?
 trap '' HUP INT TERM
 end_scope
 
-# The first line of the report says how far the run came. A command that ran has
-# replaced the line scope.
-state=
-read -r state <"$report"
+read_state
 case $state in
 '')
 	say "systemd made no scope with these limits, and the command did not run"
@@ -179,15 +189,17 @@ scope)
 esac
 
 peak=unknown tasks=unknown memory_kills=unknown process_hits=unknown left=unknown
-while read -r key value; do
-	case $key in
-	memory) peak=$value ;;
-	processes) tasks=$value ;;
-	memory_kills) memory_kills=$value ;;
-	process_hits) process_hits=$value ;;
-	left) left=$value ;;
-	esac
-done <"$report"
+if [ "$state" != gone ]; then
+	while read -r key value; do
+		case $key in
+		memory) peak=$value ;;
+		processes) tasks=$value ;;
+		memory_kills) memory_kills=$value ;;
+		process_hits) process_hits=$value ;;
+		left) left=$value ;;
+		esac
+	done <"$report"
+fi
 
 # The time limit ends the part in the scope too. Then only systemd has a number.
 [ "$result" != timeout ] || peak=$last_peak

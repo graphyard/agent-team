@@ -852,7 +852,8 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     With `continue` alone, the kernel kills only one process, and the rest of the
     command goes on. So the command has its own group.
   - At the end, and after `HUP`, `INT` or `TERM` to the script, it kills each
-    process that is left in the scope. After a `KILL` of the script, nothing does
+    process that is left in the scope. When the signal came before the command ran, the
+    message says so. After a `KILL` of the script, nothing does
     that, and the scope ends at its time limit. systemd then still lists the failed
     scope, and the file of the report stays in the temporary folder. The same can
     happen to an inner run when the outer run ends.
@@ -868,7 +869,9 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     by the memory limit too. It says that this limit was reached only when the kernel
     killed a process, and then gives no number of the processes left, because a
     killed process can still be there for a moment. A number that it did not read is
-    `unknown`, for example after the time limit.
+    `unknown`, for example after the time limit. A command can remove the file of the
+    report, for example with `rm /tmp/tmp.*`. The script then does not say that the
+    command did not run.
   - It exits with the code of the command. A run that systemd ended has the code of
     the signal, 137 or 143. The code is 2 with the usage for wrong arguments. It is 1
     when there is no scope with these limits, for example with no `systemd-run` or no
