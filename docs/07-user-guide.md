@@ -122,6 +122,11 @@ not check the token: a wrong or expired one shows at the first turn of a
 member. `start` refuses when the project settings have another login, such
 as an API key, and names it.
 
+A second `start` of a session keeps its Claude config. `start` refuses that
+config when something added an MCP server, a hook, a plugin or a trusted
+folder to it, and names the file and the key. Look at that key, then build a
+new session and start that one.
+
 The command returns when each member is ready. The members get only listed
 variables, such as `PATH` and `HOME`, and `start` prints their names. When
 they need another one, such as `SSH_AUTH_SOCK` for a fetch, a push or a task

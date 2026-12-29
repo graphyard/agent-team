@@ -7,7 +7,8 @@
 > ([ADR 0053](90-decisions/0053-start-and-stop.md),
 > [ADR 0054](90-decisions/0054-help-and-first-steps.md),
 > [ADR 0056](90-decisions/0056-ready-accepts-a-message.md),
-> [ADR 0057](90-decisions/0057-start-lists-the-sessions.md)).
+> [ADR 0057](90-decisions/0057-start-lists-the-sessions.md),
+> [ADR 0060](90-decisions/0060-no-claude-in-a-member.md)).
 > Not yet: of section 5.2, the removal of the session folder with `stop --keep`,
 > `start --app`, `start --check`, step 2 of `start`, `stop` of one member and the
 > hold; the viewer and the spaces of section 5.10; the other delivery steps, and
@@ -284,13 +285,27 @@ lines, and exits 0. When `hc` does not accept the stop, `stop` exits 1
    project, or managed settings with `allowManagedHooksOnly` or
    `disableAllHooks` (P9).
 3. Make the Claude config of the session, which trusts the `trust_paths` of the build, and write the start
-   record. The text of a config that is there stays, and `start` refuses one that is no regular file or does not trust
-   each of these paths. Run `hc server start` with the listed variables and the token, with
+   record. The text of a config that is there stays, and `start` refuses one that the list below names. Run `hc server start` with the listed variables and the token, with
    `CLAUDE_CONFIG_DIR` set to that config, and with all of these in `AGENT_TEAM_MEMBER_ENV` for the launch scripts. The members log in with `CLAUDE_CODE_OAUTH_TOKEN`: refuse without it.
    Before the record, run `claude auth status` one time in each working folder, with
    the environment of the members and the token, and refuse each login but `oauth_token`. Refuse also a value of `ANTHROPIC_AUTH_TOKEN` or
    `ANTHROPIC_BASE_URL` in `env` of the project or local settings of a working folder, which that command does not show (ADR 0053). Refuse when the output has live terminals, or a process
    that is not the core of this session.
+
+   `start` refuses these Claude configs of the session
+   ([ADR 0060](90-decisions/0060-no-claude-in-a-member.md)). It reads the keys with their exact case, as Claude Code does:
+
+   - a `.claude.json` or a `settings.json` that is no regular file with a JSON object, or that it cannot read;
+   - a `.claude.json` that does not trust each of the `trust_paths`;
+   - in `.claude.json`, an entry in `mcpServers`, at the top or in an entry of `projects`;
+   - in `.claude.json`, an entry of `projects` with `hasTrustDialogAccepted` for a folder that is not in the `trust_paths`.
+     `false`, `null` and no key pass;
+   - in `settings.json`, an entry in `hooks` or `enabledPlugins`, also when there is no `.claude.json`. The build writes no
+     `settings.json` there.
+
+   A value of another type is refused too, because Claude Code can read it in its own way. Each other key passes, because Claude Code
+   adds keys of its own. The error names the file and the key, and shows no value, because a server can hold a secret. The
+   user then builds a new session, which gets a new config.
 4. Start the members. In a team with an orchestrator, start only the orchestrator: it starts
    the others as its children (section 5.3), and it gets the task of `--task`. In a team with
    no orchestrator, start each member in the order of `members.json`, but the hub last, because

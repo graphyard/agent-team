@@ -573,9 +573,9 @@ func TestOldSessionConfig(t *testing.T) {
 			check: func(tm *team) { tm.modes(); tm.keeps(writtenConfig(tm.root)) },
 		},
 		"there, without the working folder": {
-			prepare: func(tm *team) { tm.write(tm.configFile(), writtenConfig("/other")) },
+			prepare: func(tm *team) { tm.write(tm.configFile(), noTrust("/other")) },
 			want:    ".claude.json does not trust the working folder ",
-			check:   func(tm *team) { tm.keeps(writtenConfig("/other")) },
+			check:   func(tm *team) { tm.keeps(noTrust("/other")) },
 		},
 		"there, with no trust": {
 			prepare: func(tm *team) { tm.write(tm.configFile(), noTrust(tm.root)) },
@@ -652,9 +652,15 @@ func noTrust(root string) string {
 // keeps checks that the config has each byte of want.
 func (tm *team) keeps(want string) {
 	tm.t.Helper()
-	data, err := os.ReadFile(tm.configFile())
+	tm.keepsFile(tm.configFile(), want)
+}
+
+// keepsFile checks that file has each byte of want.
+func (tm *team) keepsFile(file, want string) {
+	tm.t.Helper()
+	data, err := os.ReadFile(file) //nolint:gosec // G304: a file of the test
 	if err != nil || string(data) != want {
-		tm.t.Errorf("config %s, %v; want each byte as before", data, err)
+		tm.t.Errorf("%s is %s, %v; want each byte as before", file, data, err)
 	}
 }
 

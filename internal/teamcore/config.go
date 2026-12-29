@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -30,6 +31,7 @@ var (
 	errTrustPath    = errors.New("the build has a working folder that start cannot trust")
 	errLink         = errors.New("is a link, and start does not follow it")
 	errNoFile       = errors.New("is no regular file")
+	errNoObject     = errors.New("has no JSON object")
 	errOldConfig    = errors.New("cannot use the Claude config of an earlier start: build again")
 	errVersion      = errors.New("claude --version did not give a version")
 )
@@ -145,6 +147,12 @@ func realPaths(paths []string) ([]string, error) {
 	return targets, nil
 }
 
+// Keys of the .claude.json that start reads.
+const (
+	keyServers = "mcpServers"
+	keyTrusted = "hasTrustDialogAccepted"
+)
+
 // claudeConfigDir returns the Claude config folder of the session s.
 func claudeConfigDir(s *session.Session) string { return filepath.Join(s.StateDir, "claude", s.ID) }
 
@@ -163,7 +171,9 @@ type projectConfig struct {
 
 // writeConfig makes the Claude config of the session, which trusts the folders
 // of trust and no other. It leaves the text of a config that is there as it is,
-// because Claude Code wrote it since. It reads the version of the program claude.
+// because Claude Code wrote it since, and refuses one with a server, a hook, a
+// plugin or a trusted folder that the build did not write. It reads the version of
+// the program claude.
 func (r *run) writeConfig(ctx context.Context, trust []string, claude string) error {
 	dir := claudeConfigDir(r.s)
 	for _, d := range []string{filepath.Dir(dir), dir} {
@@ -185,9 +195,13 @@ func (r *run) writeConfig(ctx context.Context, trust []string, claude string) er
 	if a.code != 0 || !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(r.claudeVersion) {
 		return fmt.Errorf("%w: exit code %d, output: %s", errVersion, a.code, a.text())
 	}
-	info, err := os.Lstat(file)
-	if err == nil {
-		return checkConfig(file, info.Mode(), trust)
+	err = checkSettings(filepath.Join(dir, "settings.json"))
+	if err != nil {
+		return err
+	}
+	err = checkConfig(file, trust)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	config := claudeConfig{Onboarded: true, Version: r.claudeVersion, Projects: map[string]projectConfig{}}
 	for _, p := range trust {
@@ -196,35 +210,138 @@ func (r *run) writeConfig(ctx context.Context, trust []string, claude string) er
 	return writeJSON(file, config)
 }
 
-// checkConfig checks the config file of an earlier start: it must be a regular
-// file that trusts each folder of trust, or a member stops at the trust prompt.
-// It sets the mode of the file.
-func checkConfig(file string, mode fs.FileMode, trust []string) error {
-	if !mode.IsRegular() {
-		err := errNoFile
-		if mode&fs.ModeSymlink != 0 {
-			err = errLink
-		}
-		return fmt.Errorf("%s %w", file, err)
-	}
-	data, err := os.ReadFile(file) //nolint:gosec // G304: the config of the session.
-	if err == nil {
-		err = os.Chmod(file, filePerm)
+// checkSettings refuses hooks and plugins in the settings file of the Claude
+// config folder: the build writes no such file. No file is no error.
+func checkSettings(file string) error {
+	settings, err := readConfig(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("%w: %w", errOldConfig, err)
+		return err
 	}
-	var config claudeConfig
-	err = json.Unmarshal(data, &config)
-	if err != nil {
-		return fmt.Errorf("%w: %s: %w", errOldConfig, file, err)
-	}
-	for _, p := range trust {
-		if !config.Projects[p].Trusted {
-			return fmt.Errorf("%w: %s does not trust the working folder %s", errOldConfig, file, p)
+	for _, name := range []string{"hooks", "enabledPlugins"} {
+		err = checkNoEntry(file, name, settings[name])
+		if err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// checkConfig checks the config file of an earlier start: it must have no MCP
+// server, and trust each folder of trust, or a member stops at the trust prompt,
+// and no other folder. It sets the mode of the file. The error of a missing file
+// matches fs.ErrNotExist.
+func checkConfig(file string, trust []string) error {
+	config, err := readConfig(file)
+	if err != nil {
+		return err
+	}
+	err = checkNoEntry(file, keyServers, config[keyServers])
+	if err != nil {
+		return err
+	}
+	projects, ok := entries(config["projects"])
+	if !ok {
+		return notWritten(file, "projects")
+	}
+	trusted := map[string]bool{}
+	for _, folder := range slices.Sorted(maps.Keys(projects)) {
+		key := fmt.Sprintf("projects[%q]", folder)
+		entry, ok := entries(projects[folder])
+		if !ok {
+			return notWritten(file, key)
+		}
+		err = checkNoEntry(file, key+"."+keyServers, entry[keyServers])
+		if err != nil {
+			return err
+		}
+		value := string(entry[keyTrusted])
+		trusted[folder] = value == "true" && slices.Contains(trust, folder)
+		// Claude Code can take a value of another type as true.
+		if !trusted[folder] && !slices.Contains([]string{"", "null", "false"}, value) {
+			return notWritten(file, key+"."+keyTrusted)
+		}
+	}
+	for _, p := range trust {
+		if !trusted[p] {
+			return fmt.Errorf("%w: %s does not trust the working folder %s", errOldConfig, file, p)
+		}
+	}
+	err = os.Chmod(file, filePerm)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errOldConfig, err)
+	}
+	return nil
+}
+
+// readConfig is readKeys with errOldConfig in its errors.
+func readConfig(file string) (map[string]json.RawMessage, error) {
+	keys, err := readKeys(file)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errOldConfig, err)
+	}
+	return keys, nil
+}
+
+// readKeys returns the keys of a file of the Claude config folder, with their
+// exact case, as Claude Code reads them: encoding/json takes keys that differ
+// only in case as one field of a struct. The file must be a regular file with a
+// JSON object.
+func readKeys(file string) (map[string]json.RawMessage, error) {
+	info, err := os.Lstat(file)
+	if err != nil {
+		return nil, fmt.Errorf("look at the file: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		err = errNoFile
+		if info.Mode()&fs.ModeSymlink != 0 {
+			err = errLink
+		}
+		return nil, fmt.Errorf("%s %w", file, err)
+	}
+	data, err := os.ReadFile(file) //nolint:gosec // G304: a config of the session.
+	if err != nil {
+		return nil, fmt.Errorf("read the file: %w", err)
+	}
+	var text json.RawMessage
+	err = json.Unmarshal(data, &text)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	keys, ok := entries(text)
+	if !ok || keys == nil {
+		return nil, fmt.Errorf("%s: it %w", file, errNoObject)
+	}
+	return keys, nil
+}
+
+// entries returns the entries of the JSON object v, and false for another type.
+// A missing v and null have none.
+func entries(v json.RawMessage) (map[string]json.RawMessage, bool) {
+	if v == nil {
+		return nil, true
+	}
+	var found map[string]json.RawMessage
+	err := json.Unmarshal(v, &found)
+	return found, err == nil
+}
+
+// checkNoEntry refuses the value v of key in file when it has an entry or is no
+// object.
+func checkNoEntry(file, key string, v json.RawMessage) error {
+	found, ok := entries(v)
+	if !ok || len(found) > 0 {
+		return notWritten(file, key)
+	}
+	return nil
+}
+
+// notWritten returns the error for a key of file that the build did not write. It
+// shows no value, because a server can hold a secret.
+func notWritten(file, key string) error {
+	return fmt.Errorf("%w: %s has %s, which the build did not write", errOldConfig, file, key)
 }
 
 // writeJSON replaces file with the JSON of v.
