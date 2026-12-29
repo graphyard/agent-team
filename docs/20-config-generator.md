@@ -2557,10 +2557,11 @@ Two rules say which text of a call names a path:
   with no `cd`. A text of more than 4096 characters is no path, because
   the system opens none.
 - **S2, any text.** A glob, an escape or an expansion that the guard does not
-  read as bash does counts as any text. The guard expands braces, reads the
+  read as bash does counts as any text. The guard expands braces with commas, reads the
   escapes of `$'...'`, and knows the value of `HOME`, `CLAUDE_CONFIG_DIR` and
-  `AGENT_TEAM_USER_CLAUDE_DIR`, and of a variable that the call sets one time to
-  a fixed text that is not empty (`C=/repo; grep -r x $C/.claude`). When the value has a blank and
+  `AGENT_TEAM_USER_CLAUDE_DIR`, and of a variable that the call sets one time, as `C=<text>`, to
+  a fixed text that is not empty (`C=/repo; grep -r x $C/.claude`), when the call has its name at no other place
+  without `$`. When the value has a blank and
   the variable is outside quotes, bash makes more than one word of it. The guard
   does the same before any rule reads the command, so no rule splits a value on its
   own (`TestGuardSplitsValuesAsBash`). It splits only at a blank and does not read
@@ -2771,16 +2772,19 @@ another member. The rule `hc` refuses:
   refused: `-help`, and a flag after an argument, as in `agent-team stop x --help`;
 - a change of an `HC_*` variable: an assignment, `export`, `declare`, `typeset`,
   `readonly`, `local` and `unset`, and `env` with an assignment or `-u`. The guard also
-  reads a name that braces give, or a variable whose value it knows by rule S2
-  (below): one that the call sets one time, and not to an empty text. Without
-  `HC_SESSION`, a script of the member would reach the default core of the user.
+  reads a name that braces with commas give, and `$n` or `${n}` of a variable whose value it
+  knows by rule S2 of [the reads of secrets](#the-guard-and-the-member-boundary)
+  (`TestGuardVariableNames`). The start `HC_` of a name is enough: `export HC_$n=x` is
+  refused for each `n`. Without `HC_SESSION`, a script of the member would reach the default core of the user.
 
 A read such as `echo $HC_SESSION`, `printenv HC_SESSION` and `command -v hc` passes.
 `declare -p` and `unset -f` with the variable count as a change too, although they change
 nothing: a rule that reads the options of each of these commands is one more place for a
 mistake, and `echo` and `printenv` do the same job.
 
-**Not covered by `hc`** (`TestGuardHC` has each line):
+**Not covered by `hc`** (`TestGuardHC` has each line). The lines are the kinds that are
+known, and other forms can pass too. The rule stops a mistake and is no boundary, so the
+list does not have to be complete:
 
 - `env -i sh script.sh`
 - `read -r HC_SESSION <<< x; sh script.sh`
@@ -2795,6 +2799,10 @@ mistake, and `echo` and `printenv` do the same job.
 - `a=; export ${a}HC_SESSION=x`: the guard does not know an empty value.
 - `for n in A HC_SESSION; do export $n=x; done`: a variable of a loop.
 - `n=A; n=HC_SESSION; export $n=x`: a variable that the call sets two times.
+- `export n=HC_SESSION; export $n=x`: a variable that a command such as `export` sets.
+- `n=HC_SESSION; echo n; export $n=x`: a variable whose name is in the call one more time without `$`.
+- `n=HC_SESSION; export ${n:-x}=x`: another expansion than `$n` and `${n}`.
+- `unset H{B..D}_SESSION`: a brace that counts.
 
 **Claude Code.** A command such as `claude mcp add -s user` writes a program into a
 Claude config, and a later session starts it. The rule `protected` sees only a direct
@@ -2812,7 +2820,8 @@ The reason tells the member to ask the user, through the lead, to run the comman
 such as `echo $CLAUDE_CONFIG_DIR`, `printenv CLAUDE_CONFIG_DIR` and `command -v claude` passes, and so does a command
 that only names `claude`, such as `go test ./internal/claude`.
 
-**Not covered by `claude`** (`TestGuardClaude` has each line):
+**Not covered by `claude`** (`TestGuardClaude` has each line). As for `hc`, the lines are
+the kinds that are known, and other forms can pass too:
 
 - `/x/share/claude/versions/2.1.358 mcp list`: the program by the path of its version file.
 - `sh script.sh`: a script that calls it.
@@ -2830,6 +2839,10 @@ that only names `claude`, such as `go test ./internal/claude`.
 - `a=; export ${a}CLAUDE_CONFIG_DIR=x`: the guard does not know an empty value.
 - `for n in A CLAUDE_CONFIG_DIR; do export $n=x; done`: a variable of a loop.
 - `n=A; n=CLAUDE_CONFIG_DIR; export $n=x`: a variable that the call sets two times.
+- `export n=CLAUDE_CONFIG_DIR; export $n=x`: a variable that a command such as `export` sets.
+- `n=CLAUDE_CONFIG_DIR; echo n; export $n=x`: a variable whose name is in the call one more time without `$`.
+- `n=CLAUDE_CONFIG_DIR; export ${n:-x}=x`: another expansion than `$n` and `${n}`.
+- `unset CLAUDE_CONFIG_DI{Q..S}`: a brace that counts.
 
 **Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
 a redirection or `tee`, the destination of `cp`, `mv`, `ln`, `install` or

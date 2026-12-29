@@ -14,7 +14,7 @@ The owner decided the scope on 2026-12-29: refuse `claude` for each member, exce
   and each change of `CLAUDE_CONFIG_DIR`, also its removal. Only the exact call
   `claude --version` passes. The
   [design of the guard](../20-config-generator.md#the-guard-and-the-member-boundary)
-  has the forms, and the forms that the rule does not cover.
+  has the forms, and the known kinds of forms that the rule does not cover.
 - **The check of `start`.** `start` refuses a Claude config of the session that has an MCP
   server, a hook, a plugin, or a trusted folder that the build did not name, and an older
   config file `.config.json`, which Claude Code can take in place of `.claude.json`. The
@@ -36,8 +36,9 @@ The owner decided the scope on 2026-12-29: refuse `claude` for each member, exce
   `claude --version` came five times and `claude --help` one time. One form is easier to
   check than a list.
 - **A Go struct for the keys.** `encoding/json` takes two keys that differ only in case as
-  one field, and the last one wins. So an empty `mcpservers` behind a full `mcpServers`
-  would hide the server.
+  one field. So `mcpservers` with `null` behind a full `mcpServers` would hide the server,
+  and `hastrustdialogaccepted` with `false` behind `hasTrustDialogAccepted` with `true`
+  would hide a trust.
 
 ## Rationale
 

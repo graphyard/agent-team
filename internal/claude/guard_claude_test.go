@@ -57,7 +57,7 @@ func TestGuardClaude(t *testing.T) {
 		{"claude, lead", memberLead, ruleClaude, claudeCalls(), 44},
 		{"names of claude, developer", memberDev, pass, plainClaudeWords(), 40},
 		{"names of claude, lead", memberLead, pass, plainClaudeWords(), 40},
-		{"list of the docs, developer", memberDev, pass, notCovered(t, ruleClaude), 16},
-		{"list of the docs, lead", memberLead, pass, notCovered(t, ruleClaude), 16},
+		{"list of the docs, developer", memberDev, pass, notCovered(t, ruleClaude), 20},
+		{"list of the docs, lead", memberLead, pass, notCovered(t, ruleClaude), 20},
 	})
 }
