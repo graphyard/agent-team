@@ -8,7 +8,8 @@ the app for several cores, the start and the end of a core, and, on 2026-12-24, 
 message to a member on the trust prompt, members with a Claude config of their own, members with a private herdr name
 and listed variables, and `claude auth status`. The last ones ran `agent-team start` and `stop` with real members. On
 2026-12-25 the quick start of the README ran three times, two probes asked when `hc send` accepts a message, and two
-live checks tried the changed `start`.
+live checks tried the changed `start`. On 2026-12-29 a probe showed that a member does not
+read the settings file of its session config folder.
 
 The user ran these probes outside the team. Each probe had its own core with an
 `at-test-*` name and scratch XDG folders. The cores are stopped. The running
@@ -365,6 +366,12 @@ Why `start` took 10.5 to 10.7 seconds with no reduced motion and a task:
 - *Inference:* `hc run` with a first message waits for a quiet output, as `hc send` does, and comes back when the message is in.
   With the snow, this is at an age of about 10 seconds. `start` looks at the members only after that, and then the age makes
   each one ready at once. The log has no line for the calls that `start` makes.
+
+## The settings file of the config folder
+
+A member does not read `settings.json` of its session config folder. The user probed this
+on 2026-12-29 with Claude Code 2.1.358 and `claude -p` on Linux. Not probed: an
+interactive session, and macOS.
 
 ## What the docs and the schema say
 
