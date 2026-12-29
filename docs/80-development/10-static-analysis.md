@@ -129,8 +129,9 @@ a commit that passed them, and does not run them again for that commit.
   the checks passed, needs no second run of the checks. To run the checks
   again on such a commit, run `make check`.
   The skip holds also for the [live git tests](#8-pre-push-hook), and the note does
-  not say if they ran. So a push to another branch can skip them for a change that
-  they never tested.
+  not say if they ran, or with which version of git. So a push to another branch can
+  skip them for a change that they never tested, and a push after an update of git can
+  skip them for the new version.
   The hook still refuses a push while a file of the list in
   [section 8](#8-pre-push-hook) has uncommitted changes. It adds a line to
   `pre-push.log` and keeps the log of the run that passed. If the remote
