@@ -11,12 +11,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/graphyard/agent-team/internal/claude"
 	"github.com/graphyard/agent-team/internal/herdr"
+	"github.com/graphyard/agent-team/internal/judge"
 	"github.com/graphyard/agent-team/internal/library"
 	"github.com/graphyard/agent-team/internal/locking"
 	"github.com/graphyard/agent-team/internal/project"
@@ -43,10 +45,13 @@ const (
 	nameStop     = "stop"
 	nameHC       = "hc"
 	nameStatus   = "status"
-	// nameTask is the first word of the commands of two words.
+	// nameTask and nameJudge are the first words of the commands of two words.
 	nameTask        = "task"
 	nameTaskCheck   = nameTask + " check"
 	nameTaskCleanup = nameTask + " cleanup"
+	nameJudge       = "judge"
+	nameJudgeServe  = nameJudge + " serve"
+	nameJudgeAsk    = nameJudge + " ask"
 
 	flagTeam        = "team"
 	flagSessionFile = "session-file"
@@ -58,6 +63,8 @@ const (
 	flagTask        = "task"
 	flagHCPrefix    = "hc-prefix"
 	flagPrintEnv    = "print-env"
+	flagParent      = "parent"
+	flagClaude      = "claude"
 )
 
 // Errors that the commands return.
@@ -74,6 +81,8 @@ var (
 	errHCArgs        = errors.New("give the arguments of hc after --")
 	errEnvArgs       = errors.New("--print-env takes no arguments of hc")
 	errNotChanged    = errors.New("lock file not changed")
+	errJudgeFolder   = errors.New("a judge folder is required")
+	errParent        = errors.New("the flag --parent needs the number of a process")
 )
 
 // usageError is an error in the command line. run prints the usage line of
@@ -91,6 +100,7 @@ type call struct {
 
 	team, sessionFile, id, member string
 	task, hcPrefix                string
+	parent, claude                string
 	rest                          []string
 	landing, apply, keepBranch    bool
 	printEnv                      bool
@@ -592,4 +602,34 @@ func cmdExplain(c *call) error {
 		return put(c.stdout, strings.Join(lines, ""))
 	}
 	return fmt.Errorf("%w: %q in team %s. Members: %s", errNoMember, c.member, t.Ref, sources.NameList(names))
+}
+
+// cmdJudgeServe makes the model calls of the loop guard for one member, until the
+// member ends. The launch script of the member runs it.
+func cmdJudgeServe(c *call) error {
+	parent, err := strconv.Atoi(c.parent)
+	if err != nil || parent < 1 {
+		return &usageError{errParent}
+	}
+	if len(c.rest) == 0 {
+		return &usageError{errJudgeFolder}
+	}
+	if len(c.rest) > 1 {
+		return &usageError{fmt.Errorf("%w %q", errUnexpectedArg, c.rest[1])}
+	}
+	return judge.Serve(c.ctx, &judge.ServeOptions{
+		Dir: c.rest[0], Claude: c.claude, Parent: parent, Environ: c.host().Environ, Log: c.stdout,
+	})
+}
+
+// cmdJudgeAsk is the program claude of the hooks of a member. The script in the
+// judge folder of the member runs it.
+func cmdJudgeAsk(c *call) error {
+	if len(c.rest) == 0 {
+		return &usageError{errJudgeFolder}
+	}
+	h := c.host()
+	return judge.Ask(&judge.AskOptions{
+		Dir: c.rest[0], Args: c.rest[1:], Environ: h.Environ, Stdin: h.Stdin, Stdout: c.stdout,
+	})
 }

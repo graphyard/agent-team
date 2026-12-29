@@ -28,6 +28,10 @@ Other:
   help          print this text, or the help of a command
   version       print the version
 
+Started by the generated files:
+  judge serve   make the model call of the loop guard for one member
+  judge ask     pass one text to judge serve
+
 First steps: agent-team init, then agent-team build. Each one names the next.
 The flags of a command: agent-team help <command>. A flag can stand before or
 after the arguments. After --, each word is an argument.
@@ -155,3 +159,18 @@ agent-team <command> --help prints the same text.
 usage: agent-team version
 
 Prints the version of agent-team, which is also that of its built-in library.
+== help judge serve
+usage: agent-team judge serve --parent PID --claude PATH <folder>
+
+The launch script of a member runs it. It waits for judge ask and runs claude
+with one fixed call. It ends when the process PID is no longer its parent.
+
+  --parent PID   the process of the member
+  --claude PATH  the claude to run
+  <folder>       the judge folder of the member
+== help judge ask
+usage: agent-team judge ask <folder> [-- <argument>...]
+
+The program claude in the judge folder of a member runs it. It passes the text
+on standard input to judge serve, when the arguments are those of the loop
+guard. It refuses each other call but --version and --help.

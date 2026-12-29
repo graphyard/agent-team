@@ -3269,11 +3269,14 @@ The persona `herdr` section accepts only per-terminal settings: `ready`,
 | `agent-team task cleanup [--apply] [--keep-branch] <task folder>` | Prints what the cleanup of a finished task removes, and why it may go. With `--apply`, it copies the task files to the archive, and removes the task folder, its worktrees and its branch (section 10.2) |
 | `agent-team help [<command>]` | Prints the list of the commands, or the help of one command |
 | `agent-team version` | Prints the agent-team version |
+| `agent-team judge serve --parent PID --claude PATH <folder>` | Makes the model call of the loop guard of TokenEconomizer for one member, until the member ends. The launch script runs it ([ADR 0062](90-decisions/0062-a-login-for-the-judge.md)) |
+| `agent-team judge ask <folder> [-- <argument>...]` | Passes one text to `judge serve`. It is the `claude` of the hooks of a member |
 
 **The help.** `agent-team help`, `--help` and `-h` print the list of the commands.
 `agent-team help <command>`, and `--help` or `-h` after a command, print the usage
 line, a short text, and a line for each flag. `agent-team help task` has the help of
-each command of `task`. All of them print on stdout and exit 0. `agent-team` alone
+each command of `task`, and `agent-team help judge` of `judge`. All of them print on
+stdout and exit 0. `agent-team` alone
 prints the list on stderr and exits 2. An unknown command exits 2, and the error names
 the help. One table in the code has the flags, the usage line and the help of each
 command, so they cannot differ

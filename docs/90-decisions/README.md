@@ -11,7 +11,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | ADR | Title | Link | Status |
 |---|---|---|---|
 | 0001 | Claude isolation for team members | [ADR 0001](0001-claude-isolation-for-team-members.md) | Accepted; amended by [ADR 0002](0002-core-tools.md), [ADR 0010](0010-team-workflow.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0038](0038-built-in-plugins.md), [ADR 0041](0041-built-in-plugins-that-stay-on.md), [ADR 0053](0053-start-and-stop.md) |
-| 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted; amended by [ADR 0003](0003-tool-sources.md), [ADR 0008](0008-provider-neutral-base-persona.md), [ADR 0010](0010-team-workflow.md), [ADR 0011](0011-generated-gitignore.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0041](0041-built-in-plugins-that-stay-on.md) |
+| 0002 | Core tools | [ADR 0002](0002-core-tools.md) | Accepted; amended by [ADR 0003](0003-tool-sources.md), [ADR 0008](0008-provider-neutral-base-persona.md), [ADR 0010](0010-team-workflow.md), [ADR 0011](0011-generated-gitignore.md), [ADR 0014](0014-member-messages.md), [ADR 0016](0016-extra-folders-in-settings.md), [ADR 0041](0041-built-in-plugins-that-stay-on.md), [ADR 0062](0062-a-login-for-the-judge.md) |
 | 0003 | Tool sources | [ADR 0003](0003-tool-sources.md) | Accepted; amended by [ADR 0006](0006-tool-source-follow-ups.md), [ADR 0032](0032-codegraph-commands-of-members.md) |
 | 0004 | Inline prompts | [ADR 0004](0004-inline-prompts.md) | Accepted; amended by [ADR 0005](0005-inline-prompt-follow-ups.md), [ADR 0014](0014-member-messages.md), [ADR 0039](0039-protocols-between-members.md) |
 | 0005 | Inline prompt follow-ups | [ADR 0005](0005-inline-prompt-follow-ups.md) | Accepted; amended by [ADR 0039](0039-protocols-between-members.md) |
@@ -51,7 +51,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0050 | The files of the lead and the design of a task | [ADR 0050](0050-lead-files-and-task-design.md) | Accepted |
 | 0051 | A recorded reason for each design choice | [ADR 0051](0051-recorded-design-reasons.md) | Accepted |
 | 0052 | One command archives and removes a finished task | [ADR 0052](0052-task-cleanup-command.md) | Accepted |
-| 0053 | Start and stop a team with agent-team | [ADR 0053](0053-start-and-stop.md) | Accepted; amended by [ADR 0054](0054-help-and-first-steps.md), [ADR 0055](0055-own-places-and-shared-git-state.md), [ADR 0056](0056-ready-accepts-a-message.md), [ADR 0057](0057-start-lists-the-sessions.md), [ADR 0060](0060-no-claude-in-a-member.md) |
+| 0053 | Start and stop a team with agent-team | [ADR 0053](0053-start-and-stop.md) | Accepted; amended by [ADR 0054](0054-help-and-first-steps.md), [ADR 0055](0055-own-places-and-shared-git-state.md), [ADR 0056](0056-ready-accepts-a-message.md), [ADR 0057](0057-start-lists-the-sessions.md), [ADR 0060](0060-no-claude-in-a-member.md), [ADR 0062](0062-a-login-for-the-judge.md) |
 | 0054 | Help, a first step and the next step on the command line | [ADR 0054](0054-help-and-first-steps.md) | Accepted |
 | 0055 | A member removes files only in its own places | [ADR 0055](0055-own-places-and-shared-git-state.md) | Accepted |
 | 0056 | A member is ready when it accepts a message | [ADR 0056](0056-ready-accepts-a-message.md) | Accepted |
@@ -59,3 +59,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0058 | Stricter project files | [ADR 0058](0058-stricter-project-files.md) | Accepted |
 | 0059 | CI always runs the tests | [ADR 0059](0059-ci-always-runs-the-tests.md) | Accepted |
 | 0060 | No member runs claude, and start checks the config of a session | [ADR 0060](0060-no-claude-in-a-member.md) | Accepted |
+| 0062 | A service makes the model call of the loop guard | [ADR 0062](0062-a-login-for-the-judge.md) | Accepted |

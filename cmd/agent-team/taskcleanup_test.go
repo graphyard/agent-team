@@ -18,8 +18,9 @@ import (
 
 // Names that the cleanup tests use more than once.
 const (
-	applyFlag = "--apply"
-	cleanupID = "2026-12-11-login"
+	applyFlag  = "--apply"
+	cleanupID  = "2026-12-11-login"
+	cleanupCmd = "cleanup"
 )
 
 // cleanupWorld is a project in no repository, with a task folder.
@@ -47,7 +48,7 @@ func newCleanupWorld(t *testing.T) *cleanupWorld {
 
 func (w *cleanupWorld) exec(ctx context.Context, args ...string) result {
 	var out, errb bytes.Buffer
-	code := run(ctx, append([]string{taskCmd, "cleanup"}, args...), &out, &errb, w.env)
+	code := run(ctx, append([]string{taskCmd, cleanupCmd}, args...), &out, &errb, w.env)
 	return result{code, out.String(), errb.String()}
 }
 

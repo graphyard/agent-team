@@ -31,7 +31,7 @@ const (
 // commandNames returns the name of each command, in the order of the top help.
 func commandNames() []string {
 	return strings.Split("init,lock,update,fetch,validate,explain,build,start,status,hc,stop,"+
-		"task check,task cleanup,help,version", ",")
+		"task check,task cleanup,help,version,judge serve,judge ask", ",")
 }
 
 // bare runs args in the zero environment.
@@ -58,6 +58,11 @@ func TestHelpForms(t *testing.T) {
 		return "agent-team: \"" + name + "\" is no command: the commands of task are " +
 			"\"task check\" and \"task cleanup\"\nRun agent-team help task.\n"
 	}
+	noJudge := func(name string) string {
+		return "agent-team: \"" + name + "\" is no command: the commands of judge are " +
+			"\"judge serve\" and \"judge ask\"\nRun agent-team help judge.\n"
+	}
+	const judgeServe = usageHead + " judge serve --parent PID --claude PATH <folder>"
 	unknown := func(name string) string { return "agent-team: unknown command \"" + name + "\"" + unknownTail }
 	cases := []struct {
 		args []string
@@ -90,12 +95,17 @@ func TestHelpForms(t *testing.T) {
 		{[]string{bogus, helpFlag}, 2, unknown(bogus)},
 		{[]string{nameHelp, bogus}, 2, unknown(bogus)},
 		{[]string{nameHelp, nameBuild, extra}, 2, unknown("build extra")},
-		{[]string{applyFlag, taskCmd, "cleanup", "d"}, 2, unknown(applyFlag)},
+		{[]string{applyFlag, taskCmd, cleanupCmd, "d"}, 2, unknown(applyFlag)},
 		{[]string{taskCmd}, 2, noTask("task")},
 		{[]string{taskCmd, bogus}, 2, noTask("task bogus")},
 		{[]string{nameHelp, taskCmd, bogus}, 2, noTask("task bogus")},
+		{[]string{nameHelp, judgeCmd}, 0, judgeServe},
+		{[]string{judgeCmd, helpFlag}, 0, judgeServe},
+		{[]string{judgeCmd, askCmd, helpFlag}, 0, usageHead + " judge ask <folder> [-- <argument>...]"},
+		{[]string{judgeCmd}, 2, noJudge("judge")},
+		{[]string{judgeCmd, bogus}, 2, noJudge("judge bogus")},
 	}
-	compared := testutil.CountCases(t, 30)
+	compared := testutil.CountCases(t, 35)
 	for _, c := range cases {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
 			t.Parallel()
@@ -113,14 +123,18 @@ func TestHelpForms(t *testing.T) {
 	}
 }
 
-// TestHelpOfTask checks that the help of task has the help of its two commands.
-func TestHelpOfTask(t *testing.T) {
+// TestHelpOfFirstWord checks that the help of the first word of two commands has the
+// help of both.
+func TestHelpOfFirstWord(t *testing.T) {
 	t.Parallel()
 	help := func(args ...string) string {
 		return bare(t, append([]string{nameHelp}, args...)...).stdout
 	}
-	if got, want := help(taskCmd), help(taskCmd, checkCmd)+"\n"+help(taskCmd, "cleanup"); got != want {
-		t.Errorf("help task = %q, want %q", got, want)
+	for first, second := range map[string][2]string{taskCmd: {checkCmd, cleanupCmd}, judgeCmd: {serveCmd, askCmd}} {
+		got, want := help(first), help(first, second[0])+"\n"+help(first, second[1])
+		if got != want {
+			t.Errorf("help %s = %q, want %q", first, got, want)
+		}
 	}
 }
 
@@ -156,7 +170,7 @@ func TestHelpHasEachFlag(t *testing.T) {
 	t.Parallel()
 	flags := []string{
 		"--team T", "--session-file F", "--id ID", "--member M", "--task F", "--hc-prefix P",
-		"--print-env", "--landing", "--apply", "--keep-branch",
+		"--print-env", "--landing", "--apply", "--keep-branch", "--parent PID", "--claude PATH",
 	}
 	compared, taken := 0, 0
 	for _, name := range commandNames() {
@@ -179,8 +193,8 @@ func TestHelpHasEachFlag(t *testing.T) {
 			}
 		}
 	}
-	if compared != 150 || taken != 12 {
-		t.Errorf("compared %d pairs and %d flags were taken, want 150 and 12", compared, taken)
+	if compared != 204 || taken != 14 {
+		t.Errorf("compared %d pairs and %d flags were taken, want 204 and 14", compared, taken)
 	}
 }
 
@@ -220,6 +234,8 @@ func parsed(args []string) string {
 		{"member", got.member},
 		{flagTask, got.task},
 		{"hc-prefix", got.hcPrefix},
+		{"parent", got.parent},
+		{"claude", got.claude},
 	} {
 		if f.value != "" {
 			flags = append(flags, f.name+"="+f.value)
@@ -247,7 +263,7 @@ func TestFlagsAnywhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compared := testutil.CountCases(t, 71)
+	compared := testutil.CountCases(t, 79)
 	for form := range strings.Lines(string(forms)) {
 		line, want, ok := strings.Cut(strings.TrimSuffix(form, "\n"), " => ")
 		if !ok {
@@ -290,7 +306,7 @@ func TestCommandsInDocs(t *testing.T) {
 	t.Parallel()
 	const page = "docs/20-config-generator.md"
 	text := testutil.PagePart(t, page, "\n## 10. Commands\n", "\n### 10.1")
-	compared := testutil.CountCases(t, 15)
+	compared := testutil.CountCases(t, 17)
 	for _, name := range commandNames() {
 		compared()
 		line := strings.TrimSpace(strings.TrimPrefix(usageOf(t, name), "usage: "))

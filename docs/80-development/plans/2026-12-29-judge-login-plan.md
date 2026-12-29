@@ -147,7 +147,7 @@ The service gets only the text. It builds the rest:
 | `--tools ""` | no built-in tool | the same |
 | `--strict-mcp-config --mcp-config` | an empty file in its folder | an empty list in the folder of the call |
 | `--safe-mode` | no hooks, plugins, skills and `CLAUDE.md` | the same |
-| `--setting-sources` | not there, so user, project and local settings count | `user`, which names only the empty config folder of the call |
+| `--setting-sources` | not there, so user, project and local settings count | an empty word, so none of them counts |
 | The config folder | the one of the session | a new empty one in the folder of the call |
 | The working folder | a new empty one | a new empty one in `TMPDIR`, because a folder in the project has the context of the project |
 | The variables | all of the hook | the list below |
@@ -156,14 +156,14 @@ The variables are `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `LANGUAGE`
 proxy and for certificates that `oftenNeeded` in `internal/teamcore/variables.go` has, and the token. The service adds
 `CLAUDE_CONFIG_DIR` and `DISABLE_AUTOUPDATER=1`. The `PATH` has no stand-in.
 
-The settings and the server of a call decide where the token goes. So no part of them comes from a folder or a variable
-that the caller chooses. That is why the call does not use the config of the session.
+The settings and the server of a call can decide where the token goes. So the call reads no settings, and no part of it
+comes from a folder or a variable that the caller chooses. That is why the call does not use the config of the session. The
+new folder of section 1 stays: the two rules do not replace each other.
 
 The groups `judge` and `forms` recorded this call at the fake: the arguments, an empty config folder and, of the list, the
-variables that the trial had. The coordinator ran the same arguments with the real `claude`, an empty config folder and the
-token on 2026-12-29. The exit code was 0, with `is_error` false, the subtype `success`, one turn and the result `Yes`. That
-run had the environment of its shell. So no run shows the real `claude` with only the variables of this list. The live run
-of section 10 shows it.
+variables that the trial had. The trial had `user` in place of the empty word. The coordinator ran the real call with
+`--setting-sources ""` on 2026-12-29 (section 13), and it gave an answer. No run shows the real `claude` with only the
+variables of this list. The live run of section 10 shows it.
 
 The answer to the plugin is a new JSON object with only `type`, `is_error`, `result`, `usage` and `modelUsage`. The
 plugin reads no other key.
@@ -181,8 +181,8 @@ write to the socket. It gets an answer of the small model to its own text, in th
 this cost on 2026-12-26. It cannot choose a flag, a folder, a variable or a model, and no answer has the token.
 
 **What the service does not stop.** The files of a call belong to the user, as each file of a member does. A program of the
-same user can change them while the call runs. The random name and the exclusive `mkdir` stop only what was there before. A
-boundary between programs of one user needs another user or a sandbox, and the members have none today.
+same user can change them while the call runs. The random name and the exclusive `mkdir` stop only what was there before.
+The call reads no settings, but no run shows that nothing else in its folder has an effect. A boundary between programs of one user needs another user or a sandbox, and the members have none today.
 
 | Process | Has the token today | After the change |
 |---|---|---|
@@ -295,13 +295,14 @@ with one fixed call. It ends when the process PID is no longer its parent.
   --parent PID   the process of the member
   --claude PATH  the claude to run
   <folder>       the judge folder of the member
-usage: agent-team judge ask <folder> [<argument>...]
+usage: agent-team judge ask <folder> [-- <argument>...]
 The program claude in the judge folder of a member runs it. It passes the text
 on standard input to judge serve, when the arguments are those of the loop
 guard. It refuses each other call but --version and --help.
 ```
 
-`judge ask` takes each word after the folder with no change, as `hc` does after `--`.
+The stand-in writes the `--` before the words of its caller. So the parser of `agent-team` reads none of them as a flag,
+and it needs no rule of its own for this command.
 
 ## 10. Tests
 
@@ -409,7 +410,8 @@ The status lines of `docs/20-config-generator.md` and `docs/40-orchestrator.md` 
 |---|---|
 | A service with the token, and a stand-in with none | Claude Code removes the token from a hook. The plugin finds `claude` on the `PATH`, so it needs no patch. |
 | One fixed form, compared word by word | A list of allowed flags can grow into a wider call with the next plugin. |
-| A new empty config folder for each call | The settings of a shared folder can change where the call sends its login. |
+| A new empty config folder for each call | The files of a shared folder are not only those of the call. |
+| No settings source | The settings of a folder can decide where a call goes, so the call reads none. |
 | A random name and an exclusive `mkdir` for each call | A fixed name can have an entry before the call, and then the folder is not empty. |
 | The working folder in `TMPDIR` | A folder below the project gives the call the context of the project. |
 | The build makes `judge/` with `0700` | The log is there before the service, and also with no service. A mode that the service sets comes too late. |
@@ -434,7 +436,7 @@ These points have no run at all, but the first one, which has a part:
 
 | Point | What closes it |
 |---|---|
-| The real `claude` with only the variables of section 4. The arguments and the empty config folder ran. | the live run of section 10 |
+| The real `claude` with only the variables of section 4. The arguments ran (section 13). | the live run of section 10 |
 | An interactive member with the stand-in first on its `PATH`: does Claude Code warn about its own installation, or start `claude` from the `PATH` itself? | the live run |
 | The dead process entry after a killed service | the live run, its last step |
 | macOS: the parent check, `setsid`, the kill of the group, the mode of the socket and the script in its `sh` | the tests of section 10 in `platforms.yml`. A start needs the approval of the owner. |
@@ -460,6 +462,10 @@ the pause file, and it stored a verdict with `"stuck": null`.
 **The new launch script.** The lift removed an old pause first. The job of the plugin stored
 `"stuck": true, "confidence": 0.9` with the redirect, the next hook gave the redirect to the member, and there was no
 pause file and no `errors.log`.
+
+**The real call.** The trial used a fake `claude`. The coordinator ran the real call with `--setting-sources ""` on
+2026-12-29, outside the team and with the approval of the owner. The exit code was 0, with `is_error` false, the subtype
+`success` and the result `Yes`. So the call works with no settings source.
 
 **The four failed checks:**
 

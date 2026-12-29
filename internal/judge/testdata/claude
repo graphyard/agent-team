@@ -1,0 +1,40 @@
+#!/bin/sh
+# The fake claude of the tests of the judge. It writes what it got into the folder
+# record of its HOME, and never a value of a variable. The files hang, large, fail
+# and login of HOME choose its end.
+if [ "$*" = --version ]; then
+	echo "9.9.9 (fake)"
+	exit
+fi
+r=$HOME/record
+mkdir -p "$r" || exit 1
+echo call >>"$r/calls"
+printf '%s\n' "$@" >"$r/args"
+env | sed 's/=.*//' | sort >"$r/names"
+pwd >"$r/cwd"
+ls -A . >"$r/cwd-files"
+ls -A "$CLAUDE_CONFIG_DIR" >"$r/config-files"
+echo "$CLAUDE_CONFIG_DIR" >"$r/config"
+while [ "$#" -gt 0 ]; do
+	[ "$1" != --mcp-config ] || cat "$2" >"$r/mcp"
+	shift
+done
+cat >"$r/stdin"
+# The test removes hang when it sees the PID, so the look at it comes first.
+[ -e "$HOME/hang" ] && hang=1
+echo $$ >"$r/pid.new"
+mv "$r/pid.new" "$r/pid"
+if [ -n "$hang" ]; then exec sleep 600; fi
+if [ -e "$HOME/large" ]; then
+	head -c 300000 /dev/zero | tr '\0' x
+	exit
+fi
+if [ -e "$HOME/fail" ]; then
+	echo '{"type":"result","is_error":true,"result":"API Error: 529 with a secret detail"}'
+	exit 1
+fi
+if [ -e "$HOME/login" ]; then
+	echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'
+	exit 1
+fi
+echo '{"type":"result","is_error":false,"result":"yes","session_id":"left out","usage":{"input_tokens":10},"modelUsage":{"m":{}}}'

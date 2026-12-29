@@ -51,6 +51,7 @@ Write an ADR for each significant change. The criteria are in
 | `internal/claude` | `docs/20-config-generator.md` (section 9.1) |
 | `internal/herdr` | `docs/20-config-generator.md` (section 9.3) |
 | `internal/session` | `docs/20-config-generator.md` (sections 9, 11) |
+| `internal/judge` | `docs/20-config-generator.md` (section 9.2), `docs/90-decisions/0062-a-login-for-the-judge.md` |
 | `internal/teamcore` | `docs/40-orchestrator.md` (section 5.2) |
 | `internal/schema` | `docs/20-config-generator.md` (sections 7, 7.9) |
 | `internal/integration` | `docs/20-config-generator.md` (sections 9.1, 12) |

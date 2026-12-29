@@ -82,3 +82,13 @@ build --bogus => usage build
 build --bogus=x => usage build
 build ---x => usage build
 build x --bogus => usage build
+
+# The words of claude stand after "--", also a flag and a second "--".
+judge serve D --parent 7 --claude C => judge serve ["parent=7" "claude=C"] ["D"] []
+judge ask D -- -p --tools '' => judge ask [] ["D" "-p" "--tools" ""] []
+judge ask D -- -- => judge ask [] ["D" "--"] []
+judge ask D -- --help => judge ask [] ["D" "--help"] []
+judge ask D --help => help judge ask
+judge ask D -p => usage judge ask
+judge serve D --parent 7 => usage judge serve
+judge serve D --claude C => usage judge serve

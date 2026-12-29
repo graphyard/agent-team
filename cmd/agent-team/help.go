@@ -37,6 +37,7 @@ type option struct {
 	name string
 	// value is the word for the value in the help; "" is a flag that takes none.
 	value, help string
+	required    bool // required tells that the command needs a value for it.
 	text        func(c *call) *string
 	on          func(c *call) *bool
 }
@@ -58,6 +59,7 @@ func groups() []group {
 		{"Run a team", runCommands()},
 		{"Task folders (the lead of a team runs these)", taskCommands()},
 		{"Other", otherCommands()},
+		{"Started by the generated files", judgeCommands()},
 	}
 }
 
@@ -237,6 +239,32 @@ func otherCommands() []command {
 	}
 }
 
+func judgeCommands() []command {
+	const arg = "<folder>"
+	return []command{
+		{
+			name: nameJudgeServe, line: "make the model call of the loop guard for one member", run: cmdJudgeServe,
+			about: `The launch script of a member runs it. It waits for judge ask and runs claude
+with one fixed call. It ends when the process PID is no longer its parent.`,
+			flags: []option{{
+				name: flagParent, value: "PID", help: "the process of the member", required: true,
+				text: func(c *call) *string { return &c.parent },
+			}, {
+				name: flagClaude, value: "PATH", help: "the claude to run", required: true,
+				text: func(c *call) *string { return &c.claude },
+			}},
+			args: arg, argRows: []row{{arg, "the judge folder of the member"}},
+		},
+		{
+			name: nameJudgeAsk, line: "pass one text to judge serve", run: cmdJudgeAsk,
+			about: `The program claude in the judge folder of a member runs it. It passes the text
+on standard input to judge serve, when the arguments are those of the loop
+guard. It refuses each other call but --version and --help.`,
+			args: arg + " [-- <argument>...]",
+		},
+	}
+}
+
 func teamOption() option {
 	return option{
 		name: flagTeam, value: "T", help: "the team. Default: the one of project.yaml, or core:default",
@@ -248,19 +276,32 @@ func teamOption() option {
 type nameError struct{ name string }
 
 // Error returns two lines: what is wrong, and which help to read. For the first
-// word task, it names the commands of task.
+// word of commands of two words, it names these commands.
 func (e *nameError) Error() string {
 	first, _, _ := strings.Cut(e.name, " ")
-	if first != nameTask {
+	commands := commandsOf(first)
+	if len(commands) == 0 {
 		return fmt.Sprintf("unknown command %q\nRun agent-team help for the commands.", e.name)
 	}
-	commands := taskCommands()
 	names := make([]string, 0, len(commands))
 	for i := range commands {
 		names = append(names, strconv.Quote(commands[i].name))
 	}
-	return fmt.Sprintf("%q is no command: the commands of task are %s\nRun agent-team help task.",
-		e.name, strings.Join(names, " and "))
+	return fmt.Sprintf("%q is no command: the commands of %s are %s\nRun agent-team help %s.",
+		e.name, first, strings.Join(names, " and "), first)
+}
+
+// commandsOf returns the commands of two words that start with the word first.
+func commandsOf(first string) []command {
+	var found []command
+	for _, g := range groups() {
+		for i := range g.commands {
+			if words := strings.Fields(g.commands[i].name); len(words) > 1 && words[0] == first {
+				found = append(found, g.commands[i])
+			}
+		}
+	}
+	return found
 }
 
 // isHelp reports whether arg is the flag for the help.
@@ -278,11 +319,11 @@ func read(args []string) (*command, *call, error) {
 			name = args[0]
 		}
 	}
-	if name == nameTask && len(rest) > 0 {
+	if len(rest) > 0 && len(commandsOf(name)) > 0 {
 		if isHelp(rest[0]) {
-			name, rest = nameHelp, []string{nameTask}
+			name, rest = nameHelp, []string{name}
 		} else {
-			// "task check" is one command of two words, as is each command of task.
+			// "task check" is one command of two words.
 			name, rest = fmt.Sprintf("%s %s", name, rest[0]), rest[1:]
 		}
 	}
@@ -322,6 +363,11 @@ func (d *command) parse(args []string) (*call, error) {
 			break
 		}
 		c.rest, args = append(c.rest, fs.Arg(0)), fs.Args()[1:]
+	}
+	for _, f := range d.flags {
+		if f.required && *f.text(c) == "" {
+			return nil, &usageError{needsValue(f.name)}
+		}
 	}
 	fs.Visit(func(f *flag.Flag) { c.given = append(c.given, f.Name) })
 	if d.passes {
@@ -368,7 +414,11 @@ func (o *option) show() string {
 func (d *command) usage() string {
 	parts := []string{"usage: agent-team", d.name}
 	for i := range d.flags {
-		parts = append(parts, "["+d.flags[i].show()+"]")
+		form := d.flags[i].show()
+		if !d.flags[i].required {
+			form = "[" + form + "]"
+		}
+		parts = append(parts, form)
 	}
 	if d.args != "" {
 		parts = append(parts, d.args)
@@ -431,8 +481,8 @@ after the arguments. After --, each word is an argument.
 `
 }
 
-// cmdHelp prints the top help, the help of a command, or that of each command of
-// task.
+// cmdHelp prints the top help, the help of a command, or that of each command of a
+// first word.
 func cmdHelp(c *call) error {
 	name := strings.Join(c.rest, " ")
 	if name == "" {
@@ -441,10 +491,10 @@ func cmdHelp(c *call) error {
 	if cmd := find(name); cmd != nil {
 		return put(c.stdout, cmd.help())
 	}
-	if name != nameTask {
+	commands := commandsOf(name)
+	if len(commands) == 0 {
 		return &nameError{name}
 	}
-	commands := taskCommands()
 	texts := make([]string, 0, len(commands))
 	for i := range commands {
 		texts = append(texts, commands[i].help())
