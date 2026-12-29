@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -33,7 +34,7 @@ type judgeCase struct {
 	path    string // path is the PATH.
 	program string // program is the entry with AGENT_TEAM_PROGRAM, or "".
 	claude  string // claude is the program that the member runs, or "" for none.
-	log     string // log is the text of the log.
+	log     string // log is the text of the log, when a log can be there.
 }
 
 // judgeCases returns the rows of the table of faults of the launch script.
@@ -64,7 +65,8 @@ func judgeCases(t *testing.T) map[string]judgeCase {
 		"program, with =":     {usual, programVar + odd + "/agent-team", own, programOff},
 		"program, gone":       {usual, programVar + "/gone/x", own, judgeOff + "/gone/x is not there\n"},
 		"program, no command": {usual, programVar + stub + "/old", own, "unknown command \"judge serve\"\n"},
-		"no log":              {usual, program, own, ""},
+		"no log":              {usual, program, own, served},
+		"no log, no program":  {usual, "", own, programOff},
 	}
 }
 
@@ -74,7 +76,7 @@ func judgeCases(t *testing.T) map[string]judgeCase {
 // The service has the member as its parent.
 func TestLaunchJudge(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 22)
+	compared := testutil.CountCases(t, 24)
 	cases := judgeCases(t)
 	for _, shell := range []string{"sh", "bash"} {
 		for name, c := range cases {
@@ -83,23 +85,26 @@ func TestLaunchJudge(t *testing.T) {
 				defer compared()
 				base := filepath.Join(t.TempDir(), "it's a base")
 				folder := filepath.Join(base, stubJudge)
-				err := errors.Join(os.MkdirAll(folder, dirPerm),
+				standIn := filepath.Join(folder, "bin", "claude")
+				err := errors.Join(os.MkdirAll(filepath.Dir(standIn), dirPerm),
+					//nolint:gosec // G306: a program.
+					os.WriteFile(standIn, []byte("#!/bin/sh\necho the stand-in\n"), 0o700),
 					os.Symlink(testutil.Testdata(t, stubJudge), filepath.Join(base, "rel")))
 				if err != nil {
 					t.Fatal(err)
 				}
-				if name == "no log" {
+				if strings.HasPrefix(name, "no log") {
 					folder = filepath.Join(base, "gone")
 				}
-				c.run(t, shell, base, folder)
+				c.run(t, shell, folder)
 			})
 		}
 	}
 }
 
 // run starts the member of c in shell with the folder of the judge folder, and
-// compares what it and the service print.
-func (c *judgeCase) run(t *testing.T, shell, base, folder string) {
+// compares what it and the service print. With no folder there can be no log.
+func (c *judgeCase) run(t *testing.T, shell, folder string) {
 	t.Helper()
 	args := []string{"--model", "it's", "-p"}
 	out := &claude.Output{Args: args}
@@ -112,13 +117,17 @@ func (c *judgeCase) run(t *testing.T, shell, base, folder string) {
 	if c.program != "" {
 		env = append(env, c.program)
 	}
-	if c.log != "" {
+	_, gone := os.Stat(folder)
+	if gone == nil {
 		env = append(env, "WAIT="+log)
 	}
 	cmd := exec.CommandContext(t.Context(), shell, "-c", string(script)) //nolint:gosec // a script of the test.
-	cmd.Dir, cmd.Env = base, slices.Concat(env, []string{"SSH_AUTH_SOCK=/dropped", session.MemberEnv(env, nil)})
-	got, err := cmd.Output()
-	pid, rest, _ := strings.Cut(string(got), "\n")
+	cmd.Dir = filepath.Dir(folder)
+	cmd.Env = slices.Concat(env, []string{"SSH_AUTH_SOCK=/dropped", session.MemberEnv(env, nil)})
+	var got, errOut strings.Builder
+	cmd.Stdout, cmd.Stderr = &got, &errOut
+	err = toEnd(t, cmd)
+	pid, rest, _ := strings.Cut(got.String(), "\n")
 	path := c.path
 	if !strings.HasPrefix(c.log, judgeOff) {
 		path = folder + "/bin:" + path
@@ -130,14 +139,42 @@ func (c *judgeCase) run(t *testing.T, shell, base, folder string) {
 	if rest != want || (err == nil) != (c.claude != "") {
 		t.Errorf("the member: %v, printed\n%q\nwant\n%q", err, rest, want)
 	}
+	if gone != nil {
+		if !strings.Contains(errOut.String(), log) {
+			t.Errorf("the terminal shows %q, want an error with %s", &errOut, log)
+		}
+		return
+	}
 	text, err := os.ReadFile(log) //nolint:gosec // G304: a file of the test.
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err != nil {
 		t.Fatal(err)
 	}
 	want = strings.NewReplacer("PID", pid, "CLAUDE", c.claude, "FOLDER", folder).Replace(c.log)
 	if string(text) != want {
 		t.Errorf("the log has\n%q\nwant\n%q", text, want)
 	}
+}
+
+// toEnd runs cmd and waits until each process that it started has ended: they all
+// hold one end of a pipe. It returns the error of cmd.
+func toEnd(t *testing.T, cmd *exec.Cmd) error {
+	t.Helper()
+	read, held, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer read.Close() //nolint:errcheck // Nothing is in it.
+	cmd.ExtraFiles = []*os.File{held}
+	err = cmd.Start()
+	bad := held.Close()
+	if err == nil {
+		err = cmd.Wait()
+	}
+	_, open := io.Copy(io.Discard, read)
+	if bad != nil || open != nil {
+		t.Fatal(bad, open)
+	}
+	return err //nolint:wrapcheck // The test compares it with nil.
 }
 
 // TestJudgeFolderMode checks the judge folder of a build: its mode, those of its

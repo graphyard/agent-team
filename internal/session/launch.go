@@ -155,7 +155,7 @@ case ${` + ProgramVar + `-} in
 esac
 [ -z "$agent_team_off" ] && [ ! -x "$` + ProgramVar + `" ] && agent_team_off="$` + ProgramVar + ` is not there"
 if [ -n "$agent_team_off" ]; then
-  (echo "the judge is off: $agent_team_off" >>%[1]s/log) 2>/dev/null
+  echo "the judge is off: $agent_team_off" >>%[1]s/log
   agent_team_claude=claude
 else
   /usr/bin/env "$@" "$` + ProgramVar + `" judge serve --parent "$$" --claude "$agent_team_claude" %[1]s \

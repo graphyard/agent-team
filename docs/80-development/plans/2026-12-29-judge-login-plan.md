@@ -64,7 +64,7 @@ case ${AGENT_TEAM_PROGRAM-} in
 esac
 [ -z "$agent_team_off" ] && [ ! -x "$AGENT_TEAM_PROGRAM" ] && agent_team_off="$AGENT_TEAM_PROGRAM is not there"
 if [ -n "$agent_team_off" ]; then
-  (echo "the judge is off: $agent_team_off" >>'<judge>/log') 2>/dev/null
+  echo "the judge is off: $agent_team_off" >>'<judge>/log'
   agent_team_claude=claude
 else
   /usr/bin/env "$@" "$AGENT_TEAM_PROGRAM" judge serve --parent "$$" --claude "$agent_team_claude" '<judge>' \
@@ -85,8 +85,9 @@ exec /usr/bin/env "$@" "$agent_team_claude" <arguments>
 - **The order.** The service is a child of the shell. The shell then becomes `claude` with `exec` and keeps its PID, so
   the parent of the service is the member.
 
-The groups `judge` and `launch` ran this script with the `sh` of Linux (`dash`). It did not run in `bash`, which is the `sh`
-of macOS (*from memory*). `TestLaunchJudge` runs both.
+The groups `judge` and `launch` ran an older form of this script, with an `exec` of its own for a member with no judge, and
+only with the `sh` of Linux (`dash`). `TestLaunchJudge` runs the form above, also in `bash`, which is the `sh` of macOS
+(*from memory*).
 
 | Fault | The member | The judge |
 |---|---|---|
@@ -98,7 +99,7 @@ of macOS (*from memory*). `TestLaunchJudge` runs both.
 | `agent-team` has another version with no command `judge serve` | starts, with the stand-in | off. The log has the usage error. |
 | `agent-team` has another version with this command | starts, with the stand-in | on. The command line is the contract between the versions. |
 | The service cannot listen, or ends | starts, with the stand-in | off. The log has the reason. The stand-in fails with a message that writes no pause. |
-| Nobody can write the log | starts, with the stand-in | off. The terminal shows the error of the shell. |
+| Nobody can write the log | starts | off. The terminal shows the error of the shell. |
 
 Shown in the group `launch`: a path with `=` for each program, no `AGENT_TEAM_PROGRAM`, a relative one, one that is gone, one
 with no command `judge`, the file that is no program, the closed folder and no `claude` at all. The group `limits` showed the
@@ -315,7 +316,7 @@ and it needs no rule of its own for this command.
 | T3, V1-1 | `TestCallFolderIsNew`: entries that are there before the call, in the old place `call/` and in the folder with the name of the call. The first has no effect, and the second refuses the call. A start of the service removes the folders of an older one, and a link but not its target. Counted. | a service that accepts a folder that is there, as the trial did | `make test` |
 | T3 | `TestTokenNowhere`: a made-up token is in no file, argument, log or answer | a log line with the environment | `make test` |
 | A4 | `TestServeLongPath`: a judge folder whose socket has an absolute path of 145 bytes or more gives an answer | in the same folder, a listen on the absolute path of the socket, which must fail | `make test` |
-| A4 | `TestServeModes`: the exact mode of `socket` (`0600`), the folder of the call and its `config/` (`0700`) and its `mcp.json` (`0600`), during a call | a service with only the umask, whose socket has `0700` | `make test` |
+| A4 | `TestServeModes`: the exact mode of `socket` (`0600`), the folder of the call and its `config/` (`0700`) and its `mcp.json` (`0600`), during a call, and the umask of `claude` (`077`) | a service with only the umask, whose socket has `0700` | `make test` |
 | A4 | `TestJudgeFolderMode` in `internal/session`: the exact mode of `judge/` (`0700`) and `bin/claude` (`0755`) after a build | a build that makes `judge/` with the mode of the other folders, `0750` | `make test` |
 | A5 | `TestServeEnds`: each end of section 6, idle and in a call, counted. It knows the service, the call and the member by their PIDs, and the group of the call by its number, and never by a word of a command line. After a killed service, the group is gone and the member runs. | a service that does not look at its parent, and a call with no pipe, whose group must stay | `make test` |
 | A6 | `TestServeLimits`: each row of section 7, and each error text against the pattern of the plugin | each limit removed | `make test` |

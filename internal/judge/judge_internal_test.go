@@ -252,6 +252,34 @@ func TestServeModes(t *testing.T) {
 			t.Errorf("%s has the mode %v, want %v", path, info.Mode(), want)
 		}
 	}
+	// sh of Linux and of macOS write a different number of zeros.
+	if got := strings.TrimLeft(m.record("umask"), "0"); got != "77\n" {
+		t.Errorf("claude has the umask %q, want 077", got)
+	}
+}
+
+// TestResult gives the output of claude and its exit to the service. Only a whole
+// answer of a call with no failure passes.
+func TestResult(t *testing.T) {
+	t.Parallel()
+	const good = `{"type":"result","is_error":false,"result":"yes"}`
+	for _, c := range []struct {
+		out  string
+		end  error
+		want error
+	}{
+		{good, nil, nil},
+		{good, os.ErrProcessDone, errNoAnswer},
+		{`{"type":"result","is_error":true,"result":"yes"}`, nil, errNoAnswer},
+		{`{"type":"result","is_error":false,"result":""}`, nil, errNoAnswer},
+		{"yes", nil, errNoAnswer},
+		{"Not logged in", nil, errLogin},
+	} {
+		got, err := result(&output{kept: []byte(c.out)}, nil, c.end)
+		if !errors.Is(err, c.want) || (err == nil) != (string(got) == good) {
+			t.Errorf("%s with the end %v: %s, %v; want %v", c.out, c.end, got, err, c.want)
+		}
+	}
 }
 
 // TestCallFolderIsNew puts entries into the places of a call before the call.

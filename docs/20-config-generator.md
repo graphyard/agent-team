@@ -3217,7 +3217,7 @@ The member starts in each case that has a `claude`:
 | No token | starts | off. The log has the reason. |
 | `AGENT_TEAM_PROGRAM` is not set, has no usable path, or names no program | starts, with no stand-in | off. The log has the reason. |
 | That `agent-team` has no command `judge serve`, or the service cannot listen, or it ends | starts, with the stand-in | off. The log has the reason, and the stand-in fails with a message. |
-| Nobody can write the log | starts, with the stand-in | off. The terminal shows the error of the shell. |
+| Nobody can write the log | starts | off. The terminal shows the error of the shell. |
 
 The stand-in accepts the one model call of the plugin, `--help` and `--version`, and refuses each other call. The service
 runs `claude` with one fixed list of arguments, with no tools and no settings source. A Bash command of a member can also

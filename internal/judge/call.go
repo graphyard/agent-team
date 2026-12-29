@@ -105,7 +105,8 @@ func (s *service) call(ctx context.Context, text []byte) ([]byte, error) {
 	return result(&out, errOut.kept, err)
 }
 
-// command returns the program of the one call. The caller chooses no part of it.
+// command returns the program of the one call. The caller chooses no part of it. The
+// end of ctx kills claude, and the pipe of groupScript then ends its group.
 func (s *service) command(ctx context.Context, f *callFiles) *exec.Cmd {
 	args := append([]string{"-c", groupScript, "sh", s.claude}, callArgs(f.mcp)...)
 	// The call reads no settings: those of a folder can decide where a call goes.
@@ -114,7 +115,6 @@ func (s *service) command(ctx context.Context, f *callFiles) *exec.Cmd {
 	cmd.Dir = f.work
 	cmd.Env = slices.Concat(s.env, []string{"CLAUDE_CONFIG_DIR=" + f.config, "DISABLE_AUTOUPDATER=1"})
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = outputDelay
 	return cmd
 }

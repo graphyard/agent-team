@@ -33,7 +33,7 @@ case ${AGENT_TEAM_PROGRAM-} in
 esac
 [ -z "$agent_team_off" ] && [ ! -x "$AGENT_TEAM_PROGRAM" ] && agent_team_off="$AGENT_TEAM_PROGRAM is not there"
 if [ -n "$agent_team_off" ]; then
-  (echo "the judge is off: $agent_team_off" >>'$ROOT/.agent-team/sessions/golden/machines/local/tester/judge'/log) 2>/dev/null
+  echo "the judge is off: $agent_team_off" >>'$ROOT/.agent-team/sessions/golden/machines/local/tester/judge'/log
   agent_team_claude=claude
 else
   /usr/bin/env "$@" "$AGENT_TEAM_PROGRAM" judge serve --parent "$$" --claude "$agent_team_claude" '$ROOT/.agent-team/sessions/golden/machines/local/tester/judge' \

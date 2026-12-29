@@ -20,8 +20,9 @@ const (
 	saysStay = "the pause of the judge stays"
 )
 
-// withJudge gives the members of the team a judge, with one state folder of
-// TokenEconomizer, and returns the path of its pause file.
+// withJudge gives the members names of the team a judge, and all members one state
+// folder of TokenEconomizer, as in a session of an older build. It returns the path
+// of the pause file.
 func (tm *team) withJudge(names ...string) string {
 	tm.t.Helper()
 	home := filepath.Join(tm.root, "te")
@@ -29,9 +30,9 @@ func (tm *team) withJudge(names ...string) string {
 	for _, name := range []string{dev, lead} {
 		member := map[string]any{
 			"persona": map[string]any{"permission_mode": auto}, "hc_session": private(name),
+			"effective": map[string]any{"env": map[string]string{"TOKENECONOMIZER_HOME": home}},
 		}
 		if slices.Contains(names, name) {
-			member["effective"] = map[string]any{"env": map[string]string{"TOKENECONOMIZER_HOME": home}}
 			member["outputs"] = map[string]string{"machines/local/" + name + "/judge/bin/claude": "sha256:x"}
 		}
 		all[name] = member
