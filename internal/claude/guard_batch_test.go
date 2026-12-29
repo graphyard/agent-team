@@ -34,7 +34,7 @@ import (
 // The constants of
 // the script (MEMBER, SESSION, STATE) and the environment do not change between
 // calls, as they do not between two processes of one fixture.
-const batchProgram = loadGuard + `import contextlib, io, os
+const batchProgram = loadGuard + `import contextlib, io, os, time
 inputs = json.load(sys.stdin)
 
 
@@ -66,26 +66,29 @@ for text in inputs:
     sys.stdin, out, error = io.StringIO(text), io.StringIO(), ""
     signal.alarm(guard.TIME_LIMIT)
     limit = signal.getitimer(signal.ITIMER_REAL)[0]
+    start = time.process_time()
     try:
         with contextlib.redirect_stdout(out):
             guard.main()
     except BaseException as exc:
         error = repr(exc)
     results.append({"stdout": out.getvalue(), "error": error, "lists": len(listed), "built": sum(built),
-                    "limit": limit})
+                    "limit": limit, "cpu": time.process_time() - start})
 sys.stdin = sys.__stdin__
 print(json.dumps(results))
 `
 
 // batchResult is what batchProgram returns for one call: what main printed, the
 // error that it raised, how many times it listed a folder, how many characters
-// the paths have that it built, and the seconds that the call had at its start.
+// the paths have that it built, the seconds that the call had at its start, and
+// the seconds of a processor that it used.
 type batchResult struct {
 	Stdout string  `json:"stdout"`
 	Error  string  `json:"error"`
 	Lists  int     `json:"lists"`
 	Built  int     `json:"built"`
 	Limit  float64 `json:"limit"`
+	CPU    float64 `json:"cpu"`
 }
 
 // runBatch runs the guard script with each of inputs in one process and returns

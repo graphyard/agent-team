@@ -203,11 +203,13 @@ const (
 )
 
 // TestGuardReadsManyWords checks that a short repeated text and a long list of
-// options end in the time limit of the driver (see batchProgram): each of them
-// took longer than the limit when a rule read the rest again for each word.
+// options need less time of a processor than the guard of a team has: each of them
+// took longer when a rule read the rest again for each word. The time limit of the
+// tests is too long to see that, and the real time depends on the load.
 func TestGuardReadsManyWords(t *testing.T) {
 	t.Parallel()
 	f := newSecretFixture(t)
+	const most = 10
 	compared := testutil.CountCases(t, 7)
 	cases := []struct{ command, want string }{
 		{"./post 'x " + strings.Repeat("[:", 2_400) + "'", pass},
@@ -227,6 +229,9 @@ func TestGuardReadsManyWords(t *testing.T) {
 		got, err := result.decision()
 		if err != nil || got != cases[i].want {
 			t.Errorf("%.40s: decision = %q, %v, want %q", cases[i].command, got, err, cases[i].want)
+		}
+		if result.CPU >= most {
+			t.Errorf("%.40s: %.1f seconds of a processor, want less than %d", cases[i].command, result.CPU, most)
 		}
 	}
 }
