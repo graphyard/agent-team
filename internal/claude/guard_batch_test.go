@@ -118,10 +118,19 @@ func runBatch(t *testing.T, script string, inputs []string, extraEnv ...string) 
 var errGuardStopped = errors.New("the guard stopped")
 
 // decision returns the decision of the call of result, as decide does for a
-// process, or the error of the call.
+// process, or the error of the call. A call that is too slow for a team is an error.
 func (r batchResult) decision() (string, error) {
+	return r.decisionWithin(productLimit)
+}
+
+// decisionWithin is decision with a limit on the seconds of a processor.
+func (r batchResult) decisionWithin(limit float64) (string, error) {
 	if r.Error != "" {
 		return "", fmt.Errorf("%w with %s", errGuardStopped, r.Error)
+	}
+	err := inTime(r.CPU, limit)
+	if err != nil {
+		return "", err
 	}
 	return decisionOf([]byte(r.Stdout))
 }
@@ -129,7 +138,7 @@ func (r batchResult) decision() (string, error) {
 // fakeGuard is a guard script of a few lines for the tests of the driver. A
 // call says what to do in its field "what"; the "mark" calls leave a mark in
 // the record file, which the driver must drop before each call.
-const fakeGuard = `import json, os, sys
+const fakeGuard = `import json, os, sys, time
 TIME_LIMIT = 1
 MARK = os.path.join(os.path.dirname(__file__), "mark")
 DENY = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
@@ -168,7 +177,54 @@ def main():
     elif what == "hang":
         while True:
             pass
+    elif what == "work":
+        end = time.process_time() + 0.4
+        while time.process_time() < end:
+            pass
+    elif what == "wait":
+        time.sleep(0.4)
 `
+
+// TestSlowCalls checks that a call that uses too much time of a processor is an error,
+// in the batch run and in a run of one process, and that a call that only waits is not.
+// The fake calls work for a short time, so their limit is smaller than productLimit.
+func TestSlowCalls(t *testing.T) {
+	t.Parallel()
+	const small = 0.1
+	script := filepath.Join(t.TempDir(), "guard.py")
+	writeScript(t, script, []byte(fakeGuard))
+	results := runBatch(t, script, []string{`{"what": "work"}`, `{"what": "wait"}`})
+	batch := func(r batchResult, limit float64) error {
+		_, err := r.decisionWithin(limit)
+		return err
+	}
+	process := func(code string, limit float64) error {
+		_, err := hookOutputWithin(shellCommand(t, code, os.Getenv("PATH")), limit)
+		return err
+	}
+	const work = `python3 -I -c 'import time
+while time.process_time() < 0.4: pass'`
+	_, atLimit := batchResult{CPU: productLimit}.decision()
+	compared := testutil.CountCases(t, 7)
+	for _, c := range []struct {
+		name string
+		err  error
+		want error
+	}{
+		{"a batch call that works", batch(results[0], small), errSlow},
+		{"the same call with the limit of the product", batch(results[0], productLimit), nil},
+		{"a batch call that waits", batch(results[1], small), nil},
+		{"a decision at the limit of the product", atLimit, errSlow},
+		{"a process that works", process(work, small), errSlow},
+		{"the same process with the limit of the product", process(work, productLimit), nil},
+		{"a process that waits", process("sleep 0.4", small), nil},
+	} {
+		compared()
+		if !errors.Is(c.err, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, c.err, c.want)
+		}
+	}
+}
 
 // TestBatchDriver checks the driver of the batch run with a fake guard: the
 // decision of each call, and the error of each kind of call that fails, which

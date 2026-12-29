@@ -161,15 +161,14 @@ func TestExcusedNeedsLostVariable(t *testing.T) {
 type randomCount struct{ calls, passes, refused, runs, harm, limit int }
 
 // add counts the call form. It fails when the call passes although bash runs what
-// the guard refuses in plain words, and when the call stops the guard.
+// the guard refuses in plain words. A call that stopped the guard has no decision.
 func (c *randomCount) add(t *testing.T, form string, got *judged, recursive string) {
 	t.Helper()
 	c.calls++
 	if len(got.ran) > 0 {
 		c.runs++
 	}
-	if got.stopped != nil {
-		t.Errorf("%q: %v", form, got.stopped)
+	if got.decision == "" {
 		return
 	}
 	if got.decision != pass {

@@ -513,7 +513,7 @@ func TestGuardCdRecordTogether(t *testing.T) {
 		wg.Go(func() {
 			cmd := hookProcess(t, g.script)
 			cmd.Stdin = strings.NewReader(stdin)
-			out, err := cmd.Output()
+			out, err := hookOutputWithin(cmd, productLimit)
 			compared()
 			if err != nil || (want == pass) != (len(out) == 0) {
 				t.Errorf("hook %d: output %q, err %v, want %s", i, out, err, want)

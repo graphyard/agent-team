@@ -123,8 +123,8 @@ func TestTimeLimitOfHooks(t *testing.T) {
 	}
 	for name, script := range map[string][]byte{keyGuard: out.Guard, "send-message": out.Hook} {
 		limits := timeLimit.FindAllSubmatch(script, -1)
-		if len(limits) != 1 || string(limits[0][1]) != "10" {
-			t.Errorf("%s sets the time limits %q, want one of 10 seconds", name, limits)
+		if len(limits) != 1 || string(limits[0][1]) != strconv.Itoa(productLimit) {
+			t.Errorf("%s sets the time limits %q, want one of %d seconds", name, limits, productLimit)
 		}
 	}
 }
@@ -134,7 +134,6 @@ func TestTimeLimitOfHooks(t *testing.T) {
 // of the batch run says which limit it sets. A new helper needs a case here.
 func TestTimeLimitOfTests(t *testing.T) {
 	t.Parallel()
-	const product = 10
 	f := newGuardFixture(t)
 	guard := newGuardHook(t, f, memberDev)
 	compared := testutil.CountCases(t, 4)
@@ -156,14 +155,18 @@ func TestTimeLimitOfTests(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if seconds <= product {
-			t.Errorf("%s runs with a limit of %d seconds, want more than %d", name, seconds, product)
+		if seconds <= productLimit {
+			t.Errorf("%s runs with a limit of %d seconds, want more than %d", name, seconds, productLimit)
 		}
 		compared()
 	}
 	results := runBatch(t, guard.script, []string{hookInput(t, guardBash, f.worktree, commandInput(gitStatus))})
-	if len(results) != 1 || results[0].Limit <= product {
-		t.Errorf("the batch run gives %+v, want one call with more than %d seconds", results, product)
+	if len(results) != 1 || results[0].Limit <= productLimit {
+		t.Fatalf("the batch run gives %+v, want one call with more than %d seconds", results, productLimit)
+	}
+	_, err := results[0].decision()
+	if err != nil {
+		t.Error(err)
 	}
 }
 

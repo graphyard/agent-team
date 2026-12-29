@@ -125,12 +125,12 @@ func hookCommand(s messageSettings) string {
 }
 
 // runHook runs cmd with stdin and returns the hookSpecificOutput of its
-// decision. It fails t when the command exits with a status other than 0
-// or prints no PreToolUse decision.
+// decision. It fails t when the command exits with a status other than 0, is too
+// slow for a team, or prints no PreToolUse decision.
 func runHook(t *testing.T, cmd *exec.Cmd, stdin string) map[string]string {
 	t.Helper()
 	cmd.Stdin = strings.NewReader(stdin)
-	stdout, err := cmd.Output()
+	stdout, err := hookOutputWithin(cmd, productLimit)
 	if err != nil {
 		t.Fatalf("hook with input %q: %v", stdin, err)
 	}

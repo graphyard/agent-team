@@ -1088,8 +1088,8 @@ func TestGuardGitMessageDump(t *testing.T) {
 
 // TestGuardReadsNestedText checks a text of git in a text of git, with options
 // that the guard does not know. Each such option gives two readings, and the guard
-// must judge the text one time. Else 5 levels take longer than its time limit,
-// which fails the call.
+// must judge the text one time. Else 5 levels take longer than the guard of a team
+// has, which fails the call (see inTime).
 func TestGuardReadsNestedText(t *testing.T) {
 	t.Parallel()
 	guard := layoutGuard(t, t.TempDir(), memberSolo)

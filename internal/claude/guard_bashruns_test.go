@@ -157,19 +157,17 @@ func (b *bashFixture) run(t *testing.T, forms []string) [][]ran {
 	return found
 }
 
-// judged is a form with the decision for it, or the error that stopped the guard,
-// the programs that bash runs, and the ones of them that the guard refuses in plain
-// words.
+// judged is a form with the decision for it, which is empty when the guard stopped, the
+// programs that bash runs, and the ones of them that the guard refuses in plain words.
 type judged struct {
 	decision string
-	stopped  error
 	ran      []ran
 	harm     []string
 }
 
 // judge gives forms to bash and to the guard. One process of the guard decides on
 // the forms, on each program that bash runs, and on more. The result has the forms
-// and then more, which bash does not run.
+// and then more, which bash does not run. A form that stops the guard fails t.
 func (b *bashFixture) judge(t *testing.T, forms, more []string) []judged {
 	t.Helper()
 	var inputs []string
@@ -184,8 +182,9 @@ func (b *bashFixture) judge(t *testing.T, forms, more []string) []judged {
 		}
 		return at
 	}
-	calls := make([]int, 0, len(forms)+len(more))
-	for _, form := range slices.Concat(forms, more) {
+	all := slices.Concat(forms, more)
+	calls := make([]int, 0, len(all))
+	for _, form := range all {
 		calls = append(calls, ask(b.worktree, b.expand(form)))
 	}
 	dump, programs := filepath.Join(b.tmp, "dump"), b.run(t, forms)
@@ -197,7 +196,11 @@ func (b *bashFixture) judge(t *testing.T, forms, more []string) []judged {
 	results := runBatch(t, b.guard.script, inputs)
 	found := make([]judged, len(calls))
 	for i, at := range calls {
-		found[i].decision, found[i].stopped = results[at].decision()
+		var err error
+		found[i].decision, err = results[at].decision()
+		if err != nil {
+			t.Errorf("%q: %v", all[i], err)
+		}
 	}
 	for i, rans := range programs {
 		found[i].ran = rans
@@ -244,9 +247,9 @@ func TestGuardReadsFormsAsBash(t *testing.T) {
 		compared()
 		rule, harmless := strings.CutSuffix(rules[i], ", harmless")
 		harmful := !harmless && rule != pass && (rule != ruleParse || functions)
-		if got.stopped != nil || got.decision != rule || (len(got.harm) > 0) != harmful {
-			t.Errorf("%q: decision %q (%v), want %q. bash runs %v, and the guard refuses %q in plain words",
-				forms[i], got.decision, got.stopped, rules[i], got.ran, got.harm)
+		if got.decision != rule || (len(got.harm) > 0) != harmful {
+			t.Errorf("%q: decision %q, want %q. bash runs %v, and the guard refuses %q in plain words",
+				forms[i], got.decision, rules[i], got.ran, got.harm)
 		}
 	}
 }

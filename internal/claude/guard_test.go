@@ -249,10 +249,35 @@ func newGuardHook(t *testing.T, f *guardFixture, name string) guardHook {
 // timeLimit finds the line of a hook script that sets its time limit.
 var timeLimit = regexp.MustCompile(`(?m)^TIME_LIMIT = (\d+)$`)
 
-// testLimit is the time limit, in seconds, of the hook scripts that the tests run.
-// It is far above the limit of the product, so that a busy machine does not stop a
-// hook in a test of something else.
+// productLimit is the time limit, in seconds, of the hook scripts of a team.
+const productLimit = 10
+
+// testLimit is the time limit, in seconds, of the hook scripts that the tests run. It
+// is for the real time, which grows with the load of the machine, so it is far above
+// productLimit. The time of a processor keeps the limit of the product (see inTime).
 const testLimit = 120
+
+var errSlow = errors.New("the hook is too slow for a team")
+
+// inTime returns an error for a call of a hook that used seconds of a processor, when
+// that is limit or more. So a slow hook fails its test, and a busy machine does not.
+func inTime(seconds, limit float64) error {
+	if seconds >= limit {
+		return fmt.Errorf("%w: %.1f seconds of a processor, want less than %g", errSlow, seconds, limit)
+	}
+	return nil
+}
+
+// hookOutputWithin runs cmd, a run of a hook, and returns its output. A run with an exit
+// status other than 0, or with limit seconds of a processor or more, gives an error.
+func hookOutputWithin(cmd *exec.Cmd, limit float64) ([]byte, error) {
+	stdout, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("run the hook: %w", err)
+	}
+	used := cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()
+	return stdout, inTime(used.Seconds(), limit)
+}
 
 // withTimeLimit returns a copy of script with a time limit of the given seconds. A
 // copy in a test is the only place where a script has another limit.
@@ -337,7 +362,7 @@ func decide(t *testing.T, cmd *exec.Cmd, stdin string) string {
 	t.Helper()
 	var stderr bytes.Buffer
 	cmd.Stdin, cmd.Stderr = strings.NewReader(stdin), &stderr
-	stdout, err := cmd.Output()
+	stdout, err := hookOutputWithin(cmd, productLimit)
 	if err != nil {
 		t.Fatalf("hook with input %s: %v\n%s", stdin, err, stderr.String())
 	}
