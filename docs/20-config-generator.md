@@ -2588,7 +2588,9 @@ variable in the kinds of calls of this list, for each rule that reads a path or 
 test reads the list, runs each call, and is the contract. The list changes with the test only.
 Any other call with a variable can pass, for example with an option in the variable, with a
 path in a quoted text, or with a path that a program joins from two words. That is not a
-finding, at most a note "out of scope".
+finding, at most a note "out of scope". The owner decided the closed list on 2026-12-29: a
+general sentence with exceptions was wider than the guard again and again, and a test can run
+each line of a list.
 
 In each call, `C=<text>;` comes first, and the variable holds the whole word or a part of
 it. The text has only letters, digits, `_`, `.`, `/` and `-`. The call sets the variable one
