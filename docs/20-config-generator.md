@@ -2500,6 +2500,8 @@ starts with a command, next to a repository `../repo`):
   that names `.git` or a protected file.
 - `n=../../proj/repo/f; echo n; rm -f "/tmp/x/$n"`: a variable
   whose name is in the call one more time without `$`.
+- `o=--remove-files; tar -cf /tmp/x/a.tar $o ../repo/f`: an option in a variable. So is
+  `-delete` of `find`.
 - `(cd ../repo && true || cd /tmp/x/; rm -f f)`: the guard takes the last `cd` before
   the removal as its folder, also when that `cd` does not run or fails.
 - `(cd ../repo; cd /tmp/x/ | true; rm -f f)`: the same for a `cd` in a pipe.
@@ -2580,6 +2582,11 @@ Two rules say which text of a call names a path:
   - The variable is none that bash sets by itself, such as `_`, `PWD` and `REPLY`, and the
     call does not set `IFS`.
 
+  This is a promise only for a path and for the name of a changed variable. It holds for
+  the rules `secret-read`, `removal`, `destructive`, `git-config`, `hc` and `claude`, and for
+  the folder of a `cd` before a write of a protected file. It does not hold for an option:
+  `o=-r; grep $o x ~/.claude` passes.
+
   Each other form can count as any text. A rule that passes a word that it does not know
   can then let the call through. The lists "Not covered by" name kinds of these forms that
   are known, and not all.
@@ -2607,6 +2614,8 @@ line that starts with a command, and many forms more, with a made-up secret):
   set or change a variable than `p=<text>`.
 - `p=/proc/self/environ; echo p; cat "$p"`: a variable
   whose name is in the call one more time without `$`.
+- `o=-r; grep $o . ~/.claude`: an option in a variable. So is `-f<file>` of `grep`, and the
+  letters of `ps`, such as `e`.
 - `IFS=+; p=/dev/null+$HOME/.claude/.credentials.json; cat $p`: a value that is
   split at another character than a blank.
 - `a=(~/.claude/.credentials.json); cat "${a[0]}"`: a value in an array.
@@ -2776,10 +2785,11 @@ The other kinds can write each key and each hook:
   of `OTHER_TEXTS` whose script names the file or runs git.
 - `sed -n 'w ../repo/.git/config' f.cfg`: the same with `sed`.
 - `awk 'BEGIN { print "x" >"../repo/.git/config" }'`: the same with `awk`.
-- `read -r f <<< config; echo x >../repo/.git/$f`: a path that a variable or a
-  program builds. So is the folder of a `git init` that a variable names.
+- `read -r f <<< config; echo x >../repo/.git/$f`: a path from a variable
+  whose value the guard does not know, or from a program. So is such a folder of a `git init`.
 - `n=../repo/.git/config; echo n; echo x >"$n"`: a variable
   whose name is in the call one more time without `$`.
+- `o=--output=../repo/.git/config; git diff $o HEAD`: an option in a variable.
 - `Da=../repo/.git/config; echo x | tee $D{a,b}`: a brace behind the name of a
   variable (see the list of `secret-read`).
 - `echo a.b c | xargs git config`: words that another program prints.

@@ -850,7 +850,7 @@ func TestGuardRemovalNotCovered(t *testing.T) {
 	for i, form := range forms {
 		runs[i] = removalRun{form, place}
 	}
-	compared := testutil.CountCases(t, 14)
+	compared := testutil.CountCases(t, 15)
 	decisions := placeDecisions(t, runs, "proj/cwd")
 	for i, found := range effects(t, runs, "proj/cwd") {
 		compared()
