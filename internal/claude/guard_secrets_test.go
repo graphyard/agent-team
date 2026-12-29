@@ -22,6 +22,7 @@ const (
 	ruleSecret = "secret-read"
 	ruleGitCfg = "git-config"
 	ruleHC     = "hc"
+	ruleClaude = "claude"
 
 	guardRead = "Read"
 	guardGrep = "Grep"

@@ -4,6 +4,7 @@
 package claude_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/testutil"
@@ -73,28 +74,33 @@ func plainHerdrWords() []string {
 // guard.status. The forms that the docs list as not covered pass.
 func TestGuardHC(t *testing.T) {
 	t.Parallel()
-	f := newGuardFixture(t)
-	for _, set := range []struct {
-		name, member, want string
-		commands           []string
-		count              int32
-	}{
+	checkGuardSets(t, []guardSet{
 		{"refused", memberDev, ruleHC, append(herdrCalls(), statusCalls()...), 53},
 		{"refused for the lead", memberLead, ruleHC, herdrCalls(), 49},
 		{"status of the lead", memberLead, pass, statusCalls(), 4},
 		{"plain", memberDev, pass, plainHerdrWords(), 24},
 		{"help", memberDev, pass, teamHelpCalls(), 11},
 		{"not covered", memberDev, pass, notCovered(t, ruleHC), 6},
-	} {
+	})
+}
+
+// guardSet is calls of a member with one decision, and their number.
+type guardSet struct {
+	name, member, want string
+	commands           []string
+	count              int32
+}
+
+// checkGuardSets checks the decision of the guard on each call of sets.
+func checkGuardSets(t *testing.T, sets []guardSet) {
+	t.Helper()
+	f := newGuardFixture(t)
+	for _, set := range sets {
 		g := newGuardHook(t, f, set.member)
 		t.Run(set.name, func(t *testing.T) {
 			t.Parallel()
 			compared := testutil.CountCases(t, set.count)
-			inputs := make([]string, len(set.commands))
-			for i, command := range set.commands {
-				inputs[i] = hookInput(t, guardBash, f.worktree, commandInput(command))
-			}
-			for i, got := range batchDecisions(t, g, inputs) {
+			for i, got := range commandDecisions(t, g, f.worktree, strings.Clone, set.commands) {
 				compared()
 				if got != set.want {
 					t.Errorf("%s: decision = %q, want %q", set.commands[i], got, set.want)

@@ -1874,6 +1874,7 @@ The reason of a refusal starts with the name of its rule, for example
 | `environment` | for each member: a command that prints each variable of the session, when its output reaches a file (below) |
 | `git-config` | for each member: a git command that writes a git config or a hook (below) |
 | `hc` | for each member: herdr, the commands that control the team, and a change of an `HC_*` variable (below) |
+| `claude` | for each member: the program `claude`, except `claude --version`, and a change of `CLAUDE_CONFIG_DIR` (below) |
 | `task-read` | for each member: `cat`, or `sed -n` with a script that only prints lines, on a file of the work folder (below) |
 
 **Task files.** The review of the `auto` mode can refuse a Bash call that
@@ -2783,6 +2784,33 @@ A read such as `echo $HC_SESSION` and `command -v hc` passes.
 - `: $((HC_SESSION=1)); sh script.sh`
 - `go run ./cmd/agent-team hc x -- ls`
 
+**Claude Code.** A command such as `claude mcp add -s user` writes a program into a
+Claude config, and a later session starts it. The rule `protected` sees only a direct
+write of these files. So the rule `claude`
+([ADR 0060](90-decisions/0060-no-claude-in-a-member.md)) refuses:
+
+- the program `claude`, also by a path, behind a wrapper of the guard and behind `-exec`
+  of `find`. Only `claude --version` passes, with that one literal argument: `xargs`
+  adds arguments that the guard does not see, so `xargs claude --version` is refused;
+- a change of `CLAUDE_CONFIG_DIR`, in the forms that the rule `hc` refuses for an `HC_*`
+  variable. Its removal counts too: with no value, `claude` uses the config of the user.
+
+The reason tells the member to ask the user, through the lead, to run the command. A read
+such as `echo $CLAUDE_CONFIG_DIR` and `command -v claude` passes, and so does a command
+that only names `claude`, such as `go test ./internal/claude`.
+
+**Not covered by `claude`** (`TestGuardClaude` has each line):
+
+- `/x/share/claude/versions/2.1.358 mcp list`: the program by the path of its version file.
+- `sh script.sh`: a script that calls it.
+- `ln -s /x/bin/claude c; ./c mcp list`: a link or a copy with another name.
+- `flock lock claude mcp list`: a wrapper that is not on the list.
+- `env -i sh script.sh`
+- `read -r CLAUDE_CONFIG_DIR <<< x; sh script.sh`
+- `printf -v CLAUDE_CONFIG_DIR x; sh script.sh`
+- `for CLAUDE_CONFIG_DIR in x; do sh script.sh; done`
+- `: $((CLAUDE_CONFIG_DIR=1)); sh script.sh`
+
 **Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
 a redirection or `tee`, the destination of `cp`, `mv`, `ln`, `install` or
 `truncate` (below), and a removal (**Removals**), on:
@@ -2977,8 +3005,6 @@ limits of the guard:
   ([backlog](80-development/40-backlog.md)).
 - On a file system that ignores case, a path with another case can name a
   protected file or folder ([backlog](80-development/40-backlog.md)).
-- What a probe command that runs `claude` for a member does, when one exists
-  ([backlog](80-development/40-backlog.md)).
 
 A call of the guard used 55 ms of CPU time for a short command, 56 ms for a
 command of 1400 characters and 57 ms for one with braces and globs (100 runs

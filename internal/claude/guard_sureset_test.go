@@ -814,7 +814,7 @@ func TestGuardWordCountsOnlyAsCommand(t *testing.T) {
 			}
 		}
 	}
-	if refusing != 53 {
-		t.Errorf("%d of %d words make the guard refuse as a command, want 53", refusing, len(words))
+	if refusing != 54 {
+		t.Errorf("%d of %d words make the guard refuse as a command, want 54", refusing, len(words))
 	}
 }

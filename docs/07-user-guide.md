@@ -191,8 +191,8 @@ still write a file that the file tools cannot
 ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)).
 The guard also refuses a member that reads the environment of a process or
 a login file, writes the environment of the session into a file, writes a git
-config, or runs `hc`. It lets a member remove files only in the worktrees of its
-tasks, in its own folder in `outputs/` and in the temporary folders. The lead can
+config, or runs `hc` or `claude`. Only `claude --version` passes.
+It lets a member remove files only in the worktrees of its tasks, in its own folder in `outputs/` and in the temporary folders. The lead can
 also remove files in a task folder, but no worktree. Only the lead uses `gh`, to
 read and to open a pull request. A script that a member runs can still do each of
 these.

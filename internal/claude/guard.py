@@ -1859,6 +1859,31 @@ def check_hc(words, names):
                       "the lead for the state of the team")
 
 
+# Claude Code.
+
+def check_claude(words, names, wrappers):
+    """Refuse a change of the variable that names the config folder of claude, and
+    claude itself: it can write a program into a config that a later session
+    starts. Only claude --version passes. xargs adds arguments that are not in
+    words."""
+    if "CLAUDE_CONFIG_DIR" in names:
+        raise Refusal("claude", "do not change CLAUDE_CONFIG_DIR: it names the config of this session")
+    if not words or name_of(words[0]) != "claude":
+        return
+    version = len(words) == 2 and words[1].value == "--version" and not words[1].built
+    if not version or "xargs" in wrappers:
+        raise Refusal("claude", "no member runs claude, except `claude --version`: it can change the config of the user "
+                      "and of the session. Ask the user, through the lead, to run it")
+
+
+def check_session(before, words, wrappers):
+    """Apply the rules hc and claude to a command and to the words before it (see
+    changed_names)."""
+    names = changed_names(before, words)
+    check_hc(words, names)
+    check_claude(words, names, wrappers)
+
+
 # The record of the last lone cd of the member.
 
 def record_path():
@@ -2797,7 +2822,7 @@ class Call:
                 raise secret_refusal()
             for words, wrappers in self.readings[id(command)]:
                 wrapper = command.words[:len(command.words) - len(words)]
-                check_hc(words, changed_names(command.assigned + wrapper, words))
+                check_session(command.assigned + wrapper, words, wrappers)
                 if wrapper:
                     # The word after an option can be its value, also when a reading takes it as the program.
                     check_secret_words(wrapper + words[:1], self.folders(command))
@@ -2945,7 +2970,7 @@ class Call:
                     if removes and not safe:
                         raise destructive_refusal("find")
                     takes = takes or bool(words) and any(True for _ in removed_words(name_of(words[0]), words[1:]))
-                    check_hc(words, changed_names(rest[at + 1:end - len(words)], words))
+                    check_session(rest[at + 1:end - len(words)], words, wrappers)
                     writes = writes or bool(words) and name_of(words[0]) not in ONLY_READ
                     self.program(command, words, wrappers, in_find=True)
                 at = end

@@ -42,7 +42,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0041 | Three built-in plugins are on for each member | [ADR 0041](0041-built-in-plugins-that-stay-on.md) | Accepted |
 | 0042 | Short improve steps and planned lessons | [ADR 0042](0042-short-improve-steps.md) | Accepted; amended by [ADR 0045](0045-governance-of-lessons-and-backlog.md), [ADR 0046](0046-rules-of-a-task.md) |
 | 0043 | A name finds a file only by its exact name | [ADR 0043](0043-exact-file-names.md) | Accepted; amended by [ADR 0051](0051-recorded-design-reasons.md) |
-| 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0053](0053-start-and-stop.md), [ADR 0055](0055-own-places-and-shared-git-state.md) |
+| 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0053](0053-start-and-stop.md), [ADR 0055](0055-own-places-and-shared-git-state.md), [ADR 0060](0060-no-claude-in-a-member.md) |
 | 0045 | Governance of lessons and backlog | [ADR 0045](0045-governance-of-lessons-and-backlog.md) | Accepted; amended by [ADR 0046](0046-rules-of-a-task.md) |
 | 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0047 | The subfolders of a task folder | [ADR 0047](0047-subfolders-of-a-task-folder.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0051](0051-recorded-design-reasons.md), [ADR 0052](0052-task-cleanup-command.md) |
@@ -51,10 +51,11 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0050 | The files of the lead and the design of a task | [ADR 0050](0050-lead-files-and-task-design.md) | Accepted |
 | 0051 | A recorded reason for each design choice | [ADR 0051](0051-recorded-design-reasons.md) | Accepted |
 | 0052 | One command archives and removes a finished task | [ADR 0052](0052-task-cleanup-command.md) | Accepted |
-| 0053 | Start and stop a team with agent-team | [ADR 0053](0053-start-and-stop.md) | Accepted; amended by [ADR 0054](0054-help-and-first-steps.md), [ADR 0055](0055-own-places-and-shared-git-state.md), [ADR 0056](0056-ready-accepts-a-message.md), [ADR 0057](0057-start-lists-the-sessions.md) |
+| 0053 | Start and stop a team with agent-team | [ADR 0053](0053-start-and-stop.md) | Accepted; amended by [ADR 0054](0054-help-and-first-steps.md), [ADR 0055](0055-own-places-and-shared-git-state.md), [ADR 0056](0056-ready-accepts-a-message.md), [ADR 0057](0057-start-lists-the-sessions.md), [ADR 0060](0060-no-claude-in-a-member.md) |
 | 0054 | Help, a first step and the next step on the command line | [ADR 0054](0054-help-and-first-steps.md) | Accepted |
 | 0055 | A member removes files only in its own places | [ADR 0055](0055-own-places-and-shared-git-state.md) | Accepted |
 | 0056 | A member is ready when it accepts a message | [ADR 0056](0056-ready-accepts-a-message.md) | Accepted |
 | 0057 | `start` with no session folder lists the sessions | [ADR 0057](0057-start-lists-the-sessions.md) | Accepted |
 | 0058 | Stricter project files | [ADR 0058](0058-stricter-project-files.md) | Accepted |
 | 0059 | CI always runs the tests | [ADR 0059](0059-ci-always-runs-the-tests.md) | Accepted |
+| 0060 | No member runs claude, and start checks the config of a session | [ADR 0060](0060-no-claude-in-a-member.md) | Accepted |

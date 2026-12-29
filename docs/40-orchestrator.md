@@ -1120,6 +1120,7 @@ owner decision S2a1-W, and the note, a dated record, still says S2b.
 
 | ADR | Decision | Step | Changes |
 |---|---|---|---|
+| [0060](90-decisions/0060-no-claude-in-a-member.md) | A rule of the guard for `claude`; the check of the Claude config of a session. | S2a1 | amends [ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md) and [ADR 0053](90-decisions/0053-start-and-stop.md) |
 | [0057](90-decisions/0057-start-lists-the-sessions.md) | `start` with no session folder lists the sessions. | S2a1 | amends [ADR 0053](90-decisions/0053-start-and-stop.md) |
 | [0056](90-decisions/0056-ready-accepts-a-message.md) | A member is ready when it accepts a message; reduced motion in the settings of each member. | S2a1 | amends [ADR 0053](90-decisions/0053-start-and-stop.md) |
 | [0055](90-decisions/0055-own-places-and-shared-git-state.md) | Rules of the guard for removals, the session environment, what git worktrees share, and `gh`. | S2a1 | amends [ADR 0044](90-decisions/0044-guard-hook-and-member-boundary.md) and [ADR 0053](90-decisions/0053-start-and-stop.md) |

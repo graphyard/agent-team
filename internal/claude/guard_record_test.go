@@ -400,6 +400,9 @@ lead | git myalias | Write an alias out in full, and ask the user for another co
 lead | git reset --hard | is not a worktree of a task with a brief for you. Ask the user
 developer | gh pr list | Ask the lead for what you need from GitHub
 lead | gh pr merge 5 | Ask the user to run another command
+developer | claude mcp list | Ask the user, through the lead, to run it
+lead | claude mcp list | Ask the user, through the lead, to run it
+developer | unset CLAUDE_CONFIG_DIR | do not change CLAUDE_CONFIG_DIR
 `
 
 // TestGuardReasons checks that the reason of a refusal says what to do
@@ -409,7 +412,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "{above}", filepath.Dir(f.work), "~", "`").Replace
-	compared := testutil.CountCases(t, 57)
+	compared := testutil.CountCases(t, 60)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))
