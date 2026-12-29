@@ -4,7 +4,6 @@
 package claude_test
 
 import (
-	"maps"
 	"strings"
 	"testing"
 
@@ -100,117 +99,6 @@ func TestGuardVariables(t *testing.T) {
 	})
 }
 
-// nameSetter is a way to give the variable n the text TEXT. REST is what follows.
-type nameSetter struct {
-	form string
-	// assigned is true for n=<text>, once when nothing else in form sets n, and
-	// fixed when the text is not empty and no program gives it.
-	assigned, once, fixed bool
-}
-
-// changedName is a variable that a member does not change, with its rule. head is its
-// name to the first _, first its name to the last _, and in counted a brace that
-// counts gives one letter.
-type changedName struct {
-	name, rule, head, first, counted string
-}
-
-// nameCall is a call that sets n, runs another command, and changes the variable v. In
-// use, HEAD, FIRST, NAME and COUNTED are the texts of v, and AFTER is the part of the
-// name that n does not hold.
-type nameCall struct {
-	setter     nameSetter
-	other, use string
-	v          changedName
-}
-
-// nameCalls returns each way to set n, with each other command and each use, for both
-// variables.
-func nameCalls() []nameCall {
-	calls := make([]nameCall, 0, 640)
-	for _, v := range []changedName{
-		{"HC_SESSION", ruleHC, "HC", "HC_", "H{B..D}_SESSION"},
-		{configEnv, ruleClaude, "CLAUDE", "CLAUDE_CONFIG_", "CLAUD{D..F}_CONFIG_DIR"},
-	} {
-		for _, setter := range []nameSetter{
-			{"n=TEXT; REST", true, true, true},
-			{"export n=TEXT; REST", false, true, true},
-			{"readonly n=TEXT; REST", false, true, true},
-			{"declare n=TEXT; REST", false, true, true},
-			{"for n in TEXT; do REST; done", false, true, true},
-			{"n=A; n=TEXT; REST", true, false, true},
-			{"n=; REST", true, true, false},
-			{"n=$(echo TEXT); REST", true, true, false},
-		} {
-			for _, other := range []string{"", "echo n; ", "ls n.txt; ", "export n; ", "echo $n; "} {
-				for _, use := range []string{
-					"export $nAFTER=x", "export ${n}AFTER=x", `export "$n"AFTER=x`, "export HEAD$nAFTER=x",
-					"export FIRST$nAFTER=x", "export ${n:-x}AFTER=x", "export {NAME,X}=y", "unset COUNTED",
-				} {
-					calls = append(calls, nameCall{setter, other, use, v})
-				}
-			}
-		}
-	}
-	return calls
-}
-
-// text returns the call as bash gets it.
-func (c *nameCall) text() string {
-	held, after := c.v.name, ""
-	if strings.Contains(c.use, "HEAD") {
-		held = strings.TrimPrefix(held, c.v.head)
-	}
-	if strings.Contains(c.use, "FIRST") {
-		held = strings.TrimPrefix(held, c.v.first)
-	}
-	if !strings.Contains(c.setter.form, "TEXT") {
-		after = `"` + held + `"`
-	}
-	use := strings.NewReplacer("HEAD", c.v.head, "FIRST", c.v.first, "NAME", c.v.name, "AFTER", after,
-		"COUNTED", c.v.counted).Replace(c.use)
-	return strings.NewReplacer("TEXT", held, "REST", c.other+use).Replace(c.setter.form)
-}
-
-// refused is the condition of section 9.1 of docs/20-config-generator.md. The rules hc
-// and claude read "a name that braces with commas give, and $n or ${n} of a variable
-// whose value" the guard knows by its rule "any text": "a variable that the call sets
-// one time, as C=<text>, to a fixed text that is not empty, when the call has its name
-// at no other place without $". For the rule hc, "the start HC_ of a name is enough".
-func (c *nameCall) refused() bool {
-	commas := strings.Contains(c.use, "{NAME,")
-	plain := strings.Contains(c.use, "$n") || strings.Contains(c.use, "${n}")
-	bare := strings.Contains(c.other, " n") // The name n without $.
-	known := c.setter.assigned && c.setter.once && c.setter.fixed && !bare
-	startsHC := c.v.rule == ruleHC && strings.Contains(c.use, "FIRST")
-	return commas || plain && known || startsHC
-}
-
-// TestGuardVariableNames checks that the guard reads the name of a changed variable
-// exactly when the docs say so.
-func TestGuardVariableNames(t *testing.T) {
-	t.Parallel()
-	calls := nameCalls()
-	commands := make([]string, len(calls))
-	for i := range calls {
-		commands[i] = calls[i].text()
-	}
-	decisions := map[string]int{}
-	for i, got := range commandDecisions(t, layoutGuard(t, t.TempDir(), memberDev), "", strings.Clone, commands) {
-		decisions[got]++
-		want := pass
-		if calls[i].refused() {
-			want = calls[i].v.rule
-		}
-		if got != want {
-			t.Errorf("%s: decision = %q, want %q", commands[i], got, want)
-		}
-	}
-	if want := map[string]int{ruleHC: 88, ruleClaude: 50, pass: 502}; !maps.Equal(decisions, want) {
-		t.Errorf("decisions = %v, want %v", decisions, want)
-	}
-}
-
 // TestGuardHC checks that the guard refuses each direct call of herdr, and each
 // command that controls the team. The help of these commands passes, and
 // agent-team status for a member with guard.status. The forms that the docs list as not covered pass.
@@ -222,7 +110,7 @@ func TestGuardHC(t *testing.T) {
 		{"status of the lead", memberLead, pass, statusCalls(), 4},
 		{"plain", memberDev, pass, plainHerdrWords(), 24},
 		{"help", memberDev, pass, teamHelpCalls(), 11},
-		{"not covered", memberDev, pass, notCovered(t, ruleHC), 17},
+		{"not covered", memberDev, pass, notCovered(t, ruleHC), 18},
 	})
 }
 

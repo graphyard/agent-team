@@ -1830,8 +1830,8 @@ improve step, not a new idea of a review. The list does not limit two rules:
 `secret-read`, and `git-config` with its part of `protected` (rule B), read the
 words of each program, because one write of a git config, or one read of a
 login, is enough for harm. For these two, a form that passes is a finding only
-when it breaks a written rule (S1 and S2, and A to C, below). Each other form is
-of a kind that their lists "Not covered by" name. The guard also reads the keywords
+when it breaks a written rule (S1 and S2, and A to C, below). Their lists
+"Not covered by" name kinds of the other forms that are known, and not all. The guard also reads the keywords
 `time` and `coproc`, and `-exec`, `-execdir`, `-ok` and `-okdir` of `find`
 (below). They are not on the list, so a form of them that passes is not a
 defect.
@@ -2459,8 +2459,8 @@ The first row that fits decides:
 
 A protected file, or a folder that holds one, is refused as `protected`.
 
-The guard knows the value of a variable by rule S2 (below), also when the value
-has a blank. A path that it cannot know is refused, also the arguments of `xargs`,
+The guard knows the value of a variable as rule S2 (below) says. A path that it
+cannot know is refused, also the arguments of `xargs`,
 a path after `cd "$D"`, and a list of names from a file or the input (`tar -T`,
 `zip -@`). Three forms pass:
 
@@ -2565,21 +2565,38 @@ Two rules say which text of a call names a path:
   with no `cd`. A text of more than 4096 characters is no path, because
   the system opens none.
 - **S2, any text.** A glob, an escape or an expansion that the guard does not
-  read as bash does counts as any text. The guard expands braces with commas, reads the
-  escapes of `$'...'`, and knows the value of `HOME`, `CLAUDE_CONFIG_DIR` and
-  `AGENT_TEAM_USER_CLAUDE_DIR`, and of a variable that the call sets one time, as `C=<text>`, to
-  a fixed text that is not empty (`C=/repo; grep -r x $C/.claude`), when the call has its name at no other place
-  without `$`. When the value has a blank and
-  the variable is outside quotes, bash makes more than one word of it. The guard
-  does the same before any rule reads the command, so no rule splits a value on its
-  own (`TestGuardSplitsValuesAsBash`). It splits only at a blank and does not read
-  `IFS`. The first word of a command
-  stays whole, because a program name from a variable is refused. For
-  `${x:-<text>}` and the like, `secret-read` and `removal` read the text too, and
-  each part of it. So `/proc/$p/environ`, `"$D/.credentials.json"` and
+  read as bash does counts as any text. The guard expands braces with commas, and reads the
+  escapes of `$'...'`. It takes the values of `HOME`, `CLAUDE_CONFIG_DIR` and
+  `AGENT_TEAM_USER_CLAUDE_DIR` from its own environment, and not from the call. It knows
+  the value of another variable in one simple form, as in `C=/repo; grep -r x $C/.claude`
+  (`TestGuardVariableNames`):
+
+  - The call sets the variable one time, as `C=<text>`, and with no builtin such as `export`.
+    The text is not empty, and has only the letters `a` to `z` and `A` to `Z`, digits, `_`,
+    `.`, `/` and `-`.
+  - Each other place with the name of the variable is `$C` or `${C}`. A place in a quoted
+    text, in a comment, in an escape or in the text of the variable counts too: the `n` of
+    `\n` is the name `n`.
+  - The variable is none that bash sets by itself, such as `_`, `PWD` and `REPLY`, and the
+    call does not set `IFS`.
+
+  Each other form can count as any text. A rule that passes a word that it does not know
+  can then let the call through. The lists "Not covered by" name kinds of these forms that
+  are known, and not all.
+
+  Any text can name a secret. So `/proc/$p/environ`, `"$D/.credentials.json"` and
   `~/.claude/.[^x]redentials.json` are refused. In a folder that the guard
   knows, it looks which files the pattern can name: `jq ".$key" package.json`
   passes in a folder with no login file.
+
+  Today the guard also reads these forms, which the rule does not promise. When the value
+  has a blank and the variable is outside quotes, bash makes more than one word of it. The
+  guard does the same before any rule reads the command, so no rule splits a value on its
+  own (`TestGuardSplitsValuesAsBash`). It splits only at a blank and does not read `IFS`.
+  The first word of a command stays whole, because a program name from
+  a variable is refused. For `${x:-<text>}` and the like, the guard reads the text too, and
+  `secret-read` and `removal` read each part of it. For the result of `mktemp`, see
+  **Removals**.
 
 `TestGuardSecretFormsAgreeWithBash` makes its forms from these two rules.
 
@@ -2785,20 +2802,19 @@ another member. The rule `hc` refuses:
   `agent-team help <command>`. The other forms of [the help](#10-commands) are
   refused: `-help`, and a flag after an argument, as in `agent-team stop x --help`;
 - a change of an `HC_*` variable: an assignment, `export`, `declare`, `typeset`,
-  `readonly`, `local` and `unset`, and `env` with an assignment or `-u`. The guard also
-  reads a name that braces with commas give, and `$n` or `${n}` of a variable whose value it
-  knows by rule S2 of [the reads of secrets](#the-guard-and-the-member-boundary)
-  (`TestGuardVariableNames`). The start `HC_` of a name is enough: `export HC_$n=x` is
-  refused for each `n`. Without `HC_SESSION`, a script of the member would reach the default core of the user.
+  `readonly`, `local` and `unset`, and `env` with an assignment or `-u`. The guard
+  reads the name by rule S2 of [the reads of secrets](#the-guard-and-the-member-boundary).
+  The start `HC_` of a name is enough: `export HC_$n=x` is refused for each `n`. Without
+  `HC_SESSION`, a script of the member would reach the default core of the user.
 
 A read such as `echo $HC_SESSION`, `printenv HC_SESSION` and `command -v hc` passes.
 `declare -p` and `unset -f` with the variable count as a change too, although they change
 nothing: a rule that reads the options of each of these commands is one more place for a
 mistake, and `echo` and `printenv` do the same job.
 
-**Not covered by `hc`** (`TestGuardHC` has each line). The lines are the kinds that are
-known, and other forms can pass too. The rule stops a mistake and is no boundary, so the
-list does not have to be complete:
+**Not covered by `hc`** (`TestGuardHC` has each line). The lines name kinds that are
+known, and not all. The rule stops a mistake and is no boundary, so the list does not
+have to be complete:
 
 - `env -i sh script.sh`
 - `read -r HC_SESSION <<< x; sh script.sh`
@@ -2817,6 +2833,8 @@ list does not have to be complete:
 - `n=HC_SESSION; echo n; export $n=x`: a variable whose name is in the call one more time without `$`.
 - `n=HC_SESSION; export ${n:-x}=x`: another expansion than `$n` and `${n}`.
 - `unset H{B..D}_SESSION`: a brace that counts.
+- `Da=HC_SESSION; unset $D{a,b}`: a brace behind the name of a variable (see the
+  list of `secret-read`).
 
 **Claude Code.** A command such as `claude mcp add -s user` writes a program into a
 Claude config, and a later session starts it. The rule `protected` sees only a direct
@@ -2834,8 +2852,8 @@ The reason tells the member to ask the user, through the lead, to run the comman
 such as `echo $CLAUDE_CONFIG_DIR`, `printenv CLAUDE_CONFIG_DIR` and `command -v claude` passes, and so does a command
 that only names `claude`, such as `go test ./internal/claude`.
 
-**Not covered by `claude`** (`TestGuardClaude` has each line). As for `hc`, the lines are
-the kinds that are known, and other forms can pass too:
+**Not covered by `claude`** (`TestGuardClaude` has each line). As for `hc`, the lines name
+kinds that are known, and not all:
 
 - `/x/share/claude/versions/2.1.358 mcp list`: the program by the path of its version file.
 - `sh script.sh`: a script that calls it.
@@ -2857,6 +2875,8 @@ the kinds that are known, and other forms can pass too:
 - `n=CLAUDE_CONFIG_DIR; echo n; export $n=x`: a variable whose name is in the call one more time without `$`.
 - `n=CLAUDE_CONFIG_DIR; export ${n:-x}=x`: another expansion than `$n` and `${n}`.
 - `unset CLAUDE_CONFIG_DI{Q..S}`: a brace that counts.
+- `Da=CLAUDE_CONFIG_DIR; unset $D{a,b}`: a brace behind the name of a variable (see the
+  list of `secret-read`).
 
 **Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
 a redirection or `tee`, the destination of `cp`, `mv`, `ln`, `install` or
