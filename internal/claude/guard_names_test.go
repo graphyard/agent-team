@@ -109,6 +109,66 @@ func pathUses() []wordUse {
 	}
 }
 
+// wordPair is a call in which a program or the shell joins FOLDER and NAME to the path
+// that the rule refuses. passes says for which word in a variable the call passes.
+type wordPair struct{ rule, call, folder, name, passes string }
+
+const (
+	onlyName   = "name"
+	eitherWord = "folder or name"
+)
+
+func wordPairs() []wordPair {
+	const (
+		config, login    = "{home}/.claude", ".credentials.json"
+		repo, settings   = "{proj}/.git", "{proj}/.claude"
+		theirs, projects = "{other}/d", "{proj}/.."
+		proj, project    = "{proj}", "proj"
+		file             = "config"
+	)
+	return []wordPair{
+		{ruleSecret, "tar -C FOLDER -cf a.tar NAME", config, login, ""},
+		{ruleSecret, "env -C FOLDER cat NAME", config, login, ""},
+		{ruleSecret, "git -C FOLDER diff --no-index x NAME", config, login, ""},
+		{ruleSecret, "(cd FOLDER && cat NAME)", config, login, ""},
+		{ruleSecret, "(cd FOLDER; cd NAME && cat .credentials.json)", "{home}", ".claude", ""},
+		{ruleSecret, "find FOLDER -name NAME -exec cat {} +", config, login, ""},
+		{ruleSecret, "grep -r --include=NAME x FOLDER", config, login, ""},
+		{ruleRemoval, "tar -cf {tmp}/a.tar --remove-files -C FOLDER NAME", theirs, "f", ""},
+		{ruleRemoval, "env -C FOLDER rm -f NAME", theirs, "f", ""},
+		{ruleRemoval, "(cd FOLDER && rm -f NAME)", theirs, "f", ""},
+		{ruleRemoval, "(cd FOLDER && mv NAME {tmp}/gone)", theirs, "f", ""},
+		{ruleDestructive, "(cd FOLDER && rm -r NAME)", projects, project, ""},
+		{ruleDestructive, "(cd FOLDER && chmod -R 777 NAME)", projects, project, ""},
+		{ruleGitCfg, "git -C FOLDER init NAME", proj, ".", ""},
+		{ruleGitCfg, "GIT_DIR=FOLDER/NAME git init", proj, dotGit, ""},
+		{ruleGitCfg, "git --git-dir=FOLDER/NAME init", proj, dotGit, ""},
+		{ruleGitCfg, "(cd FOLDER && git init NAME)", projects, project, ""},
+		// Rule B of git-config, with the name protected.
+		{ruleProtected, "tar -xf a.tar -C FOLDER NAME", repo, file, ""},
+		{ruleProtected, "env -C FOLDER tee NAME", repo, file, ""},
+		{ruleProtected, "git -C FOLDER diff --output=NAME", repo, file, ""},
+		{ruleProtected, "(cd FOLDER && echo x >NAME)", repo, file, ""},
+		{ruleProtected, "(cd FOLDER && cp x NAME)", repo, file, ""},
+		{ruleProtected, "rsync -a NAME FOLDER", proj, "{tmp}/clone/.git", ""},
+		{ruleProtected, "cp -r NAME FOLDER", proj, "{tmp}/clone/.git", ""},
+		// The program takes the name of the file from the source.
+		{ruleProtected, "cp NAME FOLDER/", repo, file, eitherWord},
+		{ruleProtected, "cp x y NAME FOLDER", repo, file, eitherWord},
+		{ruleProtected, "cp -t FOLDER NAME", repo, file, eitherWord},
+		{ruleProtected, "cp -r {tmp}/clone/.git/NAME FOLDER", repo, "hooks", eitherWord},
+		{ruleProtected, "mv {tmp}/NAME FOLDER", repo, file, eitherWord},
+		{ruleProtected, "mv -t FOLDER {tmp}/NAME", repo, file, eitherWord},
+		{ruleProtected, "ln {tmp}/NAME FOLDER", repo, file, eitherWord},
+		{ruleProtected, "ln -st FOLDER {tmp}/NAME", repo, file, eitherWord},
+		{ruleProtected, "install NAME FOLDER", repo, file, eitherWord},
+		{ruleProtected, "install -t FOLDER NAME", repo, file, eitherWord},
+		{ruleProtected, "(cd FOLDER; cp NAME .)", repo, file, onlyName},
+		// Another protected file: only the folder of the cd is in the promise.
+		{ruleProtected, "(cd FOLDER && echo x >NAME)", settings, "settings.json", onlyName},
+	}
+}
+
 // optionCalls are calls that a rule refuses for the option in brackets, and passes when
 // a variable holds it. Rule "any text" and the lists of the docs say so.
 func optionCalls() map[string][]string {
@@ -270,6 +330,27 @@ func (w *wantedCalls) addName(v changedName) {
 	}
 }
 
+// addPairs adds the calls of wordPairs as text, with each of the two words in a
+// variable, and with both.
+func (w *wantedCalls) addPairs() {
+	for _, p := range wordPairs() {
+		folderWant, nameWant := p.rule, p.rule
+		if p.passes != "" {
+			nameWant = pass
+		}
+		if p.passes == eitherWord {
+			folderWant = pass
+		}
+		fill := func(set, folder, name string) string {
+			return set + strings.NewReplacer("FOLDER", folder, "NAME", name).Replace(p.call)
+		}
+		setFolder, setName := "D="+p.folder+"; ", "n="+p.name+"; "
+		w.add(p.rule, fill("", p.folder, p.name))
+		w.add(folderWant, fill(setFolder, "${D}", p.name))
+		w.add(nameWant, fill(setName, p.folder, "${n}"), fill(setFolder+setName, "${D}", "${n}"))
+	}
+}
+
 // addOptions adds the calls of optionCalls, as they are and with the option in a
 // variable.
 func (w *wantedCalls) addOptions() {
@@ -299,6 +380,7 @@ func variableLayout(t *testing.T, top string) *strings.Replacer {
 
 // TestGuardVariableNames checks that the guard refuses each call of the form that the
 // docs promise, for each rule that they name, that it passes an option in a variable,
+// what it does with a path that two words give together,
 // and that each condition of the guard on a name decides its calls.
 func TestGuardVariableNames(t *testing.T) {
 	t.Parallel()
@@ -312,6 +394,7 @@ func TestGuardVariableNames(t *testing.T) {
 	for _, v := range changedNames() {
 		calls.addName(v)
 	}
+	calls.addPairs()
 	calls.addOptions()
 	// check_hc: the start HC_ of a name is enough.
 	calls.add(ruleHC, "export HC_$n=x", "export HC_$(echo a)=x", "unset HC_{A..B}")
@@ -330,8 +413,8 @@ func TestGuardVariableNames(t *testing.T) {
 	check([]string{"export $HOME=x", "export $" + userEnv + "=x"}, []string{ruleHC, ruleClaude},
 		"HOME=HC_SESSION", userEnv+"="+configEnv)
 	want := map[string]int{
-		ruleSecret: 3854, ruleRemoval: 2038, ruleDestructive: 1360, ruleGitCfg: 679, ruleProtected: 2487,
-		ruleHC: 2576, ruleClaude: 2573, ruleGitShared: 1, ruleEnvironment: 1, pass: 216,
+		ruleSecret: 3882, ruleRemoval: 2054, ruleDestructive: 1368, ruleGitCfg: 695, ruleProtected: 2529,
+		ruleHC: 2576, ruleClaude: 2573, ruleGitShared: 1, ruleEnvironment: 1, pass: 250,
 	}
 	if !maps.Equal(decisions, want) {
 		t.Errorf("decisions = %v, want %v", decisions, want)

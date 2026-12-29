@@ -2587,6 +2587,11 @@ Two rules say which text of a call names a path:
   the folder of a `cd` before a write of a protected file. It does not hold for an option:
   `o=-r; grep $o x ~/.claude` passes.
 
+  It holds only when one word of the call, with its variable, gives the path that the rule
+  refuses. The folder of a `cd` is an exception: such a word can start in it, and the folder
+  itself can come from a variable. The promise does not hold when a program joins two words
+  to a path: `D=../repo/.git; cp config $D/` passes, and `cp config ../repo/.git/` is refused.
+
   Each other form can count as any text. A rule that passes a word that it does not know
   can then let the call through. The lists "Not covered by" name kinds of these forms that
   are known, and not all.
@@ -2791,6 +2796,9 @@ The other kinds can write each key and each hook:
 - `n=../repo/.git/config; echo n; echo x >"$n"`: a variable
   whose name is in the call one more time without `$`.
 - `o=--output=../repo/.git/config; git diff $o HEAD`: an option in a variable.
+- `cp f.cfg config; D=../repo/.git; cp config $D/`: a path that a program joins from two
+  words, with a variable in one of them. So is `n=config; cp $n ../repo/.git/`, and the
+  same with `mv`, `ln` and `install`.
 - `Da=../repo/.git/config; echo x | tee $D{a,b}`: a brace behind the name of a
   variable (see the list of `secret-read`).
 - `echo a.b c | xargs git config`: words that another program prints.
