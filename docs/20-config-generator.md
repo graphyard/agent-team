@@ -2474,8 +2474,9 @@ A protected file, or a folder that holds one, is refused as `protected`.
 
 For a path from a variable, see "Calls with a variable" (below). A path that the guard
 cannot know is refused, also the arguments of `xargs`,
-a path after `cd "$D"`, and a list of names from a file or the input (`tar -T`,
-`zip -@`) (`TestGuardRemovalOfBuiltPath`). Three forms pass:
+a path after `cd "$D"`, and a list of names from a file, as in `tar --files-from`
+(`TestGuardRemovalOfBuiltPath`). So is a list of names from the input, as in `zip -@`
+(`TestGuardRemovalFormsAgreeWithBash`). Three forms pass:
 
 - `rm -f "/tmp/x/$f"`: only the part after a start in an own place is unknown, and no
   `..` follows.
