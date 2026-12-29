@@ -286,8 +286,9 @@ func readConfig(file string) (map[string]json.RawMessage, error) {
 }
 
 // readKeys returns the keys of a file of the Claude config folder, with their
-// exact case, as Claude Code reads them: encoding/json takes keys that differ
-// only in case as one field of a struct. The file must be a regular file with a
+// exact case: encoding/json takes keys that differ only in case as one field of a
+// struct. Claude Code is expected to read the exact case too, but no run checked it
+// (docs/40-orchestrator.md, section 5.2). The file must be a regular file with a
 // JSON object.
 func readKeys(file string) (map[string]json.RawMessage, error) {
 	info, err := os.Lstat(file)

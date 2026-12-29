@@ -293,7 +293,8 @@ lines, and exits 0. When `hc` does not accept the stop, `stop` exits 1
    that is not the core of this session.
 
    `start` refuses these Claude configs of the session
-   ([ADR 0060](90-decisions/0060-no-claude-in-a-member.md)). It reads the keys with their exact case, as Claude Code does:
+   ([ADR 0060](90-decisions/0060-no-claude-in-a-member.md)). It reads the keys with their exact case, and
+   takes the last one of two equal keys. Claude Code is expected to do the same, but no run checked it:
 
    - a `.claude.json` or a `settings.json` that is no regular file with a JSON object, or that it cannot read;
    - a `.claude.json` that does not trust each of the `trust_paths`;

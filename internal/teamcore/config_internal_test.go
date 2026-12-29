@@ -107,7 +107,7 @@ func TestStartRefusesServer(t *testing.T) {
 			config: onboarded + `{"{root}": {"hasTrustDialogAccepted": true, "mcpServers": ` + server + `}}}`,
 			want:   ` has projects["{root}"].mcpServers, `,
 		},
-		// Claude Code reads a key with its exact case, and the last one of two equal keys.
+		// The check reads a key with its exact case, and the last one of two equal keys.
 		"empty key of another case behind": {
 			config: withKeys(`"mcpServers": ` + server + `, "mcpservers": {}`), want: has,
 		},
