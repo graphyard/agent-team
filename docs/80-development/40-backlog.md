@@ -19,7 +19,6 @@ None.
 | [B-195](backlog/B-195.md) | Open the team in the herdr app from agent-team start | feature | planned | S2a1 | Owner decision of 2026-12-21, at the restart of the team; owner decisions LN-1 and LN-3 of 2026-12-23, task 2026-12-23-improve-step-6 (the two lanes, and the end of a run); the answers of the owner of 2026-12-25 |
 | [B-242](backlog/B-242.md) | Refuse the program claude in a member, and check the session config before a start | safety | planned | product | The outside security review of 2026-12-24, `docs/10-research/50-reviews-2026-12-24/security-review.md` (P1-4 and P2-5); owner decision SS-13 of 2026-12-24, task 2026-12-23-start-stop: four parts go into the first landing of `start` and `stop`, the rest gets items; owner decision O8 of 2026-12-25, task 2026-12-24-improve-step-8 (`planned`, and the place in the order) |
 | [B-244](backlog/B-244.md) | Run the members in a sandbox of the operating system | safety | open | later | The outside security review of 2026-12-24, `docs/10-research/50-reviews-2026-12-24/security-review.md` (P0-1, step 1); owner decision SS-13 of 2026-12-24, task 2026-12-23-start-stop: four parts go into the first landing of `start` and `stop`, the rest gets items; owner decision PD-4 of 2026-12-24 (the search for more forms of the guard ends); owner decision WD-3 of 2026-12-24 (after S2, and the probe first) |
-| [B-291](backlog/B-291.md) | Give the tests in make test enough time for the machines of CI | tooling | planned | tests | Run 52489287131 of `ci.yml` on `41601232`; owner decision of 2026-12-29: 30 minutes for each test package, now |
 
 ### P2
 
@@ -183,6 +182,7 @@ None.
 | [B-280](backlog/done/B-280.md) | Turn off the automatic maintenance of git in the test repositories | done | 2026-12-26 2026-12-26-git-maintenance-tests: `testutil.GitEnv` and the tools module give git the file `internal/testutil/testdata/gitconfig`, which turns the maintenance off |
 | [B-282](backlog/done/B-282.md) | Decide which checks of GitHub the public repository uses | done | 2026-12-28 2026-12-28-checks-repair: `docs/80-development/10-static-analysis.md` ("Decided by the user") has the four decisions, and CI always runs the tests |
 | [B-287](backlog/done/B-287.md) | Let a check fail only for a fault in the change | done | 2026-12-28 2026-12-28-checks-repair: the nine parts, the decision of `B-282` and section 13.8 of the process page are done |
+| [B-291](backlog/done/B-291.md) | Give the tests in make test enough time for the machines of CI | done | 2026-12-29 2026-12-29-test-time-limit: each run of `go test` in `make test` has a limit of 30 minutes for a package |
 
 ## Closed
 

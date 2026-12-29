@@ -12,15 +12,22 @@ import (
 
 // TestMakefileTestRuns checks each line of the Makefile that runs go test, in
 // order. Only the timing test, the function coverage, the sources check and the
-// indexes run without -race.
+// indexes run without -race. Each run of make test has the limit TEST_LIMIT for
+// a package.
 func TestMakefileTestRuns(t *testing.T) {
 	t.Parallel()
 
+	if got := makeVariable(t, "TEST_LIMIT"); got != "30m" {
+		t.Errorf("the Makefile has TEST_LIMIT %q, want 30m", got)
+	}
+
 	want := []string{
-		"go test -race -shuffle=on -count=1 -coverprofile=coverage.out -skip '$(TIMING_TEST)' ./...",
-		"go test -count=1 -coverpkg=./... -coverprofile=coverage-funcs.out -skip '$(TIMING_TEST)' ./...",
-		"go test -count=1 -run '$(TIMING_TEST)' ./internal/session/",
-		"go -C internal/tools test -race -shuffle=on -count=1 ./...",
+		"go test -race -shuffle=on -count=1 -timeout $(TEST_LIMIT) " +
+			"-coverprofile=coverage.out -skip '$(TIMING_TEST)' ./...",
+		"go test -count=1 -timeout $(TEST_LIMIT) " +
+			"-coverpkg=./... -coverprofile=coverage-funcs.out -skip '$(TIMING_TEST)' ./...",
+		"go test -count=1 -timeout $(TEST_LIMIT) -run '$(TIMING_TEST)' ./internal/session/",
+		"go -C internal/tools test -race -shuffle=on -count=1 -timeout $(TEST_LIMIT) ./...",
 		"go test -tags sourcescheck -count=1 -v ./internal/sourcescheck/",
 		"AGENT_TEAM_UPDATE_GOLDEN=1 go test -count=1 -run '$(INDEX_TESTS)' ./internal/resolve/",
 	}

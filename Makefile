@@ -92,12 +92,17 @@ COVER_EXCLUDE := internal/testutil/
 # check never writes a file, so it also runs when CI is set.
 TIMING_TEST := ^TestBuildUnder200ms$$
 
+# The time that go test gives each test package. Its default of 10 minutes is
+# too short for internal/claude on the machines of CI. The reason for the number
+# is in docs/80-development/10-static-analysis.md, section 5.
+TEST_LIMIT := 30m
+
 test: $(LINT)
-	go test -race -shuffle=on -count=1 -coverprofile=coverage.out -skip '$(TIMING_TEST)' ./...
-	go test -count=1 -coverpkg=./... -coverprofile=coverage-funcs.out -skip '$(TIMING_TEST)' ./...
+	go test -race -shuffle=on -count=1 -timeout $(TEST_LIMIT) -coverprofile=coverage.out -skip '$(TIMING_TEST)' ./...
+	go test -count=1 -timeout $(TEST_LIMIT) -coverpkg=./... -coverprofile=coverage-funcs.out -skip '$(TIMING_TEST)' ./...
 	go tool cover -func=coverage-funcs.out -o coverage-funcs.txt
-	go test -count=1 -run '$(TIMING_TEST)' ./internal/session/
-	go -C internal/tools test -race -shuffle=on -count=1 ./...
+	go test -count=1 -timeout $(TEST_LIMIT) -run '$(TIMING_TEST)' ./internal/session/
+	go -C internal/tools test -race -shuffle=on -count=1 -timeout $(TEST_LIMIT) ./...
 	go -C internal/tools run ./cmd/covercheck -profile ../../coverage.out \
 		-baseline ../../.coverage-baseline.json -module github.com/graphyard/agent-team \
 		-exclude $(COVER_EXCLUDE) $(if $(CI),,-write)

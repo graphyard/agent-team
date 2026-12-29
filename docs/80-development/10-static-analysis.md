@@ -292,8 +292,9 @@ a commit that passed them, and does not run them again for that commit.
   - The wait of golangci-lint has no limit, and `run.timeout` starts only after
     it. So `scripts/lint.sh`, which `make lint` runs, gives the wait and the two
     runs of the linter 900 seconds together (`LINT_LIMIT` in the `Makefile`).
-    `TestLintConfigCatchesSeededViolations` has 5 minutes, because `go test` ends
-    a package after 10. At the limit the check fails and names this section.
+    `TestLintConfigCatchesSeededViolations` has 5 minutes, because a plain
+    `go test` ends a package after 10. At the limit the check fails and names this
+    section.
   - The 900 seconds are for the wait for one whole run of another project and then for
     the own run, both on a busy computer. They leave much room: on 2026-12-28, one
     `make lint` took 17 seconds with empty caches and 5 seconds with full ones, at a
@@ -324,6 +325,17 @@ a commit that passed them, and does not run them again for that commit.
   after it, because tests of other packages that run at the same time
   distort its measurement. The run of the timing test has no `-race`
   ([Performance](../20-config-generator.md#11-performance) gives the reason).
+- Each run of `go test` in `make test` has a limit of 30 minutes for each test
+  package (`TEST_LIMIT` in the `Makefile`). The default of `go test` is 10 minutes.
+  - On 2026-12-29, `internal/claude` reached the 10 minutes in CI (run 52489287131
+    of `ci.yml`). The job failed with no failed check, and the runs after it did
+    not start.
+  - On the same day, the package took 326 seconds with the race detector, on four
+    processors of a Linux machine of the team. Six other packages took 1.6 to 2.7
+    times as long in CI. So the package needs about 9 to 15 minutes there, which is
+    an estimate. The limit is about two times the upper end.
+  - The cost: a test that hangs fails after 30 minutes, and not after 10.
+  - A plain `go test` and the macOS job keep the limit of 10 minutes.
 - The macOS job of the Platforms workflow runs the tests of the root module in
   the same two runs, so that the timing test runs alone there too. It runs the
   second one also after a failed first one. A test of `internal/tools` fails when

@@ -19,8 +19,8 @@ const (
 	lintBinary = "../../bin/agent-team-lint"
 
 	// lintLimit is the time for the wait for another golangci-lint run and the
-	// run of the test together. go test ends the package after 10 minutes, with
-	// no word on the lock.
+	// run of the test together. A plain go test ends the package after 10
+	// minutes, with no word on the lock.
 	lintLimit = 5 * time.Minute
 )
 
