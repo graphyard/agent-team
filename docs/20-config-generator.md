@@ -2287,7 +2287,10 @@ once for each form, with the standard input and output of that form. It starts
 each form with the state of a new process: it drops the record of a lone `cd`,
 sets the time limit again and uses a new output. The copy of the script in a
 test has a longer time limit than the product, so that a busy machine does not
-fail a test of something else. The constants of the script
+fail a test of something else. With the driver and with one process for each
+call, a call whose decision a test reads still fails the test when it uses 10
+seconds of a processor or more. This check does not see a hook that only waits.
+The constants of the script
 and the environment are the same for all forms, as for two processes of one
 fixture. An error of one form (an exception, `SystemExit`, a time out, an
 output that is not one decision) fails that form. The driver is part of the
