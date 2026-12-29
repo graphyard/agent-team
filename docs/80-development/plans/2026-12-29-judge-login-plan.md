@@ -3,9 +3,9 @@
 Date: 2026-12-29. Item: [B-274](../backlog/B-274.md). Branch: `task/2026-12-29-judge-login`, start tip
 `3cba2856`. T1 to T5 are the criteria of the task, in the order of "Done when" of the item.
 
-**The trial did not run.** Its code is complete, but nobody ran it, so this plan has no measured result of the new
-parts. The statements about the plugin come from its code. The other statements about a run are inferences.
-Section 12 lists what a run must show before the code starts.
+A trial ran on 2026-12-29 with throwaway code, the real hooks of the plugin and a fake `claude`. Section 13 has its results
+and the groups that this plan names. The statements about the plugin come from its code. A statement about a run that is
+marked *inference* has no result.
 
 ## 1. The parts
 
@@ -19,13 +19,21 @@ The new files of a member in the session folder, `machines/local/<member>/judge/
 
 | Entry | Written by | Content |
 |---|---|---|
-| `bin/claude` | the build, mode `0755` | the stand-in |
-| `log` | the launch script and the service | one line for each start, end and call, with no text of a call |
+| `judge/` itself | the build, mode `0700` | the entries below |
+| `bin/claude` | the build, mode `0755`, in the folder `bin/` with `0750` | the stand-in |
+| `log` | the launch script makes it, with the umask of the user, so its mode is not fixed | one line for each start, end and call, with no text of a call |
 | `socket` | the service, mode `0600` | the way in |
-| `call/` | the service, during one call | the config folder of the call and its empty `mcp.json` |
+| `call/`, `call/config/` | the service, mode `0700`, during one call | the config folder of the call |
+| `call/mcp.json` | the service, mode `0600`, during one call | an empty list of servers |
 
-The service sets the mode of `judge/` to `0700`. The guard already refuses a direct write of a member in the session
-folder, so `internal/claude/guard.py` does not change.
+The build gives `judge/` its mode, and not the service, because the launch script makes `log` before the service runs, and
+also when no service runs. So no other user reaches an entry, whatever the umask is.
+
+The service sets the umask `077` for the files of a call, also for those that `claude` writes. This umask takes no bit of
+the owner away, so a new socket has `0700`, as the trial showed. The service therefore sets the mode of `socket` to `0600`
+with `chmod`, directly after it listens and before it accepts a call. The mode of `judge/` covers the moment between.
+
+The guard already refuses a direct write of a member in the session folder, so `internal/claude/guard.py` does not change.
 
 A member gets these parts only when its capabilities have `core:tokeneconomizer`. A persona that turns the tool off gets
 the launch script of today, no `judge/` folder and no service (A8). The change adds no text below `library/`, so the
@@ -68,15 +76,24 @@ exec /usr/bin/env "$@" "$agent_team_claude" <arguments>
 - **The order.** The service is a child of the shell. The shell then becomes `claude` with `exec` and keeps its PID, so
   the parent of the service is the member.
 
+The groups `judge` and `launch` ran this script with the `sh` of Linux (`dash`). It did not run in `bash`, which is the `sh`
+of macOS (*from memory*). `TestLaunchJudge` runs both.
+
 | Fault | The member | The judge |
 |---|---|---|
-| No usable path of `claude`, or no program there | starts as today, or fails as today | off, as today. The log has the reason. |
+| No usable path of `claude` | starts as today, or fails as today when there is none | off, as today. The log has the reason. |
+| A file `claude` that is no program stands first on the `PATH` | starts with the next one | on, with the next one. The shell passes over the file. |
+| There is no token | starts | off. The log has the reason. |
 | `AGENT_TEAM_PROGRAM` is missing: an older `start` | starts as today | the same |
 | `agent-team` moved, or is gone | starts as today | the same |
 | `agent-team` has another version with no command `judge serve` | starts, with the stand-in | off. The log has the usage error. |
 | `agent-team` has another version with this command | starts, with the stand-in | on. The command line is the contract between the versions. |
 | The service cannot listen, or ends | starts, with the stand-in | off. The log has the reason. The stand-in fails with a message that writes no pause. |
 | Nobody can write the log | starts, with the stand-in | off. The terminal shows the error of the shell. |
+
+Shown in the group `launch`: a path with `=` for each program, no `AGENT_TEAM_PROGRAM`, a relative one, one that is gone, one
+with no command `judge`, the file that is no program, the closed folder and no `claude` at all. The group `limits` showed the
+missing token. Not shown: another version that has the command, and a service that cannot listen (*inference*).
 
 **The order of the `PATH` in the Bash tool.** It does not matter. A hook gets the environment of the `claude` process and
 reads no profile (*inference*, with the probe of the user from 2026-12-26). In a Bash command, the guard refuses each
@@ -105,6 +122,9 @@ The fixed form has these words in this order. `<path>` is any one word, and noth
 --model haiku --no-session-persistence --safe-mode
 ```
 
+The group `forms` showed the fixed form, `--version`, and 16 refused forms, of which none reached the fake. The group `judge`
+showed that the plugin sends the fixed form after the `--help` of the stand-in.
+
 `claude --version` runs the next `claude` on the `PATH` that is not in the folder of the stand-in. Each other call exits
 1 with `refused: this claude only passes on the one model call of TokenEconomizer`. So an update of the plugin with a new
 flag gives this message in its `errors.log`, and no wider call.
@@ -131,6 +151,12 @@ proxy and for certificates that `oftenNeeded` in `internal/teamcore/variables.go
 The settings and the server of a call decide where the token goes. So no part of them comes from a folder or a variable
 that the caller chooses. That is why the call does not use the config of the session.
 
+The groups `judge` and `forms` recorded this call at the fake: the arguments, an empty config folder and, of the list, the
+variables that the trial had. The coordinator ran the same arguments with the real `claude`, an empty config folder and the
+token on 2026-12-29. The exit code was 0, with `is_error` false, the subtype `success`, one turn and the result `Yes`. That
+run had the environment of its shell. So no run shows the real `claude` with only the variables of this list. The live run
+of section 10 shows it.
+
 The answer to the plugin is a new JSON object with only `type`, `is_error`, `result`, `usage` and `modelUsage`. The
 plugin reads no other key.
 
@@ -138,7 +164,9 @@ plugin reads no other key.
 
 **The way in** is a Unix socket with the mode `0600` in a folder with the mode `0700`. The service and the stand-in go
 into the folder and use the relative name `socket`. So the length of the project path does not matter: a socket path has
-at most about 108 bytes on Linux and 104 on macOS, and the path of this project is longer already.
+at most about 108 bytes on Linux and 104 on macOS. For the member `developer-2` of this project, the absolute path has 145.
+The trial did not show a path over the limit: its deep folder was only in the path of the project, and the path of the
+socket had 105 bytes. `TestServeLongPath` closes this gap.
 
 **What a Bash command of a member can do.** The guard refuses the name `claude`. A script can still run the stand-in or
 write to the socket. It gets an answer of the small model to its own text, in the limits of section 7. The owner accepted
@@ -154,7 +182,8 @@ this cost on 2026-12-26. It cannot choose a flag, a folder, a variable or a mode
 
 The new holders are processes of the same user, as `claude` of the member is today. A program of the user can read the
 environment of all of them, and the guard refuses that in a direct call. So T3 holds: the number of the processes grows,
-and the kind of the way does not. The token is in no file, no argument and no log.
+and the kind of the way does not. In the group `judge`, a Bash command of the member had no token, and the token was in no
+file, no argument of a process at the end and no output.
 
 ## 6. The end of the service
 
@@ -175,7 +204,14 @@ the pipe closes, for any reason, the shell kills the group:
 | The member starts again | The old service ends as above. The new one removes the old `socket` and makes its own. The old one never removes a socket. |
 | `agent-team stop`, or the core dies | The terminal closes, the member ends, and the first row holds. If the holder of the terminals lives, the member and its judge live too. |
 | The service is killed | The pipe closes, and the group of the call ends. The stand-in fails with a message. The member goes on, with no judge until its next start. One dead process entry stays until the member ends, because `claude` does not wait for it (*inference*). |
-| Both are killed at one moment | The pipe closes too. An empty folder in `TMPDIR` can stay. |
+| Both are killed at one moment | The pipe closes too (*inference*). An empty folder in `TMPDIR` can stay. |
+
+The group `ends` showed the end of the member, its kill, the stop and the death of the core, idle and in a call: no process
+of the trial was there after 0.5 seconds. It also showed one new service after a restart. The program that held the terminal
+was a stand-in for herdr, so the case that its holder lives on did not run. The control, a service that does not look at its parent, stayed. For
+the killed service, the member went on and the stand-in gave its message. That the group of the call ended is an *inference*
+from the counts, because the check itself was wrong (section 13). `TestServeEnds` closes this gap. No run shows ctrl+z, or the kill of
+both at one moment.
 
 Nothing here needs `/proc`, a parent-death signal or systemd. `stop` needs no change.
 
@@ -195,6 +231,10 @@ Nothing here needs `/proc`, a parent-death signal or systemd. `stop` needs no ch
 `python3 count_judge.py <repo>/.agent-team/state/default/tokeneconomizer`. Result: 452 records, at most 23 in one hour of
 one session, 63 digests, the largest with 3062 bytes.
 
+The group `limits` showed the text, one call at one time, the time of a call and the calls in an hour, the last two with
+smaller values (2 seconds, 4 calls). No run shows the time for the text, the length of the answer and the time of the
+stand-in. `TestServeLimits` has each row.
+
 A new start of a member sets its count to zero. This limits a mistake, and is no boundary.
 
 **The texts of errors.** The plugin writes a pause when a text matches `To authenticate|/login\b|\b[Nn]ot (?:logged|signed) in`.
@@ -213,8 +253,11 @@ hook of the new members runs. A step of the service would race with the first ho
   in the path does not lead out of it. A failure to remove is a warning, and `start` goes on.
 - When `start` removes the file, it prints `lifted the pause of the judge`.
 
+The group `lift` showed each of these cases with a command of its own, and the group `judge` a verdict after the lift. The
+place of the lift in `start` is not shown. `TestStartLiftsPause` has it.
+
 **An older session of the same team that still runs** shares the state folder. Its judge has no login, so its next call
-writes the pause again, and the judge of the new session is off too. The next `start` lifts it. The service does not lift
+writes the pause again, and the judge of the new session is off too (*inference* from the code of the plugin). The next `start` lifts it. The service does not lift
 it again, because the two sessions would then make failed calls in turn. The docs say: stop the older session first.
 
 ## 9. The commands
@@ -249,8 +292,10 @@ guard. It refuses each other call but --version and --help.
 | T1, A2 | `TestAskForms`: the fixed form passes, and 16 other forms are refused, counted | a form with one word more or less | `make test` |
 | T3, A3 | `TestServeCall`: arguments, folder, config folder, input and names of the variables of the real call | a service that passes on an argument or its whole environment | `make test` |
 | T3 | `TestTokenNowhere`: a made-up token is in no file, argument, log or answer | a log line with the environment | `make test` |
-| A4 | `TestServeLongPath`: a judge folder with a path over 108 bytes, and the modes | a socket with an absolute path | `make test` |
-| A5 | `TestServeEnds`: each end of section 6, idle and in a call, counted | a service that does not look at its parent, and a call with no pipe | `make test` |
+| A4 | `TestServeLongPath`: a judge folder whose socket has an absolute path of 145 bytes or more gives an answer | in the same folder, a listen on the absolute path of the socket, which must fail | `make test` |
+| A4 | `TestServeModes`: the exact mode of `socket` (`0600`), `call/` and `call/config/` (`0700`) and `call/mcp.json` (`0600`), during a call | a service with only the umask, whose socket has `0700` | `make test` |
+| A4 | `TestJudgeFolderMode` in `internal/session`: the exact mode of `judge/` (`0700`) and `bin/claude` (`0755`) after a build | a build that makes `judge/` with the mode of the other folders, `0750` | `make test` |
+| A5 | `TestServeEnds`: each end of section 6, idle and in a call, counted. It knows the service, the call and the member by their PIDs, and the group of the call by its number, and never by a word of a command line. After a killed service, the group is gone and the member runs. | a service that does not look at its parent, and a call with no pipe, whose group must stay | `make test` |
 | A6 | `TestServeLimits`: each row of section 7, and each error text against the pattern of the plugin | each limit removed | `make test` |
 | T4, A7 | `TestStartLiftsPause`: the reason, a link, a linked folder, no JSON, another reason, another type, no file, counted | a lift with no look at the reason | `make test` |
 | A1 | `TestLaunchJudge`: the member starts in each row of the table of section 2, in `sh` and `bash`, with its arguments | a script that uses the name `claude` after the change of the `PATH` | `make test` |
@@ -265,7 +310,8 @@ and at the newest one, so a changed plugin shows there first.
 for `claude` and the change of the `PATH`, the check of `--parent`, the kill of the group, the unlink rule of the socket,
 each limit, each condition of the lift, and each word of the fixed form.
 
-**The live run of the user** (T1), after the code. It was not tried with the fake `claude`:
+**The live run of the user** (T1), after the code. This block did not run, also not with the fake `claude`, because it needs
+`hc` and the new `start`:
 
 ```sh
 agent-team start "$(agent-team build)"
@@ -274,7 +320,11 @@ cat .agent-team/sessions/<id>/machines/local/<member>/judge/log
 ls .agent-team/state/<team>/tokeneconomizer/hosts/claude/
 ```
 
-The log has a line with `answer`. The second folder has no `sidecall.json`. The member shows no warning about a login.
+The log has a line with `answer`: the real `claude` then worked with only the variables of section 4. The second folder has
+no `sidecall.json`. The member shows no warning about a login, and none about the installation of Claude Code.
+
+Then the user ends the process `judge serve` of this member with `kill -9` and its PID. The member goes on, and
+`ps -o pid,ppid,stat,args --ppid <PID of the member>` shows if a dead entry (`Z`) stays.
 
 ## 11. Files and commits
 
@@ -309,6 +359,7 @@ The status lines of `docs/20-config-generator.md` and `docs/40-orchestrator.md` 
 | A service with the token, and a stand-in with none | Claude Code removes the token from a hook. The plugin finds `claude` on the `PATH`, so it needs no patch. |
 | One fixed form, compared word by word | A list of allowed flags can grow into a wider call with the next plugin. |
 | A new empty config folder for each call | The settings of a shared folder can change where the call sends its login. |
+| The build makes `judge/` with `0700` | The log is there before the service, and also with no service. A mode that the service sets comes too late. |
 | A relative socket in the session folder | A path in a temporary folder can be too long too, and a file there stays behind. |
 | The service looks at its parent | It works on Linux and macOS. An open file that `claude` inherits can also pass to its children. |
 | `start` lifts the pause | It runs before each hook, one time for each start. |
@@ -325,32 +376,55 @@ The status lines of `docs/20-config-generator.md` and `docs/40-orchestrator.md` 
 
 ## 12. Open points
 
-1. **The trial.** The automatic check of the permission mode refused its run on 2026-12-29. It gave the reason
-   "Undermining Oversight". The user decides if it runs. Without it, D2 and D3 of the brief are not met.
-2. **The real `claude` with the call of section 4.** No member may run it. Before the code, the user runs this block in a
-   terminal that has the token. The answer must have `"is_error":false`:
+These points have no run at all, but the first one, which has a part:
 
-   ```sh
-   d=$(mktemp -d) && mkdir "$d/config" "$d/cwd" && printf '{"mcpServers":{}}' >"$d/mcp.json" &&
-   (cd "$d/cwd" && echo 'Answer with the word yes.' | CLAUDE_CONFIG_DIR="$d/config" claude -p --output-format json \
-     --max-turns 1 --tools "" --strict-mcp-config --mcp-config "$d/mcp.json" --model haiku \
-     --no-session-persistence --safe-mode --setting-sources user)
-   ```
+| Point | What closes it |
+|---|---|
+| The real `claude` with only the variables of section 4. The arguments and the empty config folder ran. | the live run of section 10 |
+| An interactive member with the stand-in first on its `PATH`: does Claude Code warn about its own installation, or start `claude` from the `PATH` itself? | the live run |
+| The dead process entry after a killed service | the live run, its last step |
+| macOS: the parent check, `setsid`, the kill of the group, the mode of the socket and the script in its `sh` | the tests of section 10 in `platforms.yml`. A start needs the approval of the owner. |
 
-3. **An interactive member** with the stand-in first on its `PATH`: does Claude Code show a warning about its own
-   installation, or start `claude` from the `PATH` itself? The live run shows it.
-4. **macOS.** The parent check, `setsid` and the kill of the group are in POSIX, but no run on macOS shows them. A start of
-   `platforms.yml` needs the approval of the owner.
+## 13. The results of the trial
+
+The coordinator ran the trial on 2026-12-29 on Linux, outside the team and with the approval of the owner. Each group ran in
+`scripts/bounded.sh` with `4G 400 600`, and no process was left behind. The load was between 5 and 13.
+
+| Group | Checks | Failed | What it ran |
+|---|---|---|---|
+| `judge` | 15 | 1 | the real hooks of the plugin in a fake member, with the launch script of today and with the new one |
+| `ends` | 17 | 2 | five ends of section 6, each idle and in a call, a control and a restart |
+| `forms` | 6 | 0 | the calls of the stand-in |
+| `limits` | 11 | 1 | the limits and the texts of errors |
+| `launch` | 9 | 0 | the faults that section 2 names as shown |
+| `lift` | 9 | 0 | the files of section 8 |
+| All | 67 | 4 | |
+
+**The control run.** With the launch script of today, the call had no token. The answer was "Not logged in", the plugin wrote
+the pause file, and it stored a verdict with `"stuck": null`.
+
+**The new launch script.** The lift removed an old pause first. The job of the plugin stored
+`"stuck": true, "confidence": 0.9` with the redirect, the next hook gave the redirect to the member, and there was no
+pause file and no `errors.log`.
+
+**The four failed checks:**
+
+| Check | Cause | Closed by |
+|---|---|---|
+| The path of the socket is longer than the limit: 105 bytes | A fault of the trial: the deep folder was in the path of the project, and not in that of the socket. | `TestServeLongPath` |
+| The mode of the socket: `0700`, not `0600` | A fault of the code of the trial: the umask `077` takes no bit of the owner away. | the `chmod` of section 1 and `TestServeModes` |
+| The service is killed, idle: 2 of 3 processes stay | A fault of the check (*inference* from its code and the counts): it takes each command line with the word `judge`, and the folder of the run has the name `judge-trial-…`. The 2 are the holder of the terminal and the member, which must stay. | `TestServeEnds` |
+| The service is killed, in a call: 2 of 6 processes stay | The same. The other 4 were the service, the stand-in, the call and its small shell. | `TestServeEnds` |
 
 ## Self-check
 
 | Item | Result |
 |---|---|
-| Each rule has one home | The behavior goes to sections 9.2 and 10 of the generator design, the lift to section 5.2 of the orchestrator design, and the reasons to ADR 0062. The fixed form and the limits are constants in `internal/judge`. |
-| Each task has a criterion and a test that fails first | Section 10 has a row for each of T1 to T5 and A1 to A8, with its failing case. T1 also needs the live run. |
-| Each count is computed | The counts of section 7 come from `count_judge.py`. The 3 hits of the first search come from `scripts/same-kind.sh`. The 16 refused forms are counted in the trial code, which did not run. |
-| Each changed file and its dependents are listed | Section 11, with the four searches of the brief. |
-| Not done | The trial, so each statement about a run of the new parts is open (section 12). |
+| Each rule has one home | The behavior goes to sections 9, 9.2 and 10 of the generator design, the lift to section 5.2 of the orchestrator design, and the reasons to ADR 0062. The fixed form and the limits are constants in `internal/judge`. |
+| Each task has a criterion and a test that fails first | Section 10 has a row for each of T1 to T5 and A1 to A8, with its failing case. Each gap of the trial has a named test. T1 also needs the live run. |
+| Each count is computed | The counts of section 7 come from `count_judge.py`. The 3 hits of the first search come from `scripts/same-kind.sh`. The trial printed the 16 refused forms, the checks of each group and the 105 bytes. A `grep -c` on its output gives 63 passed and 4 failed, together 67. `wc -c` gives the 145 bytes. |
+| Each changed file and its dependents are listed | Section 11, with the four searches of the brief. The mode of `judge/` changes `internal/session/session.go`, which is in the list. |
+| A result is not called more than it is | Each section names the group that ran, and what no run shows. Section 12 has what is open. |
 
 Where each point of the brief is: A1 in section 2, A2 in 3, A3 in 4, A4 in 5, A5 in 6, A6 in 7, A7 in 8, A8 in 1, and A9 in
 9 to 11.
