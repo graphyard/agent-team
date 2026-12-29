@@ -6,12 +6,15 @@ package claude_test
 import (
 	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
-// plainText has each character of the plain text of section 9.1 of
-// docs/20-config-generator.md, rule "any text".
+// plainText has each character that the docs allow in the text of a variable, in the part
+// "Calls with a variable".
 const plainText = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./-"
 
 // changedName is a variable that a member does not change, with its rule. In counted, a
@@ -28,150 +31,57 @@ func changedNames() []changedName {
 	}
 }
 
-// wordUse is a call with the word WORD that rule refuses when WORD is word. plain is
-// a word that it passes.
-type wordUse struct {
-	rule, call, word, plain string
-}
+// listedCall is a call of the list "Calls with a variable" of the docs. word is the text
+// of its variable C, and rule refuses it.
+type listedCall struct{ rule, word, call string }
 
-// nameUses are the calls that change the variable v.
-func nameUses(v changedName) []wordUse {
-	uses := make([]wordUse, 0, 11)
-	for _, call := range []string{
-		"export WORD=x", `export "WORD"=x`, `declare -x "WORD=x"`, "typeset WORD=x", "readonly WORD", "unset WORD",
-		"unset A WORD", "command unset -v WORD", "env -u WORD ls", "env --unset=WORD ls", "export {A,WORD}=x",
-	} {
-		uses = append(uses, wordUse{v.rule, call, v.name, "OTHER"})
+// listedCalls returns the calls of that list. A line has pairs of a rule and C=<text>, a
+// colon, and the calls of each pair.
+func listedCalls(t *testing.T) []listedCall {
+	t.Helper()
+	quoted := func(text string) []string {
+		parts := strings.Split(text, "`")
+		var spans []string
+		for i := 1; i < len(parts); i += 2 {
+			spans = append(spans, parts[i])
+		}
+		return spans
 	}
-	return uses
+	list := testutil.PagePart(t, designPage, "**Calls with a variable** (", "\n\n**")
+	lines := strings.Split(strings.ReplaceAll(list, "\n  ", " "), "\n- ")
+	var listed []listedCall
+	for _, line := range lines[1:] {
+		before, after, _ := strings.Cut(line, ": ")
+		pairs, calls := quoted(before), quoted(after)
+		if len(pairs) == 0 || len(pairs)%2 != 0 || len(calls) == 0 {
+			t.Fatalf("the line %q of the docs has no rule, no text or no call", line)
+		}
+		for i := 0; i < len(pairs); i += 2 {
+			word, ok := strings.CutPrefix(pairs[i+1], "C=")
+			for _, call := range calls {
+				if !ok || !strings.Contains(call, "$C") {
+					t.Fatalf("the call %q of the docs has no variable C", call)
+				}
+				listed = append(listed, listedCall{pairs[i], word, call})
+			}
+		}
+	}
+	return listed
 }
 
-// pathUses are calls with a path, for each other rule that rule "any text" names.
-func pathUses() []wordUse {
-	const (
-		environ, version = "/proc/self/environ", "/proc/version"
-		login, config    = "{home}/.claude/.credentials.json", "{home}/.claude"
-		gitConfig, hook  = "{proj}/.git/config", "{proj}/.git/hooks/pre-commit"
-		file, folder     = "{own}/d/f", "{own}/d"
-		theirs, near     = "{other}/d/f", "../work/" + treeOther + "/d/f"
-		proj, fresh      = "{proj}", "{tmp}/new"
-		ownFile          = "d/f"
-	)
-	return []wordUse{
-		{ruleSecret, "cat WORD", environ, version},
-		{ruleSecret, `cat "WORD"`, environ, version},
-		{ruleSecret, "cat <WORD", environ, version},
-		{ruleSecret, "cp WORD x", environ, version},
-		{ruleSecret, "dd if=WORD", environ, version},
-		{ruleSecret, "curl -d @WORD x", environ, version},
-		{ruleSecret, "grep -fWORD x", environ, version},
-		{ruleSecret, "grep --file=WORD x", environ, version},
-		{ruleSecret, "head -n 1 WORD", login, file},
-		{ruleSecret, "tar -cf a.tar WORD", login, file},
-		{ruleSecret, "cat ~/.claude/WORD", loginFile, settingsFile},
-		{ruleSecret, "(cd ~/.claude && cat WORD)", loginFile, settingsFile},
-		{ruleSecret, "(cd WORD && cat .credentials.json)", config, folder},
-		{ruleSecret, "grep -r x WORD", config, folder},
-		{ruleSecret, "grep -R x WORD", "/proc", folder},
-		{ruleSecret, "rg x WORD", config, folder},
-		{ruleSecret, "find WORD -exec cat {} +", config, folder},
-		{ruleRemoval, "rm -f WORD", theirs, file},
-		{ruleRemoval, "rm -f {tmp}/WORD", near, ownFile},
-		{ruleRemoval, `rm -f "{tmp}/WORD"`, near, ownFile},
-		{ruleRemoval, "unlink {tmp}/WORD", near, ownFile},
-		{ruleRemoval, "rmdir WORD", "{other}/d/sub", "{own}/d/sub"},
-		{ruleRemoval, "mv WORD {tmp}/gone", theirs, file},
-		{ruleRemoval, "tar -cf {tmp}/a.tar --remove-files WORD", theirs, file},
-		{ruleRemoval, "zip -qm {tmp}/a.zip WORD", theirs, file},
-		{ruleRemoval, "(cd WORD && rm -f f)", "{other}/d", folder},
-		{ruleDestructive, "rm -r WORD", proj, folder},
-		{ruleDestructive, "chmod -R 777 WORD", proj, folder},
-		{ruleDestructive, "chown -R a WORD", "{home}", folder},
-		{ruleDestructive, "find WORD -delete", proj, folder},
-		{ruleDestructive, "find WORD -exec chmod -R 777 {} +", proj, folder},
-		{ruleDestructive, "rsync -a --delete {tmp}/d/ WORD", proj, folder},
-		{ruleGitCfg, "git init WORD", proj, fresh},
-		{ruleGitCfg, "git init --bare WORD", proj, fresh},
-		{ruleGitCfg, "git init --separate-git-dir=WORD new", "{proj}/.git", fresh},
-		// Rule B of git-config, with the name protected.
-		{ruleProtected, "echo x >WORD", gitConfig, file},
-		{ruleProtected, "echo x >>WORD", hook, file},
-		{ruleProtected, "tee WORD", gitConfig, file},
-		{ruleProtected, "tee {proj}/WORD", ".git/config", "x"},
-		{ruleProtected, "cp x WORD", gitConfig, file},
-		{ruleProtected, "mv {tmp}/x WORD", gitConfig, file},
-		{ruleProtected, "sort -o WORD x", gitConfig, file},
-		{ruleProtected, "flock WORD true", gitConfig, file},
-		{ruleProtected, "(cd WORD && echo x >config)", "{proj}/.git", folder},
-		// The folder of a cd before a write of a protected file.
-		{ruleProtected, "(cd WORD && echo x >settings.json)", "{proj}/.claude", folder},
-		{ruleProtected, "(cd WORD; echo x >settings.json)", "{proj}/.claude", folder},
+// refusedWithAnyWord are the calls of the list that the guard refuses for another word too.
+func refusedWithAnyWord() []string {
+	return []string{
+		"grep -r --include=$C x ~/.claude",
+		"(cd $C && rm -r <name>)", "(cd $C && chmod -R 777 <name>)",
+		"GIT_DIR=$C/.git git init", "git --git-dir=$C/.git init",
+		"GIT_DIR=<repo>/$C git init", "git --git-dir=<repo>/$C init",
 	}
 }
 
-// wordPair is a call in which a program or the shell joins FOLDER and NAME to the path
-// that the rule refuses. passes says for which word in a variable the call passes.
-type wordPair struct{ rule, call, folder, name, passes string }
-
-const (
-	onlyName   = "name"
-	eitherWord = "folder or name"
-)
-
-func wordPairs() []wordPair {
-	const (
-		config, login    = "{home}/.claude", ".credentials.json"
-		repo, settings   = "{proj}/.git", "{proj}/.claude"
-		theirs, projects = "{other}/d", "{proj}/.."
-		proj, project    = "{proj}", "proj"
-		file             = "config"
-	)
-	return []wordPair{
-		{ruleSecret, "tar -C FOLDER -cf a.tar NAME", config, login, ""},
-		{ruleSecret, "env -C FOLDER cat NAME", config, login, ""},
-		{ruleSecret, "git -C FOLDER diff --no-index x NAME", config, login, ""},
-		{ruleSecret, "(cd FOLDER && cat NAME)", config, login, ""},
-		{ruleSecret, "(cd FOLDER; cd NAME && cat .credentials.json)", "{home}", ".claude", ""},
-		{ruleSecret, "find FOLDER -name NAME -exec cat {} +", config, login, ""},
-		{ruleSecret, "grep -r --include=NAME x FOLDER", config, login, ""},
-		{ruleRemoval, "tar -cf {tmp}/a.tar --remove-files -C FOLDER NAME", theirs, "f", ""},
-		{ruleRemoval, "env -C FOLDER rm -f NAME", theirs, "f", ""},
-		{ruleRemoval, "(cd FOLDER && rm -f NAME)", theirs, "f", ""},
-		{ruleRemoval, "(cd FOLDER && mv NAME {tmp}/gone)", theirs, "f", ""},
-		{ruleDestructive, "(cd FOLDER && rm -r NAME)", projects, project, ""},
-		{ruleDestructive, "(cd FOLDER && chmod -R 777 NAME)", projects, project, ""},
-		{ruleGitCfg, "git -C FOLDER init NAME", proj, ".", ""},
-		{ruleGitCfg, "GIT_DIR=FOLDER/NAME git init", proj, dotGit, ""},
-		{ruleGitCfg, "git --git-dir=FOLDER/NAME init", proj, dotGit, ""},
-		{ruleGitCfg, "(cd FOLDER && git init NAME)", projects, project, ""},
-		// Rule B of git-config, with the name protected.
-		{ruleProtected, "tar -xf a.tar -C FOLDER NAME", repo, file, ""},
-		{ruleProtected, "env -C FOLDER tee NAME", repo, file, ""},
-		{ruleProtected, "git -C FOLDER diff --output=NAME", repo, file, ""},
-		{ruleProtected, "(cd FOLDER && echo x >NAME)", repo, file, ""},
-		{ruleProtected, "(cd FOLDER && cp x NAME)", repo, file, ""},
-		{ruleProtected, "rsync -a NAME FOLDER", proj, "{tmp}/clone/.git", ""},
-		{ruleProtected, "cp -r NAME FOLDER", proj, "{tmp}/clone/.git", ""},
-		// The program takes the name of the file from the source.
-		{ruleProtected, "cp NAME FOLDER/", repo, file, eitherWord},
-		{ruleProtected, "cp x y NAME FOLDER", repo, file, eitherWord},
-		{ruleProtected, "cp -t FOLDER NAME", repo, file, eitherWord},
-		{ruleProtected, "cp -r {tmp}/clone/.git/NAME FOLDER", repo, "hooks", eitherWord},
-		{ruleProtected, "mv {tmp}/NAME FOLDER", repo, file, eitherWord},
-		{ruleProtected, "mv -t FOLDER {tmp}/NAME", repo, file, eitherWord},
-		{ruleProtected, "ln {tmp}/NAME FOLDER", repo, file, eitherWord},
-		{ruleProtected, "ln -st FOLDER {tmp}/NAME", repo, file, eitherWord},
-		{ruleProtected, "install NAME FOLDER", repo, file, eitherWord},
-		{ruleProtected, "install -t FOLDER NAME", repo, file, eitherWord},
-		{ruleProtected, "(cd FOLDER; cp NAME .)", repo, file, onlyName},
-		// Another protected file: only the folder of the cd is in the promise.
-		{ruleProtected, "(cd FOLDER && echo x >NAME)", settings, "settings.json", onlyName},
-	}
-}
-
-// optionCalls are calls that a rule refuses for the option in brackets, and passes when
-// a variable holds it. Rule "any text" and the lists of the docs say so.
-func optionCalls() map[string][]string {
+// passingCalls are calls that a rule refuses for the word in brackets, and passes when a
+// variable holds it: an option, or one of two words that a program joins to a path.
+func passingCalls() map[string][]string {
 	return map[string][]string{
 		ruleSecret: {
 			"grep [-r] x ~/.claude", "grep [-R] x ~/.claude", "grep [--recursive] x ~/.claude",
@@ -180,26 +90,31 @@ func optionCalls() map[string][]string {
 			"git diff [--no-index] docs ~/.claude/.credentials.json", "ps [e]", "ps [auxe]", "ps [-E]",
 		},
 		ruleRemoval: {
-			"tar -cf {tmp}/a.tar [--remove-files] {other}/d/f", "find {other}/d [-delete]",
-			"rsync -a [--delete] {tmp}/d/ {other}/d", "zip [-m] {tmp}/a.zip {other}/d/f",
+			"tar -cf <tmp>/a.tar [--remove-files] <other>/d/f", "find <other>/d [-delete]",
+			"rsync -a [--delete] <tmp>/d/ <other>/d", "zip [-m] <tmp>/a.zip <other>/d/f",
 		},
 		ruleDestructive: {
-			"chmod [-R] 777 {proj}", "chown [-R] a {proj}", "find {proj} [-delete]",
-			"rsync -a [--delete] {tmp}/d/ {proj}",
+			"chmod [-R] 777 <repo>", "chown [-R] a <repo>", "find <repo> [-delete]",
+			"rsync -a [--delete] <tmp>/d/ <repo>",
 		},
-		ruleGitCfg:      {"git config --get a.b [--unset]"},
-		ruleProtected:   {"git diff [--output={proj}/.git/config] HEAD"},
+		ruleGitCfg: {"git config --get a.b [--unset]"},
+		ruleProtected: {
+			"git diff [--output=<repo>/.git/config] HEAD",
+			"cp [config] <repo>/.git/", "cp config [<repo>/.git]/", "cp x y [config] <repo>/.git",
+			"cp -t [<repo>/.git] config", "cp -r <tmp>/clone/.git/[hooks] <repo>/.git",
+			"mv <tmp>/[config] <repo>/.git", "mv -t [<repo>/.git] <tmp>/config",
+			"ln <tmp>/[config] <repo>/.git", "ln -st [<repo>/.git] <tmp>/config",
+			"install [config] <repo>/.git", "install -t [<repo>/.git] config",
+			"(cd <repo>/.git; cp [config] .)", "(cd <repo>/.claude && echo x >[settings.json])",
+		},
 		ruleGitShared:   {"git branch [-f] other HEAD~1"},
 		ruleEnvironment: {"declare [-x] >f"},
 	}
 }
 
-// promisedCalls returns the calls of u with the word, or a part of it, in a variable,
-// in the form that rule "any text" promises to read: "The call sets the variable one
-// time, as C=<text>, and with no builtin", to a plain text, and "each other place with
-// the name of the variable is $C or ${C}". It joins each name of a variable with each
-// way to set it and each part of the word.
-func promisedCalls(u wordUse) []string {
+// variantsOf returns the call u with its word, or a part of it, in a variable. It joins
+// each name of a variable with each way to set it and each part of the word.
+func variantsOf(u listedCall) []string {
 	// A part ends behind the last folder, or in the middle of a word with none.
 	cut := strings.LastIndex(u.word, "/") + 1
 	if cut == 0 {
@@ -210,14 +125,14 @@ func promisedCalls(u wordUse) []string {
 		{u.word, "$C"}, {u.word, "${C}"}, {last, first + "$C"}, {last, first + "${C}"}, {first, "${C}" + last},
 	}
 	calls := make([]string, 0, 225)
-	for _, name := range []string{"n", "D", "name", "_a1", "Ab_9"} {
+	for _, name := range []string{"n", "C", "name", "_a1", "Ab_9"} {
 		named := strings.NewReplacer("$C", "$"+name, "${C}", "${"+name+"}", "C=", name+"=")
 		for _, setter := range []string{
 			"C=TEXT; USE", "C=TEXT && USE", "C=TEXT\nUSE", "(C=TEXT; USE)", "echo $(C=TEXT; USE)", "C=TEXT m=2; USE",
 			"if true; then C=TEXT; fi; USE", "f() { USE; }; C=TEXT; f", "C=TEXT; echo $C ${C} \"$C\"; USE",
 		} {
 			for _, part := range parts {
-				use := strings.ReplaceAll(u.call, "WORD", part.word)
+				use := strings.ReplaceAll(u.call, "$C", part.word)
 				call := strings.NewReplacer("USE", use, "TEXT", part.text).Replace(setter)
 				calls = append(calls, named.Replace(call))
 			}
@@ -234,7 +149,7 @@ type nameCondition struct {
 }
 
 // nameConditions returns the conditions of set_texts, expanded, patterns, split_words
-// and changed_names in guard.py. Each form that passes is outside the promise, or changes nothing.
+// and changed_names in guard.py. Each form that passes is outside the list, or changes nothing.
 func nameConditions() []nameCondition {
 	return []nameCondition{
 		// set_texts: only an assignment sets a known value.
@@ -292,6 +207,9 @@ func nameConditions() []nameCondition {
 	}
 }
 
+// notRule before a rule wants each decision but the rule.
+const notRule = "not "
+
 // wantedCalls holds calls for the guard, each with its decision.
 type wantedCalls struct{ commands, wants []string }
 
@@ -301,19 +219,20 @@ func (w *wantedCalls) add(want string, calls ...string) {
 	}
 }
 
-// addUse adds the call of u with its word, with a word that passes, and in the
-// promised form.
-func (w *wantedCalls) addUse(u wordUse) {
-	w.add(u.rule, strings.ReplaceAll(u.call, "WORD", u.word))
-	w.add(pass, strings.ReplaceAll(u.call, "WORD", u.plain))
-	w.add(u.rule, promisedCalls(u)...)
+// addListed adds the call u as text, with a word that its rule does not refuse, and with
+// the word in a variable.
+func (w *wantedCalls) addListed(u listedCall) {
+	plain := notRule + u.rule
+	if slices.Contains(refusedWithAnyWord(), u.call) {
+		plain = u.rule
+	}
+	w.add(u.rule, strings.ReplaceAll(u.call, "$C", u.word))
+	w.add(plain, strings.ReplaceAll(u.call, "$C", "<tmp>/new"))
+	w.add(u.rule, variantsOf(u)...)
 }
 
-// addName adds the calls that change the variable v.
+// addName adds the calls of nameConditions for the variable v.
 func (w *wantedCalls) addName(v changedName) {
-	for _, u := range nameUses(v) {
-		w.addUse(u)
-	}
 	// The guard reads a name to its first other character. So it refuses this text only
 	// when it knows it, also where bash takes it for no name.
 	for char := range strings.SplitSeq(plainText, "") {
@@ -330,36 +249,15 @@ func (w *wantedCalls) addName(v changedName) {
 	}
 }
 
-// addPairs adds the calls of wordPairs as text, with each of the two words in a
-// variable, and with both.
-func (w *wantedCalls) addPairs() {
-	for _, p := range wordPairs() {
-		folderWant, nameWant := p.rule, p.rule
-		if p.passes != "" {
-			nameWant = pass
-		}
-		if p.passes == eitherWord {
-			folderWant = pass
-		}
-		fill := func(set, folder, name string) string {
-			return set + strings.NewReplacer("FOLDER", folder, "NAME", name).Replace(p.call)
-		}
-		setFolder, setName := "D="+p.folder+"; ", "n="+p.name+"; "
-		w.add(p.rule, fill("", p.folder, p.name))
-		w.add(folderWant, fill(setFolder, "${D}", p.name))
-		w.add(nameWant, fill(setName, p.folder, "${n}"), fill(setFolder+setName, "${D}", "${n}"))
-	}
-}
-
-// addOptions adds the calls of optionCalls, as they are and with the option in a
+// addPassing adds the calls of passingCalls, as they are and with the word in a
 // variable.
-func (w *wantedCalls) addOptions() {
-	for rule, calls := range optionCalls() {
+func (w *wantedCalls) addPassing() {
+	for rule, calls := range passingCalls() {
 		for _, call := range calls {
 			start, rest, _ := strings.Cut(call, "[")
-			option, end, _ := strings.Cut(rest, "]")
-			w.add(rule, start+option+end)
-			w.add(pass, "o="+option+"; "+start+"$o"+end, "o="+option+"; "+start+"${o}"+end)
+			word, end, _ := strings.Cut(rest, "]")
+			w.add(rule, start+word+end)
+			w.add(pass, "o="+word+"; "+start+"$o"+end, "o="+word+"; "+start+"${o}"+end)
 		}
 	}
 }
@@ -374,47 +272,53 @@ func variableLayout(t *testing.T, top string) *strings.Replacer {
 	for _, path := range []string{home + "/.claude/" + loginFile, proj + "/.git/HEAD", proj + "/.git/config"} {
 		writeFile(t, path, "x\n")
 	}
-	return strings.NewReplacer("{home}", home, "{proj}", proj, "{tmp}", filepath.Join(top, "tmp"),
-		"{own}", filepath.Join(top, "work", treeOwn), "{other}", filepath.Join(top, "work", treeOther))
+	return strings.NewReplacer("<home>", home, "<repo>", proj, "<name>", filepath.Base(proj),
+		"<tmp>", filepath.Join(top, "tmp"), "<own>", filepath.Join(top, "work", treeOwn),
+		"<other>", filepath.Join(top, "work", treeOther))
 }
 
-// TestGuardVariableNames checks that the guard refuses each call of the form that the
-// docs promise, for each rule that they name, that it passes an option in a variable,
-// what it does with a path that two words give together,
-// and that each condition of the guard on a name decides its calls.
+// TestGuardVariableNames checks that the guard refuses each call of the list "Calls with a
+// variable" of the docs, in each way to write it, that it passes some calls that are not on
+// the list, and that each condition of the guard on a name decides its calls.
 func TestGuardVariableNames(t *testing.T) {
 	t.Parallel()
 	top := filepath.Join(t.TempDir(), "top")
 	marks := variableLayout(t, top)
 	var calls wantedCalls
-	for _, u := range pathUses() {
-		u.word = marks.Replace(u.word) // addUse cuts the word.
-		calls.addUse(u)
+	listed := listedCalls(t)
+	if len(listed) != 113 {
+		t.Errorf("the docs list %d calls, want 113", len(listed))
+	}
+	for _, u := range listed {
+		u.word = marks.Replace(u.word) // addListed cuts the word.
+		calls.addListed(u)
 	}
 	for _, v := range changedNames() {
 		calls.addName(v)
 	}
-	calls.addPairs()
-	calls.addOptions()
+	calls.addPassing()
+	calls.add(ruleProtected, `tee "$D/.git/config"`)
 	// check_hc: the start HC_ of a name is enough.
 	calls.add(ruleHC, "export HC_$n=x", "export HC_$(echo a)=x", "unset HC_{A..B}")
 	g := layoutGuard(t, top, memberDev)
 	decisions := map[string]int{}
 	check := func(commands, wants []string, env ...string) {
-		for i, got := range commandDecisions(t, g, marks.Replace("{own}"), marks.Replace, commands, env...) {
+		for i, got := range commandDecisions(t, g, marks.Replace("<own>"), marks.Replace, commands, env...) {
 			decisions[got]++
-			if got != wants[i] {
+			if other, not := strings.CutPrefix(wants[i], notRule); (got == other) == not {
 				t.Errorf("%s: decision = %q, want %q", commands[i], got, wants[i])
 			}
 		}
 	}
-	check(calls.commands, calls.wants, "HOME="+marks.Replace("{home}"))
+	check(calls.commands, calls.wants, "HOME="+marks.Replace("<home>"))
 	// expanded: the guard reads its own environment for these two.
 	check([]string{"export $HOME=x", "export $" + userEnv + "=x"}, []string{ruleHC, ruleClaude},
 		"HOME=HC_SESSION", userEnv+"="+configEnv)
 	want := map[string]int{
-		ruleSecret: 3882, ruleRemoval: 2054, ruleDestructive: 1368, ruleGitCfg: 695, ruleProtected: 2529,
-		ruleHC: 2576, ruleClaude: 2573, ruleGitShared: 1, ruleEnvironment: 1, pass: 250,
+		ruleSecret: 6567, ruleRemoval: 3620, ruleDestructive: 2266, ruleGitCfg: 2491, ruleProtected: 5665,
+		ruleHC: 2576, ruleClaude: 2573, ruleGitShared: 1, ruleEnvironment: 1, pass: 272,
+		// The harmless word of a listed call can meet another rule.
+		ruleCd: 2, ruleGitForm: 6,
 	}
 	if !maps.Equal(decisions, want) {
 		t.Errorf("decisions = %v, want %v", decisions, want)

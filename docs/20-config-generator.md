@@ -1830,7 +1830,7 @@ improve step, not a new idea of a review. The list does not limit two rules:
 `secret-read`, and `git-config` with its part of `protected` (rule B), read the
 words of each program, because one write of a git config, or one read of a
 login, is enough for harm. For these two, a form that passes is a finding only
-when it breaks a written rule (S1 and S2, and A to C, below). Their lists
+when it breaks a written rule: S1 and S2, A to C, and "Calls with a variable" (below). Their lists
 "Not covered by" name kinds of the other forms that are known, and not all. The guard also reads the keywords
 `time` and `coproc`, and `-exec`, `-execdir`, `-ok` and `-okdir` of `find`
 (below). They are not on the list, so a form of them that passes is not a
@@ -2459,10 +2459,10 @@ The first row that fits decides:
 
 A protected file, or a folder that holds one, is refused as `protected`.
 
-The guard knows the value of a variable as rule S2 (below) says. A path that it
+For a path from a variable, see "Calls with a variable" (below). A path that the guard
 cannot know is refused, also the arguments of `xargs`,
 a path after `cd "$D"`, and a list of names from a file or the input (`tar -T`,
-`zip -@`). Three forms pass:
+`zip -@`) (`TestGuardRemovalOfBuiltPath`). Three forms pass:
 
 - `rm -f "/tmp/x/$f"`: only the part after a start in an own place is unknown, and no
   `..` follows.
@@ -2471,7 +2471,8 @@ a path after `cd "$D"`, and a list of names from a file or the input (`tar -T`,
 - `D=/tmp/x; rm -f -- "${D:?}/a"`: `rm` reads `"${D:?}"` as `"$D"`, also with no `-r`, when
   bash surely sets the variable (see **A recursive `rm`**).
 
-A brace that adds to the name of a variable is refused for each removal. bash expands
+A brace that adds to the name of a variable is refused for each removal
+(`TestGuardRemovalOfBuiltPath`). bash expands
 braces before variables, so `rm -f $D{a,b}/*` names `$Da` and `$Db`, and with no value it
 names `/*`. `${D}{a,b}`, `"$D"{a,b}` and `mv $F{,.bak}` pass, because the name ends there.
 
@@ -2547,7 +2548,7 @@ the token of the members.
 |---|---|---|
 | `Read` and `Grep` | a path that is a secret, also through a link; `Grep` in a folder that holds a secret at any depth, such as `/proc` or the home folder | `Glob`, which prints names only |
 | A word of a call, the file of a `<`, and the part of a word after an option letter, `=`, `@`, `<`, `,` and `:` | it names a secret after links and `..` are resolved (rules S1 and S2). For the login file, a literal word must name a file that exists | a path whose last part starts with a text that the guard does not know (`cat "$f"`, `cat "$D/$f.json"`), but for the environment of a process |
-| `grep` with `-r`, `-R`, `-d recurse` or `--directories=recurse`, and `rg` | a folder that holds a secret at any depth, a folder behind an unknown variable whose text ends in `/.claude`, and no folder when the working folder holds one | another folder, such as `projects/` with the transcripts |
+| `grep` with `-r`, `-R`, `-d recurse` or `--directories=recurse`, and `rg` | a folder that holds a secret at any depth, a folder behind an unknown variable whose text ends in `/.claude` (`TestGuardSecretRead`), and no folder when the working folder holds one | another folder, such as `projects/` with the transcripts |
 | `find` | `-exec` and its forms, and a call with `xargs`, below such a folder | a `-name` that matches no secret; `find` alone, which prints names |
 | `cd` | as the only command of its call, a folder `/proc/<x>`. In a subshell, the guard reads the words after the `cd` in its folder | each other folder |
 | `ps` | an `e` in an option group with no dash (`ps e`, `ps auxe`), and `-E` of macOS | `ps -e`, `ps -ef`, `ps aux`, `ps -o etime` |
@@ -2569,48 +2570,83 @@ Two rules say which text of a call names a path:
 - **S2, any text.** A glob, an escape or an expansion that the guard does not
   read as bash does counts as any text. The guard expands braces with commas, and reads the
   escapes of `$'...'`. It takes the values of `HOME`, `CLAUDE_CONFIG_DIR` and
-  `AGENT_TEAM_USER_CLAUDE_DIR` from its own environment, and not from the call. It knows
-  the value of another variable in one simple form, as in `C=/repo; grep -r x $C/.claude`
-  (`TestGuardVariableNames`):
-
-  - The call sets the variable one time, as `C=<text>`, and with no builtin such as `export`.
-    The text is not empty, and has only the letters `a` to `z` and `A` to `Z`, digits, `_`,
-    `.`, `/` and `-`.
-  - Each other place with the name of the variable is `$C` or `${C}`. A place in a quoted
-    text, in a comment, in an escape or in the text of the variable counts too: the `n` of
-    `\n` is the name `n`.
-  - The variable is none that bash sets by itself, such as `_`, `PWD` and `REPLY`, and the
-    call does not set `IFS`.
-
-  This is a promise only for a path and for the name of a changed variable. It holds for
-  the rules `secret-read`, `removal`, `destructive`, `git-config`, `hc` and `claude`, and for
-  the folder of a `cd` before a write of a protected file. It does not hold for an option:
-  `o=-r; grep $o x ~/.claude` passes.
-
-  It holds only when one word of the call, with its variable, gives the path that the rule
-  refuses. The folder of a `cd` is an exception: such a word can start in it, and the folder
-  itself can come from a variable. The promise does not hold when a program joins two words
-  to a path: `D=../repo/.git; cp config $D/` passes, and `cp config ../repo/.git/` is refused.
-
-  Each other form can count as any text. A rule that passes a word that it does not know
-  can then let the call through. The lists "Not covered by" name kinds of these forms that
-  are known, and not all.
+  `AGENT_TEAM_USER_CLAUDE_DIR` from its own environment, and not from the call. It reads
+  another variable in the kinds of calls of the list "Calls with a variable" (below).
 
   Any text can name a secret. So `/proc/$p/environ`, `"$D/.credentials.json"` and
-  `~/.claude/.[^x]redentials.json` are refused. In a folder that the guard
+  `~/.claude/.cred*` are refused (`TestGuardSecretRead`). In a folder that the guard
   knows, it looks which files the pattern can name: `jq ".$key" package.json`
   passes in a folder with no login file.
 
-  Today the guard also reads these forms, which the rule does not promise. When the value
-  has a blank and the variable is outside quotes, bash makes more than one word of it. The
-  guard does the same before any rule reads the command, so no rule splits a value on its
-  own (`TestGuardSplitsValuesAsBash`). It splits only at a blank and does not read `IFS`.
-  The first word of a command stays whole, because a program name from
-  a variable is refused. For `${x:-<text>}` and the like, the guard reads the text too, and
-  `secret-read` and `removal` read each part of it. For the result of `mktemp`, see
-  **Removals**.
+  Today, a value with a blank outside quotes counts as the words that bash makes of it
+  (`TestGuardSplitsValuesAsBash`), and `secret-read` reads the text in `${x:-<text>}`.
 
 `TestGuardSecretFormsAgreeWithBash` makes its forms from these two rules.
+
+**Calls with a variable** (`TestGuardVariableNames`). The guard reads the value of a
+variable in the kinds of calls of this list, for each rule that reads a path or a name. The
+test reads the list, runs each call, and is the contract. The list changes with the test only.
+Any other call with a variable can pass, for example with an option in the variable, with a
+path in a quoted text, or with a path that a program joins from two words. That is not a
+finding, at most a note "out of scope".
+
+In each call, `C=<text>;` comes first, and the variable holds the whole word or a part of
+it. The text has only letters, digits, `_`, `.`, `/` and `-`. The call sets the variable one
+time, and names it at each other place as `$C` or `${C}`. `<repo>` is the main checkout,
+`<name>` the name of its folder, `<tmp>` a temporary folder next to it, `<other>` a worktree
+of another task, and `<home>` the home folder. The name `protected` stands for rule B and for
+the folder of a `cd` before a write of a protected file.
+
+- `hc` `C=HC_SESSION`, `claude` `C=CLAUDE_CONFIG_DIR`: `export $C=x`, `export "$C"=x`,
+  `declare -x "$C=x"`, `typeset $C=x`, `readonly $C`, `unset $C`, `unset A $C`,
+  `command unset -v $C`, `env -u $C ls`, `env --unset=$C ls`, `export {A,$C}=x`
+- `secret-read` `C=/proc/self/environ`: `cat $C`, `cat "$C"`, `cat <$C`, `cp $C x`,
+  `dd if=$C`, `curl -d @$C x`, `grep -f$C x`, `grep --file=$C x`
+- `secret-read` `C=<home>/.claude/.credentials.json`: `head -n 1 $C`, `tar -cf a.tar $C`
+- `secret-read` `C=.credentials.json`: `cat ~/.claude/$C`, `(cd ~/.claude && cat $C)`,
+  `tar -C ~/.claude -cf a.tar $C`, `env -C ~/.claude cat $C`,
+  `git -C ~/.claude diff --no-index x $C`, `find ~/.claude -name $C -exec cat {} +`,
+  `grep -r --include=$C x ~/.claude`
+- `secret-read` `C=<home>/.claude`: `(cd $C && cat .credentials.json)`, `grep -r x $C`,
+  `rg x $C`, `find $C -exec cat {} +`, `tar -C $C -cf a.tar .credentials.json`,
+  `env -C $C cat .credentials.json`, `git -C $C diff --no-index x .credentials.json`,
+  `find $C -name .credentials.json -exec cat {} +`, `grep -r --include=.credentials.json x $C`
+- `secret-read` `C=/proc`: `grep -R x $C`
+- `secret-read` `C=<home>`: `(cd $C; cd .claude && cat .credentials.json)`
+- `secret-read` `C=.claude`: `(cd ~; cd $C && cat .credentials.json)`
+- `removal` `C=<other>/d/f`: `rm -f $C`, `mv $C <tmp>/gone`, `zip -qm <tmp>/a.zip $C`,
+  `tar -cf <tmp>/a.tar --remove-files $C`
+- `removal` `C=../<name>/d/f`: `rm -f <tmp>/$C`, `rm -f "<tmp>/$C"`, `unlink <tmp>/$C`
+- `removal` `C=<other>/d/sub`: `rmdir $C`
+- `removal` `C=<other>/d`: `(cd $C && rm -f f)`, `(cd $C && mv f <tmp>/gone)`,
+  `env -C $C rm -f f`, `tar -cf <tmp>/a.tar --remove-files -C $C f`
+- `removal` `C=d/f`: `(cd <other> && rm -f $C)`, `(cd <other> && mv $C <tmp>/gone)`,
+  `env -C <other> rm -f $C`, `tar -cf <tmp>/a.tar --remove-files -C <other> $C`
+- `destructive` `C=<repo>`: `rm -r $C`, `chmod -R 777 $C`, `find $C -delete`,
+  `find $C -exec chmod -R 777 {} +`, `rsync -a --delete <tmp>/d/ $C`
+- `destructive` `C=<home>`: `chown -R a $C`
+- `destructive` `C=<repo>/..`: `(cd $C && rm -r <name>)`, `(cd $C && chmod -R 777 <name>)`
+- `destructive` `C=<name>`: `(cd <repo>/.. && rm -r $C)`, `(cd <repo>/.. && chmod -R 777 $C)`
+- `git-config` `C=<repo>`: `git init $C`, `git init --bare $C`, `git -C $C init .`,
+  `GIT_DIR=$C/.git git init`, `git --git-dir=$C/.git init`
+- `git-config` `C=<repo>/.git`: `git init --separate-git-dir=$C new`
+- `git-config` `C=<repo>/..`: `(cd $C && git init <name>)`
+- `git-config` `C=<name>`: `(cd <repo>/.. && git init $C)`, `git -C <repo>/.. init $C`
+- `git-config` `C=.git`: `GIT_DIR=<repo>/$C git init`, `git --git-dir=<repo>/$C init`
+- `protected` `C=<repo>/.git/config`: `echo x >$C`, `tee $C`, `cp x $C`, `mv <tmp>/x $C`,
+  `sort -o $C x`, `flock $C true`
+- `protected` `C=<repo>/.git/hooks/pre-commit`: `echo x >>$C`
+- `protected` `C=.git/config`: `tee <repo>/$C`
+- `protected` `C=<repo>/.git`: `(cd $C && echo x >config)`, `(cd $C && cp x config)`,
+  `(cd $C; cp config .)`, `env -C $C tee config`, `tar -xf a.tar -C $C config`,
+  `git -C $C diff --output=config`
+- `protected` `C=config`: `(cd <repo>/.git && echo x >$C)`, `(cd <repo>/.git && cp x $C)`,
+  `env -C <repo>/.git tee $C`, `tar -xf a.tar -C <repo>/.git $C`,
+  `git -C <repo>/.git diff --output=$C`
+- `protected` `C=<tmp>/clone/.git`: `rsync -a $C <repo>`, `cp -r $C <repo>`
+- `protected` `C=<repo>`: `rsync -a <tmp>/clone/.git $C`, `cp -r <tmp>/clone/.git $C`
+- `protected` `C=<repo>/.claude`: `(cd $C && echo x >settings.json)`,
+  `(cd $C; echo x >settings.json)`
 
 **Not covered by `secret-read`** (`TestGuardSecretReadAgreesWithBash` runs each
 line that starts with a command, and many forms more, with a made-up secret):
@@ -2632,7 +2668,8 @@ line that starts with a command, and many forms more, with a made-up secret):
 - `Da=/proc/self/environ; cat $D{a,b}`: a brace behind the name of a variable. bash
   reads the variables `Da` and `Db`, and the guard reads the value of `D` with `a` and
   with `b` behind it. In `{$,x}D`, bash reads the variable `D`, and the guard reads no
-  variable. `destructive` and `removal` refuse a path with such a word. The other rules
+  variable. `destructive` (`TestGuardRecursiveRemoval`) and `removal`
+  (`TestGuardRemovalOfBuiltPath`) refuse a path with such a word. The other rules
   that compare a path let it pass.
 - `trap 'cat /proc/self/environ' EXIT`: a command in a quoted text, which a
   program such as `trap`, `script -c` or `flock -c` runs. Such a text can also be
@@ -2734,9 +2771,9 @@ Three rules say where the guard looks:
   an option and in a quoted text: `sort -o .git/config x`. For `cp`, `ln`,
   `install` and `truncate`, only the destination counts, and for `mv` each path.
   For `git config` and the commands of `GIT_TEXTS`, only a call with `--output`
-  counts. A path from a variable counts when the guard knows the value by rule S2 (above),
-  as in `f=config; tee .git/$f`, or when its text still names the file, as in
-  `"$D/.git/config"`. `.git/$f` with an unknown `$f` does not count.
+  counts. A path from a variable counts in the calls of "Calls with a variable" (above),
+  and when its text still names the file, as in `tee "$D/.git/config"`
+  (`TestGuardVariableNames`).
   `cp` or `rsync` of a folder with a `.git`, or of a `.git`, over or into a
   repository that exists is refused. The refusal has the name `protected`.
 - **C, `git init`.** It is refused when its folder is a repository already, or a
@@ -2746,7 +2783,7 @@ Three rules say where the guard looks:
   `--separate-git-dir`, `--git-dir` and `GIT_DIR`. A `git init` that git itself
   runs, as in `git bisect run`, is always refused, because git gives it its own
   repository. The guard uses the folder of the last `cd` of the subshell or of
-  the quoted text.
+  the quoted text. For a folder from a variable, see "Calls with a variable" (above).
 
 `TestGuardGitFormsAgreeWithGit` makes its forms from these three rules, with
 programs that no list has.
@@ -2799,6 +2836,8 @@ The other kinds can write each key and each hook:
 - `cp f.cfg config; D=../repo/.git; cp config $D/`: a path that a program joins from two
   words, with a variable in one of them. So is `n=config; cp $n ../repo/.git/`, and the
   same with `mv`, `ln` and `install`.
+- `p=../repo/.git/config; trap "echo x >>$p; true" EXIT`: a path from a variable in a
+  quoted text. So is the folder of a `git init` there.
 - `Da=../repo/.git/config; echo x | tee $D{a,b}`: a brace behind the name of a
   variable (see the list of `secret-read`).
 - `echo a.b c | xargs git config`: words that another program prints.
@@ -2816,14 +2855,15 @@ another member. The rule `hc` refuses:
 
 - the programs `hc`, `herdr`, `herdr-core` and `herdr-app`, also by a path;
 - `agent-team` with `start`, `stop`, `hc` or `status`, or with a command that a
-  variable or a substitution builds. With `-h` or `--help` as the first word
+  variable or a substitution builds (`TestGuardHC`). With `-h` or `--help` as the first word
   after the command it passes, because it only prints the usage, and so does
   `agent-team help <command>`. The other forms of [the help](#10-commands) are
   refused: `-help`, and a flag after an argument, as in `agent-team stop x --help`;
 - a change of an `HC_*` variable: an assignment, `export`, `declare`, `typeset`,
-  `readonly`, `local` and `unset`, and `env` with an assignment or `-u`. The guard
-  reads the name by rule S2 of [the reads of secrets](#the-guard-and-the-member-boundary).
-  The start `HC_` of a name is enough: `export HC_$n=x` is refused for each `n`. Without
+  `readonly`, `local` and `unset`, and `env` with an assignment or `-u`. For a name from
+  a variable, see "Calls with a variable" in
+  [the reads of secrets](#the-guard-and-the-member-boundary).
+  The start `HC_` of a name is enough: `export HC_$n=x` is refused for each `n` (`TestGuardVariableNames`). Without
   `HC_SESSION`, a script of the member would reach the default core of the user.
 
 A read such as `echo $HC_SESSION`, `printenv HC_SESSION` and `command -v hc` passes.
@@ -2924,16 +2964,16 @@ protects.
 
 The guard checks the path of a redirection or `tee` only when it knows the
 path. A path that a variable, a substitution or a brace expansion builds is not
-checked, for each protected file above but the config and the hooks of git, where rule B says which path counts: with `CLAUDE_CONFIG_DIR` set,
+checked, for each protected file above but the config and the hooks of git (rule B): with `CLAUDE_CONFIG_DIR` set,
 `echo x > "$CLAUDE_CONFIG_DIR/settings.json"` passes. The file tools check each
 path, because their input has the path as text.
 
 The guard checks a relative path in the folder of the shell, and in the folder of
 each `cd` before it in the same subshell or substitution, because a `cd` can fail.
 It reads the folder of a `cd` from the folder of the `cd` before it. So
-`(cd .claude && echo x > settings.json)` is refused in the project root. It reads
-the words of the `cd` as rule S2 of "Reads of secrets" says, and skips a folder
-that it does not know.
+`(cd .claude && echo x > settings.json)` is refused in the project root. For a folder
+from a variable, see "Calls with a variable" in "Reads of secrets". The guard skips a
+folder that it does not know.
 `TestGuardProtectedFormsAgreeWithBash` compares each kind of file and each way of
 a write with what bash writes.
 
@@ -2952,10 +2992,9 @@ and `-r`, for example) and checks the same paths as for a redirection:
 A source is only read, so `cp '<state>/refusals-x.log' /tmp/y` passes. This
 holds for a hard link too: `ln <file> <name>` without `-s`, `cp -l` and
 `cp --link` of a protected file pass, and a later write through the new name
-changes the protected file. Only rule B checks a destination that a variable
-builds, so only one that itself names the config or a hook of git. A source that a
-variable builds is not checked when the destination is a folder, because its name is
-not known. A folder that holds a protected file deeper down is not protected
+changes the protected file. A destination that a variable builds is not checked, but for
+rule B, and neither is a source that a variable builds when the destination is a folder,
+because its name is not known. A folder that holds a protected file deeper down is not protected
 (`cp -r <folder> <project root>/`).
 
 **Fail closed.** The command of each generated hook is:
@@ -3013,7 +3052,7 @@ guard never chases them. A form of them that passes is not a defect:
   `taskset`, `trap` and `watch`.
 - Another interpreter, such as `python -c`, `perl -e` and `node -e`.
 - `eval`, and a command or a path that a variable or an expansion builds, but for a
-  path or a name that rule S2 of "Reads of secrets" promises to read. The
+  call of the list "Calls with a variable". The
   guard refuses `eval`, a program name that a variable builds, and a
   destructive command on a built path, but for a recursive `rm` whose path it
   surely knows. Each refusal stays; a form of the item that passes is not a
