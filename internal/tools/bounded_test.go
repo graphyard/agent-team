@@ -410,15 +410,42 @@ func TestBoundedSignalBeforeTheCommand(t *testing.T) {
 
 // emptyScope is the code of a systemd-run that ends before it is in its scope: systemd
 // gets a process that has ended, for which its parent did not wait. The scope is then
-// active and has no process.
+// active and has no process. The code asks systemd with a pause (see assertScopeGone), and
+// gives up after 20 seconds.
 const emptyScope = `for arg; do case $arg in --unit=*) unit=${arg#--unit=};; esac; done
 sh -c 'true & echo $! >ended; exec sleep 600' >/dev/null 2>&1 &
 until [ -s ended ] && read -r ended <ended && grep -q '^State:.Z' "/proc/$ended/status"; do sleep 0.01; done
 busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager \
 	StartTransientUnit 'ssa(sv)a(sa(sv))' "$unit" fail 2 PIDs au 1 "$ended" RuntimeMaxUSec t 60000000 0 >/dev/null
-until [ "$(systemctl --user show -p ActiveState --value "$unit")" = active ]; do sleep 0.01; done
+tries=100
+until [ "$(systemctl --user show -p ActiveState --value "$unit")" = active ]; do
+	tries=$((tries - 1))
+	[ "$tries" -gt 0 ] || { kill "$!"; exit 1; }
+	sleep 0.2
+done
 kill "$!"
 `
+
+// TestBoundedEmptyScope checks that the script does not wait for the time limit when
+// systemd-run ends before it is in its scope, and the script gets no signal.
+func TestBoundedEmptyScope(t *testing.T) {
+	t.Parallel()
+	needManager(t)
+
+	cmd := boundedCommand(t, enough, "50", "60", "touch", "ran")
+	standIn(t, cmd, systemdRun, emptyScope+
+		`echo "$(systemctl --user show -p ControlGroup --value "$unit")/command" >group; exit 137`)
+
+	begin := time.Now()
+
+	assertDidNotRun(t, cmd, 1, noScope+didNotRun)
+
+	if took := time.Since(begin); took > lateAfter {
+		t.Errorf("the script ended after %v, want at most %v", took, lateAfter)
+	}
+
+	assertNoneLeft(t, cmd.Dir)
+}
 
 // TestBoundedSignalSweep sends a signal at 108 moments, from the first program behind
 // the traps of the script to a time when the command runs. A run in twelve waits for

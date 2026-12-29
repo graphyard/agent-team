@@ -857,19 +857,20 @@ sh scripts/bounded.sh <memory> <processes> <seconds> <command> [argument...]
     With `continue` alone, the kernel kills only one process, and the rest of the
     command goes on. So the command has its own group.
   - At the end, and after `HUP`, `INT` or `TERM` to the script, it kills each
-    process that is left in the scope. When the signal came before the command ran, the
-    message says so. After a signal, the script also stops the scope: `systemd-run` can
-    end before it is in the scope, and systemd then keeps the empty scope until its time
-    limit, or starts it later and lists it as failed. The script sets its traps before it makes its file and the scope. A signal
-    before the traps, in the first few milliseconds, ends the script with no message.
-    Then there is no scope and no file, and the command did not run. A signal to
-    each process of the group, such as Ctrl-C, can also end the `mktemp` of the script
-    after it made the file and before it gave the name. Then the empty file stays.
-    `TestBoundedSignalSweep` sends signals at many moments, from the traps to a time when
-    the command runs. After a `KILL` of the script, nothing does
-    that, and the scope ends at its time limit. systemd then still lists the failed
-    scope, and the file of the report stays in the temporary folder. The same can
-    happen to an inner run when the outer run ends.
+    process that is left in the scope, and then stops the scope. The kill is not enough:
+    `systemd-run` can end before it is in the scope, and systemd then keeps the empty
+    scope until its time limit, or starts it later and lists it as failed.
+  - When a signal came before the command ran, the message says so. The script sets its
+    traps before it makes its file and the scope. A signal before the traps, in the first
+    few milliseconds, ends the script with no message. Then there is no scope and no
+    file, and the command did not run. A signal to each process of the group, such as
+    Ctrl-C, can also end the `mktemp` of the script after it made the file and before it
+    gave the name. Then the empty file stays. `TestBoundedSignalSweep` sends signals at
+    many moments, from the traps to a time when the command runs.
+  - After a `KILL` of the script, nothing kills the processes of the scope before its
+    time limit. systemd then still lists the failed scope, and the file of the report
+    stays in the temporary folder. The same can happen to an inner run when the outer
+    run ends.
   - A closed input of the script is an empty input for the command. The script gives its
     input to the command, and with a closed one the command would else not run.
   - A caller can ignore signals, and its programs then ignore them too. The script sets

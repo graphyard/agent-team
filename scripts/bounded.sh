@@ -124,11 +124,17 @@ trap '[ -z "$report" ] || rm -f -- "$report"' EXIT
 # property <name>: the property of the scope that systemd has.
 property() { systemctl --user show -p "$1" --value "$unit" 2>/dev/null; }
 
-# end_scope stops each process of the scope and waits until systemd has the
-# result of the scope. It reads the result and makes systemd forget the scope. The
-# pause only keeps the loop from using a processor.
+# end_scope ends each process of the scope and waits until systemd has the result of
+# the scope. It reads the result and makes systemd forget the scope. The pause only
+# keeps the loop from using a processor.
+#
+# systemd-run can end before it is in the scope. systemd then keeps the empty scope
+# until its time limit, or starts it later and lists it as failed, so a kill is not
+# enough. A stop alone is not enough too: it sends TERM, and waits up to 90 seconds for
+# a process that ignores it. A scope that reached its time limit keeps that result.
 end_scope() {
 	systemctl --user kill --signal=KILL "$unit" 2>/dev/null
+	systemctl --user stop --no-block "$unit" 2>/dev/null
 	while state=$(property ActiveState); do
 		case $state in active | activating | deactivating) sleep 0.1 ;; *) break ;; esac
 	done
@@ -158,9 +164,6 @@ stopped() {
 		kill -s KILL "$child"
 		wait "$child"
 	} 2>/dev/null
-	# systemd-run can end before it is in the scope. systemd then keeps the empty scope
-	# until its time limit, or starts it later and lists it as failed.
-	systemctl --user stop --no-block "$unit" 2>/dev/null
 	[ -z "$unit" ] || end_scope
 	read_state
 	case $state in '' | scope) set -- "$1 before the command ran" "$2" ;; esac
