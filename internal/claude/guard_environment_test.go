@@ -241,7 +241,7 @@ func dumpSets(t *testing.T) []dumpSet {
 		{"joined", dumpForms(joinedWays(), []string{envProgram}), nil, agreement{forms: 2233, effects: 428}, 84},
 		// The guard takes break for a program that can write its input.
 		{"inputs", dumpForms(inputWays(), []string{envProgram, "echo a"}), nil, agreement{forms: 384, effects: 108}, 7},
-		{"not covered", listed, listed, agreement{forms: 9, effects: 9, listed: 9}, 0},
+		{"not covered", listed, listed, agreement{forms: 10, effects: 10, listed: 10}, 0},
 	}
 }
 

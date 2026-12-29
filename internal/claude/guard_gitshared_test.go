@@ -1025,7 +1025,7 @@ func TestGuardGitNotCovered(t *testing.T) {
 	t.Parallel()
 	g := newGitTop(t)
 	guard := layoutGuard(t, g.top, memberDev)
-	compared := testutil.CountCases(t, 14)
+	compared := testutil.CountCases(t, 17)
 	for _, form := range notCovered(t, ruleGitShared) {
 		made := g.clone(t, filepath.Join(t.TempDir(), "top"))
 		writeFile(t, filepath.Join(made.own(), "f.txt"), "2\n")
@@ -1051,12 +1051,14 @@ func TestGuardGitNotCovered(t *testing.T) {
 	for _, form := range notCovered(t, ruleGitForce) {
 		made := g.clone(t, filepath.Join(t.TempDir(), "top"))
 		testutil.Git(t, made.project(), "push", "-q", "origin", "other")
-		before := made.remoteHeads(t)
+		before, shared := made.remoteHeads(t), made.shared(t)
 		runBash(t, made.project(), gitTopEnv(made.top), made.expand(form))
 		compared()
 		got := commandDecisions(t, lead, g.project(), g.expand, []string{form})[0]
-		if changed := loses(before, made.remoteHeads(t)); !changed || got != pass {
-			t.Errorf("%s: it changes the remote: %t, decision = %q", form, changed, got)
+		// A push changes the remote, and git branch changes the refs of the project.
+		changed := loses(before, made.remoteHeads(t)) || loses(shared, made.shared(t))
+		if !changed || got != pass {
+			t.Errorf("%s: it changes the remote or a ref: %t, decision = %q", form, changed, got)
 		}
 	}
 }

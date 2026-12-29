@@ -1942,6 +1942,8 @@ remote branch, because no local copy can bring back the commits of others.
 **Not covered by `git-force`** (`TestGuardGitNotCovered` runs each line for the lead):
 
 - `r=+HEAD~1:main; git push -q origin $r`: a refspec with a `+` in a variable.
+- `n='-d -f'; echo n; git branch -q $n other`: a variable
+  whose name is in the call one more time without `$`.
 - `D=x; Da=:other; Db=main; git push -q origin $D{a,b}`: a brace behind the name of a
   variable (see the list of `secret-read`).
 
@@ -2005,6 +2007,8 @@ starts with a command):
 - `git branch -d other`: git allows it only for a merged branch.
 - `o=-f; git branch $o other HEAD~1`: an option in a variable. Only `git push` reads it.
 - `git branch ${o:--f other HEAD~1}`: words in the default text of an expansion.
+- `n='-f other HEAD~1'; echo n; git branch $n`: a variable
+  whose name is in the call one more time without `$`.
 - `printf 'git update-ref -d refs/heads/other' >s.sh; sh s.sh`: what a script, a hook
   or a config runs. So a push can remove a ref with no word for it, for example with
   `remote.<name>.mirror` in the config.
@@ -2015,6 +2019,8 @@ starts with a command, in the worktree of another task):
 - `git checkout -q -m HEAD~1`: a changed file gets a merge with the other commit. The
   same holds for `git switch -m` and `--autostash`.
 - `o=--hard; git reset -q $o`: an option in a variable.
+- `n='--hard HEAD~1'; echo n; git reset -q $n`: a variable
+  whose name is in the call one more time without `$`.
 - `git diff | git apply -R`: a patch.
 - `git mv -f .gitignore f.txt`: a name that takes the place of a file.
 - `git archive -o f.txt HEAD`: a write over a file. The same holds for `--output` of
@@ -2492,6 +2498,8 @@ starts with a command, next to a repository `../repo`):
   same call makes.
 - `f=../../proj/repo/f; read -r f <<<"$f"; rm -f "/tmp/x/$f"`: a value with `..`, or one
   that names `.git` or a protected file.
+- `n=../../proj/repo/f; echo n; rm -f "/tmp/x/$n"`: a variable
+  whose name is in the call one more time without `$`.
 - `(cd ../repo && true || cd /tmp/x/; rm -f f)`: the guard takes the last `cd` before
   the removal as its folder, also when that `cd` does not run or fails.
 - `(cd ../repo; cd /tmp/x/ | true; rm -f f)`: the same for a `cd` in a pipe.
@@ -2580,6 +2588,8 @@ line that starts with a command, and many forms more, with a made-up secret):
 
 - `read -r p <<< ~/.claude/.credentials.json; cat "$p"` and each other way to
   set or change a variable than `p=<text>`.
+- `p=/proc/self/environ; echo p; cat "$p"`: a variable
+  whose name is in the call one more time without `$`.
 - `IFS=+; p=/dev/null+$HOME/.claude/.credentials.json; cat $p`: a value that is
   split at another character than a blank.
 - `a=(~/.claude/.credentials.json); cat "${a[0]}"`: a value in an array.
@@ -2645,6 +2655,8 @@ each line that starts with a command, and `TestGuardGitMessageDump` the last one
   program that runs another one, such as `busybox env` and `script -c env`.
 - `env | sed 'w f'`: a filter that writes a file from its own script.
 - `o=-o; env | sort $o f`: an option in a variable.
+- `n='-p -x'; echo n; declare $n >f`: a variable
+  whose name is in the call one more time without `$`.
 - `jq -n env >f`: a program that prints it in its own way.
 - `jq -n '$ENV' >f`: the same.
 - `awk 'BEGIN { for (k in ENVIRON) print ENVIRON[k] }' >f`: the same.
@@ -2749,6 +2761,8 @@ The other kinds can write each key and each hook:
 - `awk 'BEGIN { print "x" >"../repo/.git/config" }'`: the same with `awk`.
 - `read -r f <<< config; echo x >../repo/.git/$f`: a path that a variable or a
   program builds. So is the folder of a `git init` that a variable names.
+- `n=../repo/.git/config; echo n; echo x >"$n"`: a variable
+  whose name is in the call one more time without `$`.
 - `Da=../repo/.git/config; echo x | tee $D{a,b}`: a brace behind the name of a
   variable (see the list of `secret-read`).
 - `echo a.b c | xargs git config`: words that another program prints.
