@@ -91,18 +91,19 @@ stays as it is written. When a variable has such a value and a known one, both c
 | Limit | What it counts | Past it |
 |---|---|---|
 | `MAX_VALUES` = 1000 | the values that the places of a call give its variables, and its given readings. The start values do not count | refused as `parse`: "its variables can have too many values" |
-| `MAX_WORK` = 11,000 | the steps of all given readings of a call: one for each program, also behind a wrapper or `-exec`, one for each reading of its options, and one for each 50 characters of its words. A quoted text counts three times, because the guard reads it again. A word, a path, a folder and a file are parts of a step (below) | the same |
+| `MAX_WORK` = 11,000 | the steps of all given readings of a call: one for each program, also behind a wrapper or `-exec`, one for each reading of its options, and one for each 50 characters of its words. A quoted text counts three times, because the guard reads it again. A word, a word of a brace, a path, a folder and a file are parts of a step (below) | the same |
 | `TIME_LIMIT` = 10 seconds (`internal/claude/hookcommon.py`) | the whole call, as today | the guard ends, and the call is refused |
 
 The guard refuses past a limit, because a call that passes there passes for no reason that a reader sees. Values multiply,
 so a short call reaches a limit: 10 variables with 2 values each give 1024 readings, and so do 10 `+=` of one variable.
 
 **The answers that the guard keeps.** Nothing moves while the guard judges a call. So it keeps the files of each glob (`glob_files`), and
-the answer of each rule for one path (`once`). The next reading only looks an answer up. Without this, a loop of 40 words with
+the answer of each rule for one path (`once`). The next reading looks an answer up. A rule that reads the list of the files again
+counts them (the table below). Without the kept answers, a loop of 40 words with
 `grep -l "$w" /usr/share/*/*/*` adds 3.6 seconds. A count alone refuses such a loop early: with `cp`, whose rule reads the list of the files in each reading, only 9
 values pass.
 
-**The loops that a reading runs.** Each one has a unit that counts it:
+**The loops that a reading runs.** Each one has a unit that counts it, or the guard keeps its answer:
 
 | Loop | Where | Unit |
 |---|---|---|
@@ -110,20 +111,31 @@ values pass.
 | the programs, also each reading of a wrapper and each one behind `-exec` | `Call.program` | a step for each |
 | the readings of the options | `read_options` | a step for each |
 | the commands of a quoted text | `text_commands`, `check_git_commands` | three steps for 50 characters |
-| a new path | `can_be_secret`, `holds_secret`, `names_git_setting`, `is_repository`, `protected`, `holds_protected`, `own_place`, `removal_limit`, `repository_marks` | 1/8 step (`NEW_PATH`) |
+| the words that a brace gives | `brace_words` | 1/500 step for each character (`CHARACTER`) |
+| a new path | `can_be_secret`, `holds_secret`, `names_git_setting`, `is_repository`, `protected`, `holds_protected`, `own_place`, `removal_limit`, `repository_marks`, `names_task_file` | 1/8 step (`NEW_PATH`). The answer is kept, also for a glob |
 | the folders that a new glob reads, and the names in them | `glob_files` | 1/8 (`FOLDER`) and 1/256 step (`NAME`) |
-| the files that a glob gave, where a rule reads the list again | `files`: `check_folder_copy`, `check_wide`, `write_folders` | 1/32 step for each (`FILE`) |
+| the files that a glob gave, where a rule reads the list | `files`: `check_folder_copy`, `check_wide`, `write_folders`, `names_task_file` | 1/32 step for each (`FILE`) |
 | each target of a copy, for each source with a `.git` or a `HEAD` | `check_folder_copy` | 1/32 step for each pair (`FILE`) |
 | each word in each folder | `any_path` | 1/128 step for each pair (`PAIR`) |
 | each `cd` before a command | `cd_folders`, which reads them one time for a command | 1/128 step for each (`PAIR`) |
+| the texts of the words of a `cd` | `cd_texts`, for `cd_folders` and `removal_folder` | the texts are kept for a reading, so each `cd` counts as the words of one command |
 
 `check_write` and `check_file_writer` also take each word in each folder. They have no unit of their own, because `check_git_words`
 counts the same words in the same folders, or `check_secret_words` does. The options give at most 64 folders.
 
-`work.py` and `shapes.py` look for the longest call that passes. `repeat.py` times the
-slowest ones 30 times each. The slowest is a loop of 38 values with 8 wrappers. The change adds 1.31 seconds of a processor
-to it (median), and 1.34 at most, with a load of 7 to 8. With a load of 11, the median is 1.34 seconds. The most is then 2.63
-seconds, and 4 of 150 runs of the five slowest calls take more than 2 seconds. The number of steps is the same in each run. The longest calls were slow before the change too: `env A=$a ls >f` 272
+**The check of this table.** A list by hand missed three loops, so `TestGuardStepsCountEachLoop` looks for them. It counts the
+function calls of Python that one more value adds, for each step that it adds, and it uses no clock. Its shapes are each program that
+the guard has a rule for, with 23 kinds of argument: at most 2,097 calls for a step, and the limit is 3,000. A guard
+with no unit for a brace makes up to 17,612 (`controls.sh`). The test does not find these loops:
+
+- a loop that calls no function, or one long call of a function that is written in C, such as a search in a long text;
+- a loop over something that none of the kinds has;
+- the work before the first given reading: the reading as written, and the list of the values. `MAX_VALUES` limits the second one.
+
+`shapes.py` looks for the longest call that passes, and `estimate.py` does it for each shape of that test. `repeat.py` times the
+slowest ones 30 times each. The slowest is a loop of 38 values with 8 wrappers. The change adds 1.34 seconds of a processor
+to it (median of 30 runs, load 10 to 12). One of its 30 runs took 3.88 seconds. The slowest shape of the test is `dd` behind 4 wrappers with 521 values: 1.28
+seconds (median, load 8 to 9). The number of steps is the same in each run. The longest calls were slow before the change too: `env A=$a ls >f` 272
 times with 40 values takes 3.30 seconds on the start tip. No past call reaches a limit. The one with the most work has 7,463 steps.
 
 The steps count the options, because `read_options` tries more than one reading of an option that no table lists. The
@@ -318,7 +330,8 @@ given reading says both in one sentence. The lead decided that the empty value c
 | N2 | `TestGuardGivenReadingOnlyAdds` (new): each call of N1, of the shell forms and of the page, also with a text that git runs, on the guard and on the guard with no given reading. A call that the second one refuses is refused by the first one with the same rule. It has no excuse, and it counts the refused calls | T2, R1, for later changes too | a guard that judges only the given readings, one that judges them first, and one that judges the given readings of a text of git in the reading as written |
 | N3 | `TestGuardValuesAgreeWithBash` (new): the random calls of section 4 with bash as the judge. An excuse needs a source with an unknown value for a variable of this word. The test counts the excused lists, each list that agrees, and each way that sets a value, against a least number. It is written before `variable_values` | R2 | `variable_values` without each of its sources, and with each source as "not known": `+=`, `export`, a loop, another variable, a default text, `:=`, `HOME`, an empty text, a later assignment. The control calls have an unknown value for a variable that no word uses, and a guard with a fault there: the excuse must not cover it |
 | N4 | `TestGuardVariableNames`: the new kinds of calls, ways and forms of the page, and `nameConditions` and `passingCalls` with the new decisions | T4 | the guard of the start tip |
-| N5 | `TestGuardVariableLimits` (new): the last call that passes and the first one that is refused, for 20 shapes: many values, readings, commands, options, folders, `cd`, wrappers and `-exec`, long words, words with many parts, quoted texts, a glob and a copy of folders. The steps are counted and not the time. `TestGuardUnknownValueHasNoReading` (new): a variable with only unknown values gives no reading | R3 | each limit one lower and one higher, no limit, and each kind of step not counted |
+| N5 | `TestGuardVariableLimits` (new): the last call that passes and the first one that is refused, for 23 shapes: many values, readings, commands, options, folders, `cd`, wrappers and `-exec`, long words, words with many parts, a brace, quoted texts, a glob and a copy of folders. The steps are counted and not the time. `TestGuardUnknownValueHasNoReading` (new): a variable with only unknown values gives no reading | R3 | each limit one lower and one higher, no limit, and each kind of step not counted |
+| N5, loops | `TestGuardStepsCountEachLoop` (new): the function calls of Python for each step, for each program that the guard has a rule for with each kind of argument (section 1.5). `guard-step-programs.txt` has the programs, and the test fails when a program of the guard has no row. `guard-step-refusals.txt` has each shape that is refused, with its reason | R3 | the guard without each one of the units and kept answers for a brace, a glob and the texts of a `cd`, and a program with no row |
 | N6 | `TestGuardValuesNotCovered` (new): each line of the new list of section 7 passes, and bash gives the word the text that the line says. Also the tests that run the lists "Not covered by" (`TestGuardGitNotCovered`, `TestGuardRemovalNotCovered`, `TestGuardRecursiveNotCovered`, `TestGuardSecretReadAgreesWithBash`, `TestGuardEnvironmentFormsAgreeWithBash`, `TestGuardGitConfigAgreesWithGit`, `TestGuardHC`, `TestGuardClaude`), with the lines that go. Each one counts the lines that it read | T4 | a line of today that stays on the page; a line that is refused |
 | N7 | `TestGuardProtected`, where two cases with a path from a variable change to `protected`, and `TestGuardProtectedFormsAgreeWithBash`, with each kind of file in a variable, also as `${n:?}` in single quotes | L3 | `open` in place of `built` taken back, in each of its places |
 | N8 | `TestGuardRecursiveRemoval` and `TestGuardRecursiveRemovalAgreesWithBash`, with no change. `TestGuardPlainRemovalAgreesWithBash`, `TestGuardEmptyValueNamesTheFolder` and `TestGuardBuiltinsAgreeWithBash` get new counts, and each call behind a new count is read before the count changes | R3 | a given reading that uses a value with an unknown part where the reading as written knows the text |
@@ -340,7 +353,7 @@ the start values of a text that git runs, and the sentence of the reason. Each o
 | File | Change |
 |---|---|
 | `internal/claude/guard.py` | `Word`, `Command`, `Parser.loop_head`, `Parser.simple`, `default_parts`, `check_write`, `check_file_writer`, `text_commands`, `option_word`, `read_options`, `check_git_texts`, `check_call`, and the new code of sections 1.3 to 1.5. The comments of `check_file_writer` and `check_folder_copy` ("A path that a variable builds is not checked") go. The one of `check_script_file` becomes "A path that the guard does not know is not checked" |
-| `internal/claude/guard_names_test.go`, a new `guard_values_test.go`, and the files of the tests of N6 and N7 | The tests |
+| `internal/claude/guard_names_test.go`, the new `guard_values_test.go` and `guard_steps_test.go`, and the files of the tests of N6 and N7 | The tests |
 | `internal/session/testdata/golden/` | The copies of the guard, written again with the flag of the golden test |
 | `docs/20-config-generator.md` | Section 7 |
 | `docs/90-decisions/0061-values-of-variables-in-the-guard.md`, `0044-guard-hook-and-member-boundary.md` (status line), `README.md` there | Section 8 |
@@ -465,6 +478,7 @@ In short:
 | 1000 values | The largest past call had 256 readings | 64 readings: it refuses 4 past calls that pass today. No limit: the hook waits 10 seconds |
 | Keep the answer for a path and the files of a glob | A reading repeats most of the words of the one before. With the answers kept, a loop over a large glob costs a look-up | Only count more steps: a loop with a large glob then passes with a few values only |
 | Steps with weights, and no clock | The decision is the same on each machine and at each load, so a test can hold the limit | A limit on the time: a busy machine refuses a call that passed before |
+| The words of a brace count by their characters, and are not kept | The time of a word grows with its characters: 1.4 microseconds for a short one, and 9 with 100 more characters (`brace_cost.py`). The words hold the value, so the next reading has other words | A part of a step for each word: long words then cost too little. Keep the words: a brace behind a value gives new ones in each reading |
 | 11,000 steps, and not characters | Many short commands and unknown options cost the most time. With this limit, the median of the time that the change adds to the slowest shape is 1.3 seconds (section 1.5) | A limit on the characters alone: 100 short commands take 3.2 seconds. 10,000 steps with one step for 25 characters: it refuses a past call of normal work |
 | One sentence in the refusal of a given reading, for each rule | The member sees a call that looks harmless, and the cause is a value at another place | Text in each rule: 20 places. No text: the member writes the call again in the same form |
 | The empty value counts for each rule (L8) | An exception for one rule is what failed before. `a=; cat $a` waits in bash too | No empty value for `no-input`: a call that waits passes |

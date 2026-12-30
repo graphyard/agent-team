@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -442,6 +443,28 @@ func checkGuardCase(t *testing.T, f *guardFixture, g guardHook, c *guardCase) {
 	stdin := hookInput(t, tool, folder, commandInput(f.expand(c.Command)))
 	if got := runGuard(t, g, stdin); got != c.Want {
 		t.Errorf("decision = %q, want %q (%s)", got, c.Want, c.Why)
+	}
+}
+
+// TestGuardTaskReadNamesEachFile checks that a glob with one task file between many folders is refused, and that a
+// bracket in the folder of the shell is no glob for a file that a variable names.
+func TestGuardTaskReadNamesEachFile(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	many, bracket := filepath.Join(f.task, "many"), filepath.Join(f.task, "x[1]")
+	mkdirs(t, bracket)
+	for i := range 30 {
+		mkdirs(t, filepath.Join(many, strconv.Itoa(i)))
+	}
+	writeFile(t, filepath.Join(many, "log.md"), "x\n")
+	writeFile(t, filepath.Join(bracket, "log.md"), "x\n")
+	g := newGuardHook(t, f, memberDev)
+	compared := testutil.CountCases(t, 2)
+	for folder, command := range map[string]string{many: "cat *", bracket: "n=log.md; cat $n"} {
+		if got := runGuard(t, g, hookInput(t, guardBash, folder, commandInput(command))); got != ruleTaskRead {
+			t.Errorf("%s in %s: decision = %q, want %q", command, folder, got, ruleTaskRead)
+		}
+		compared()
 	}
 }
 

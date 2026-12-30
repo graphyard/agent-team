@@ -862,8 +862,9 @@ class Work:
 
 
 # The parts of a step (see MAX_WORK): a word, a path that a rule judges for the first time, a folder that a glob reads
-# and a name in it, a file that a glob gave, and a path in a folder that a rule looks up again.
-WORD, NEW_PATH, FOLDER, NAME, FILE, PAIR = 1 / 64, 1 / 8, 1 / 8, 1 / 256, 1 / 32, 1 / 128
+# and a name in it, a file that a glob gave, a path in a folder that a rule looks up again, and a character of a text
+# that a brace gives.
+WORD, NEW_PATH, FOLDER, NAME, FILE, PAIR, CHARACTER = 1 / 64, 1 / 8, 1 / 8, 1 / 256, 1 / 32, 1 / 128, 1 / 500
 
 
 def once(rule):
@@ -1309,7 +1310,9 @@ def brace_words(chars):
     tails = brace_words(chars[end + 1:])
     if len(middles) * len(tails) > MAX_WORDS:
         raise unreadable("its braces give too many words")
-    return [chars[:start] + middle + tail for middle in middles for tail in tails]
+    words = [chars[:start] + middle + tail for middle in middles for tail in tails]
+    Work.done += sum(map(len, words)) * CHARACTER
+    return words
 
 
 def glob_pattern(tokens):
@@ -2909,19 +2912,22 @@ def task_file(path):
     return bool(parts) and not exempt and os.path.isfile(path)
 
 
-def check_task_read(command, files, cwd):
+@once
+def names_task_file(path):
+    """Report whether a file that the pattern path names is a task file."""
+    return any(map(task_file, files(path)))
+
+
+def check_task_read(command, read, cwd):
     """Refuse a cat, or a sed that only prints, that shows a task file in the
     output of the call. The auto mode of Claude Code can refuse such a read and
     give no reason. A command in a pipe, a substitution or a file is not
     refused: its output does not reach the call."""
     if command.hidden:
         return
-    for word in files + [target for op, target in command.redirects if op in ("<", "<>")]:
+    for word in read + [target for op, target in command.redirects if op in ("<", "<>")]:
         path = absolute(word, cwd)
-        paths = [path]
-        if word.built and re.search(r"[*?\[]", word.value):
-            paths = glob_files(path)
-        if any(task_file(p) for p in paths):
+        if names_task_file(path if word.built and GLOB.search(word.value) else literal(path)):
             raise Refusal("task-read", "Read task files with the Read tool, one file per call.")
 
 
@@ -3287,8 +3293,8 @@ class Call:
             self.numbers[id(command)] = number
             if self.cd_words(command):
                 self.cds.setdefault(command.scope, []).append((number, self.cd_words(command)))
-        # The folders of each command (see folders and cd_folders).
-        self.places, self.cd_places = {}, {}
+        # The folders of each command (see folders and cd_folders), and the texts of each cd.
+        self.places, self.cd_places, self.texts = {}, {}, {}
         self.xargs = any("xargs" in wrappers for c in commands for _, wrappers in self.readings[id(c)])
 
     @functools.cached_property
@@ -3308,6 +3314,12 @@ class Call:
         held = [cd for end in range(1, len(command.scope) + 1) for cd in self.cds.get(command.scope[:end], ())]
         return [words for number, words in sorted(held, key=lambda cd: cd[0]) if number < self.numbers[id(command)]]
 
+    def cd_texts(self, words):
+        """Return each word behind the first one of words, those of a cd, with its patterns."""
+        if id(words) not in self.texts:
+            self.texts[id(words)] = [(word, patterns(word)) for word in words[1:]]
+        return self.texts[id(words)]
+
     def folders(self, command):
         """Return the patterns of the folders where the words of command can start:
         those of cd_folders, and those of its options (see option_folders)."""
@@ -3322,7 +3334,7 @@ class Call:
         if id(command) not in self.cd_places:
             found = [literal(self.cwd)]
             for words in self.cds_before(command):
-                found += [os.path.join(found[-1], text) for word in words[1:] for text in patterns(word)
+                found += [os.path.join(found[-1], text) for _, texts in self.cd_texts(words) for text in texts
                           if not text.startswith("-")]
             Work.done += len(found) * PAIR
             self.cd_places[id(command)] = found
@@ -3428,7 +3440,7 @@ class Call:
         the last cd before it in its subshell, or UNKNOWN."""
         folder = literal(self.cwd)
         for cd in self.cds_before(command):
-            found = [t for w in cd[1:] if not w.value.startswith("-") for t in patterns(w)]
+            found = [text for word, texts in self.cd_texts(cd) if not word.value.startswith("-") for text in texts]
             known = cd[0].value == "cd" and len(found) == 1 and found[0] != "-"
             folder = path_below(folder, found[0]) if known else UNKNOWN
         return last_folder(list(itertools.takewhile(lambda w: w is not program, command.words)), folder)

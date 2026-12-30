@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -617,25 +618,37 @@ type valueShape struct {
 	last int
 }
 
+// numbered returns the text form with each number below count in the place of #.
+func numbered(count int, form string) string {
+	var text strings.Builder
+	for i := range count {
+		fmt.Fprint(&text, strings.ReplaceAll(form, "#", strconv.Itoa(i)))
+	}
+	return text.String()
+}
+
+// addMany makes the folders {own}/many/0 and so on, each with a HEAD, and spreads files over them. The name of a file
+// is prefix with its number.
+func (f *valuesFixture) addMany(t *testing.T, folders, files int, prefix string) {
+	t.Helper()
+	for i := range folders {
+		mkdirs(t, f.expand(fmt.Sprintf("{own}/many/%d", i)))
+		writeFile(t, f.expand(fmt.Sprintf("{own}/many/%d/HEAD", i)), "x\n")
+	}
+	for i := range files {
+		writeFile(t, f.expand(fmt.Sprintf("{own}/many/%d/%s%d", i%folders, prefix, i)), "x\n")
+	}
+}
+
 // valueLoop returns a loop with count values that runs command a number of times.
 func valueLoop(count, times int, command string) string {
-	values := make([]string, count)
-	for i := range values {
-		values[i] = fmt.Sprintf("v%d", i)
-	}
-	return "for a in " + strings.Join(values, " ") + "; do " + strings.Repeat(command+"; ", times) + "done"
+	return "for a in " + numbered(count, "v# ") + "; do " + strings.Repeat(command+"; ", times) + "done"
 }
 
 func valueShapes() []valueShape {
 	return []valueShape{
 		{"many values", func(n int) string { return valueLoop(n, 1, "cat $a") }, 1000},
-		{"many variables", func(n int) string {
-			var call strings.Builder
-			for i := range n {
-				fmt.Fprintf(&call, "v%d=x; v%d=y; : $v%d; ", i, i, i)
-			}
-			return call.String()
-		}, 8},
+		{"many variables", func(n int) string { return numbered(n, "v#=x; v#=y; : $v#; ") }, 8},
 		{"values that grow", func(n int) string { return "p=; " + strings.Repeat("p+=x; ", n) + "cat -- a$p" }, 101},
 		{"many readings", func(n int) string {
 			return "for b in" + strings.Repeat(" {1,2,3,4,5}", 5) + "; do " + valueLoop(n, 1, "echo $a $b") + "; done"
@@ -651,6 +664,8 @@ func valueShapes() []valueShape {
 		}, 655},
 		// The files of a glob that stays are read one time, so only the values count.
 		{"a glob that stays", func(n int) string { return valueLoop(n, 1, "grep -l $a many/*/*") }, 1000},
+		{"a glob that a cat reads", func(n int) string { return valueLoop(n, 1, "cat many/*/* $a") }, 1000},
+		{"a new glob that a cat reads", func(n int) string { return valueLoop(n, 1, "cat many/*/[!$a]*") }, 330},
 		{"a glob that changes", func(n int) string {
 			return valueLoop(n, 1, "wc -l many/*/$a* many/*/x$a* many/*/y$a*")
 		}, 400},
@@ -666,6 +681,10 @@ func valueShapes() []valueShape {
 		{"many parts of a word", func(n int) string {
 			return valueLoop(n, 1, "cat $a"+strings.Repeat(":x", 1000))
 		}, 215},
+		{"many words of a brace", func(n int) string {
+			brace := "{x" + strings.Repeat(",x", 24) + "}/{x" + strings.Repeat(",x", 39) + "}"
+			return valueLoop(n, 1, "cat "+strings.Repeat("d/", 50)+brace+" $a")
+		}, 51},
 		{"many -exec", func(n int) string {
 			return valueLoop(n, 1, "find d "+strings.Repeat("-exec echo {} + ", 60)+"-name $a")
 		}, 137},
@@ -688,15 +707,9 @@ func valueShapes() []valueShape {
 func TestGuardVariableLimits(t *testing.T) {
 	t.Parallel()
 	f := newValuesFixture(t)
-	for i := range 30 {
-		mkdirs(t, f.expand(fmt.Sprintf("{own}/many/%d", i)))
-		writeFile(t, f.expand(fmt.Sprintf("{own}/many/%d/HEAD", i)), "x\n")
-	}
-	for i := range 900 {
-		writeFile(t, f.expand(fmt.Sprintf("{own}/many/%d/%d", i/30, i)), "x\n")
-	}
+	f.addMany(t, 30, 900, "")
 	shapes := valueShapes()
-	compared := testutil.CountCases(t, 20)
+	compared := testutil.CountCases(t, 23)
 	for _, shape := range shapes {
 		t.Run(shape.name, func(t *testing.T) {
 			t.Parallel()

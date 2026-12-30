@@ -56,15 +56,13 @@ def note_join(*parts):
 
 join = os.path.join
 listed, built = [], []
-caches = [value for value in vars(guard).values() if hasattr(value, "cache_clear")]
 os.path.join = note_join
 sys.addaudithook(note_list)
 signal.signal(signal.SIGALRM, too_slow)
 results = []
 for text in inputs:
     guard.drop(guard.record_path())
-    for kept in caches:
-        kept.cache_clear()
+    forget()
     listed.clear()
     built.clear()
     sys.stdin, out, error = io.StringIO(text), io.StringIO(), ""

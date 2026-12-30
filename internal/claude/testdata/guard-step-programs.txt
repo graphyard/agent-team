@@ -1,0 +1,77 @@
+# The programs of TestGuardStepsCountEachLoop. The head of a section is a command: %p stands for each program of
+# the section, %a for an argument of stepKinds, and $w for the variable of a loop. Each name that the guard compares a
+# program with is in one of them, or in the section "no program" with its reason.
+== %p %a $w
+. : alias awk base64 basename bash bind cat cksum cmp column comm compgen cut
+dash declare diff dirname docker du echo egrep enable eval expand export false fc fgrep file fmt fold getopts
+grep gsed hash head in jq ksh let local ls man mapfile md5sum mkdir nl od paste
+pgrep printf ps python3 read readarray readlink readonly realpath rev rg sed sh sha256sum
+shopt sort source stat strings tac tail tee touch tr trap true truncate type typeset unset wait wc which zsh
+== %p %a $w ]
+[
+== %p -e %a && -e $w ]]
+[[
+== %p -e %a -o -e $w
+test
+== (%p %a; ls $w)
+cd popd pushd
+== %p task check %a $w
+agent-team
+== %p status %a $w
+claude hc herdr herdr-app herdr-core
+== %p pr view %a $w
+gh
+== %p 700 %a $w
+chgrp chmod chown
+== %p %a {tmp}/$w
+rm rmdir shred unlink
+== %p %a {tmp}/$w {tmp}/d
+mv
+== %p %a $w {tmp}/d
+cp install ln rsync
+== %p -r %a $w {own}/many/*
+cp rsync
+== %p if=%a bs=$w of={tmp}/x
+dd
+== %p %a -name $w
+find
+== %p -cf x.tar %a $w
+tar
+== %p x.zip %a $w
+zip
+== %p cat %a $w
+builtin command doas env exec nice nohup setsid stdbuf sudo time xargs
+== %p 5 cat %a $w
+timeout
+== git %p %a $w
+add am annotate apply archive backfill bisect blame branch bugreport bundle cat-file check-attr check-ignore
+check-mailmap check-ref-format checkout checkout-index cherry cherry-pick clean clone column commit commit-graph
+commit-tree count-objects describe diagnose diff diff-files diff-index diff-pairs diff-tree difftool fast-export
+fast-import fetch-pack filter-branch fmt-merge-msg for-each-ref format-patch fsck gc get-tar-commit-id grep
+hash-object help index-pack init init-db interpret-trailers last-modified log ls-files ls-remote ls-tree mailinfo
+mailsplit maintenance merge merge-base merge-file merge-tree mktag mktree mv name-rev
+pack-objects pack-redundant pack-refs patch-id prune prune-packed push range-diff read-tree rebase receive-pack
+reflog repack replay repo request-pull rerere reset restore rev-list rev-parse revert rm send-pack
+shortlog show show-branch show-index show-ref sparse-checkout stash status stripspace submodule switch symbolic-ref
+tag unpack-file unpack-objects update-index update-ref update-server-info var verify-commit verify-pack verify-tag
+version whatchanged write-tree
+== git %p --get a.b %a $w
+config
+== git %p --depth=$w %a
+fetch pull
+== git %p show %a $w
+notes remote
+== git %p list %a $w
+refs worktree
+== git %p verify %a $w
+multi-pack-index
+== git %p -l %a $w
+replace
+== %p log %a $w
+git
+== no program
+-h --help --version -v: an option of git with no subcommand
+- -C -R --repo: an option of cd, git or gh
+remove rename set-branches set-url: a word of git remote
+HOME CLAUDE_CONFIG_DIR AGENT_TEAM_USER_CLAUDE_DIR: a variable
+settings.json settings.local.json ..: a name of a file or a folder

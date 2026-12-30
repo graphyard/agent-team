@@ -52,12 +52,19 @@ type guardLists struct {
 }
 
 // loadGuard is the start of a program that has the names of the guard script at its first
-// argument in guard. The time limit of the script is for one call, so it is off here.
+// argument in guard. The time limit of the script is for one call, so it is off here. Its function
+// forget drops the answers that the guard keeps for one call, as a new process does.
 const loadGuard = `import importlib.util, json, signal, sys
 spec = importlib.util.spec_from_file_location("guard", sys.argv[1])
 guard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guard)
 signal.alarm(0)
+caches = [value for value in vars(guard).values() if hasattr(value, "cache_clear")]
+
+
+def forget():
+    for kept in caches:
+        kept.cache_clear()
 `
 
 // listProgram prints the lists of a guard script as JSON.

@@ -1,0 +1,38 @@
+# The shapes of TestGuardStepsCountEachLoop that have no count. The head of a section is the reason. A line has the
+# rule, the kinds of argument, the commands and the programs. The rule refuses a loop of two values, so no more values
+# can pass. It is none when the second value adds no reading, and pass for an exception to a later line. A * at the end
+# of a name stands for each text. The first line that has a shape counts. The test fails for a name that no shape needs.
+== The guard does not judge these programs in the text of flock, and [[ is a keyword only at the start of a command.
+pass | a glob in a text, a brace in a text | * | [[ eval claude gh hc herdr herdr-app herdr-core shred
+pass | a glob in a text of git, many -exec, many assignments, many wrappers | * | [[
+== The guard reads no variable in [[ ]], so a value adds no reading.
+none | * | * | [[
+== The guard refuses the program in each form with a value.
+shell | * | * | eval
+claude | * | * | claude
+gh | * | * | gh
+hc | * | * | hc herdr herdr-app herdr-core
+destructive | * | * | shred
+== A member runs git with no wrapper, and in no subshell that changes its folder.
+cd | many cd* | git %p*, %p log %a $w | *
+git-form | many -exec, many assignments, many wrappers | git %p*, %p log %a $w | *
+== These kinds have no git command that the class of the member reads.
+pass | a glob in a text, a brace in a text | git %p %a $w | difftool fast-import fetch-pack filter-branch gc mailinfo mailsplit maintenance pack-refs prune prune-packed push rebase receive-pack repack replay send-pack stash symbolic-ref update-ref update-server-info
+== The class of the member has none of these git commands.
+git-push | * | git %p %a $w | push
+git-stash | * | git %p %a $w | stash
+git-shared | * | git %p %a $w | difftool fast-import fetch-pack filter-branch gc mailinfo mailsplit maintenance pack-refs prune prune-packed rebase receive-pack repack replay send-pack symbolic-ref update-ref update-server-info
+== The option -C of the kind moves or makes a branch by force.
+git-shared | many folder options | git %p %a $w | branch switch
+== A word behind the first one is a branch that the command writes.
+git-shared | many new paths | git %p --depth=$w %a | fetch pull
+== The files of the glob are the files of a git repository.
+git-config | a glob in a text of git, a glob of repositories | git %p %a $w | init init-db
+protected | a glob of repositories | %p -r %a $w {own}/many/* | rsync
+== The program cannot be in this place: find gives it more paths, or a wrapper or an assignment is before a subshell.
+destructive | many -exec | %p %a {tmp}/$w | rm
+destructive | many -exec | %p if=%a bs=$w of={tmp}/x | dd
+parse | many -exec, many assignments, many wrappers | (%p %a; ls $w) | cd popd pushd
+== The guard cannot tell the options of sudo from those of the program.
+shell | many wrappers | %p -e %a -o -e $w | test
+shell | many wrappers | %p -r %a $w {own}/many/* | cp rsync
