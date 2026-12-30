@@ -744,12 +744,12 @@ fixes (`DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
 `GIT_CONFIG_COUNT`,
 `GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0`, `GIT_CONFIG_PARAMETERS`). A capability `env` that sets
 one of them fails the build. A persona `env` value for one of them is
-replaced by the fixed value. The build also refuses `HC_*`,
-`CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_OAUTH_TOKEN` and `AGENT_TEAM_PROGRAM` in the
-`env` of a capability
-and of a persona: the launch or `agent-team start` sets them for the member, so
-a value there would do nothing, or take the config, the login or the judge of
-the member away ([ADR 0053](90-decisions/0053-start-and-stop.md)).
+replaced by the fixed value. The build also refuses `HC_*`, `AGENT_TEAM_*`,
+`CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN` in the `env` of a capability
+and of a persona. agent-team keeps these names for itself, also those that it
+does not set today: a value there could change what the launch, the guard or the
+judge of the member does ([ADR 0053](90-decisions/0053-start-and-stop.md),
+[ADR 0062](90-decisions/0062-a-login-for-the-judge.md)).
 
 A persona that names a capability with no mapping for its provider fails
 the build, unless the capability gives `mcp_servers`, `env` or `tools`.

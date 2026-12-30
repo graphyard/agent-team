@@ -208,18 +208,22 @@ func TestCapabilityReservedEnv(t *testing.T) {
 }
 
 // TestReservedEnv checks that neither a persona nor a capability can set a
-// variable that the launch or agent-team start sets, and that a name that only
-// starts like one passes.
+// variable that agent-team keeps for itself, also one that it does not set
+// today, and that a name that only starts like one passes.
 func TestReservedEnv(t *testing.T) {
 	t.Parallel()
-	names := []string{"HC_X", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "AGENT_TEAM_PROGRAM", "HCX"}
+	free := []string{"HCX", "AGENT_TEAMX"}
+	names := append([]string{
+		"HC_X", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "AGENT_TEAM_PROGRAM",
+		"AGENT_TEAM_USER_CLAUDE_DIR", "AGENT_TEAM_MEMBER_ENV", "AGENT_TEAM_NOT_USED",
+	}, free...)
 	capabilityOf := func(name string) string { return strings.ToLower(strings.ReplaceAll(name, "_", "-")) }
 	files := map[string]string{teamTFile: listTeamLead}
 	for _, name := range names {
 		files["capabilities/"+capabilityOf(name)+".yaml"] = "env: {" + name + ": x}\n"
 	}
 	f := newFixture(t, files)
-	compared := testutil.CountCases(t, 10)
+	compared := testutil.CountCases(t, 18)
 	for _, name := range names {
 		capability := capabilityOf(name)
 		for by, layer := range map[string]string{
@@ -230,7 +234,7 @@ func TestReservedEnv(t *testing.T) {
 				t.Parallel()
 				defer compared()
 				_, err := f.env.Team(teamT, session(t, with(layer)), vars())
-				if name == "HCX" {
+				if slices.Contains(free, name) {
 					if err != nil {
 						t.Errorf("err = %v, want none", err)
 					}

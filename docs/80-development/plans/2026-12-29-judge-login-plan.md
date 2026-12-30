@@ -376,7 +376,7 @@ Then the user ends the process `judge serve` of this member with `kill -9` and i
 | Commit | Files |
 |---|---|
 | 1. The commands | the new package `internal/judge` (service, stand-in, lift), `cmd/agent-team/commands.go` and `help.go` with their tests, `CLAUDE.md` (package map), ADR 0062 with its index row and the notes in ADR 0002 and ADR 0053, `docs/20-config-generator.md` (section 10) |
-| 2. The members use them | `internal/session/launch.go`, `session.go` and `open.go` (a member names its TokenEconomizer state), `internal/teamcore/start.go` and `variables.go`, `internal/project/project.go` and `internal/resolve/capability.go` (the reserved name `AGENT_TEAM_PROGRAM`), the tests, the golden files, `.gitignore` (git must not ignore the golden `judge/bin/`), `internal/sourcescheck`, the docs below, and `B-274` to `done/` with `make index` |
+| 2. The members use them | `internal/session/launch.go`, `session.go` and `open.go` (a member names its TokenEconomizer state), `internal/teamcore/start.go` and `variables.go`, `internal/project/project.go` and `internal/resolve/capability.go` (`pass_env` refuses `AGENT_TEAM_PROGRAM`, and an `env` each `AGENT_TEAM_*`), the tests, the golden files, `.gitignore` (git must not ignore the golden `judge/bin/`), `internal/sourcescheck`, the docs below, and `B-274` to `done/` with `make index` |
 
 These places change with commit 2, and no search of the table below finds them:
 

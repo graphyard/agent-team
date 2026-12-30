@@ -294,6 +294,33 @@ func TestCLIValidate(t *testing.T) {
 	}
 }
 
+// TestCLIValidateReservedEnv checks that validate refuses a persona and a
+// capability that set a variable of agent-team.
+func TestCLIValidateReservedEnv(t *testing.T) {
+	t.Parallel()
+	const env = "env: {AGENT_TEAM_USER_CLAUDE_DIR: /x}"
+	tests := []struct{ name, with, by string }{
+		{"persona", env, "the persona"},
+		{"capability", "capabilities: [own]", "capability own"},
+	}
+	compared := testutil.CountCases(t, 2)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			f := lockedFixture(t)
+			write(t, filepath.Join(f.root, project.DirName, "capabilities", "own.yaml"), env+"\n")
+			write(t, filepath.Join(f.root, project.DirName, "teams", "dev.yaml"),
+				"name: dev\nmembers:\n  tester: {persona: ext:personas/tester, with: {"+tt.with+"}}\n")
+			r := f.exec(nameValidate, teamFlag, devTeam)
+			want := "member tester: " + tt.by + ": env AGENT_TEAM_USER_CLAUDE_DIR is reserved"
+			if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, want) {
+				t.Fatalf("%+v, want exit 1, no stdout and stderr with %q", r, want)
+			}
+		})
+	}
+}
+
 // TestCLITaskTemplatesChecked checks A2 and A29: validate, build and task
 // check load the task file templates in effect, so a template that lacks a
 // core field, a new brief template with no header and a bad file name fail each

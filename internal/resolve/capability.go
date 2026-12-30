@@ -211,8 +211,8 @@ func (*ConflictError) Unwrap() error { return ErrConflict }
 var ErrReservedEnv = errors.New("reserved env variable")
 
 // ReservedEnvError reports the env of a persona or of a capability that sets a
-// variable that the launch or agent-team start sets, or the env of a
-// capability that sets one that the build fixes (see [FixedEnv]). It matches
+// variable that agent-team keeps for itself, or the env of a capability that
+// sets one that the build fixes (see [FixedEnv]). It matches
 // [ErrReservedEnv]. A *ReservedEnvError is safe for concurrent reads.
 type ReservedEnvError struct {
 	Capability string // Capability is the capability name as written, or "" for the persona.
@@ -252,12 +252,12 @@ func FixedEnv() map[string]string {
 	}
 }
 
-// startEnv reports whether the launch or agent-team start sets the variable name
-// to a value of the member or of the session (ADR 0053, ADR 0062). A value in an env
-// would do nothing, or take the config, the login or the judge of the member away.
+// startEnv reports whether agent-team keeps the variable name for itself, also
+// when it does not set the variable today (ADR 0053, ADR 0062). A value in an env
+// could change what the launch, the guard or the judge of the member does.
 func startEnv(name string) bool {
-	return strings.HasPrefix(name, "HC_") || name == "CLAUDE_CONFIG_DIR" || name == "CLAUDE_CODE_OAUTH_TOKEN" ||
-		name == "AGENT_TEAM_PROGRAM"
+	return strings.HasPrefix(name, "HC_") || strings.HasPrefix(name, "AGENT_TEAM_") ||
+		name == "CLAUDE_CONFIG_DIR" || name == "CLAUDE_CODE_OAUTH_TOKEN"
 }
 
 // The capability keys that make a capability valid without a mapping for the

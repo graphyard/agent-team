@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-29
-- Amends: [ADR 0002](0002-core-tools.md) (which program makes the model call of the loop guard, and with which login),
+- Amends: [ADR 0002](0002-core-tools.md) (which program makes the model call of the loop guard, and with which login;
+  the reserved env variables),
   [ADR 0053](0053-start-and-stop.md) (what the launch script starts, and what `start` removes from the state folder)
 
 ## Decision
@@ -43,6 +44,9 @@ call had no login, and the plugin wrote a pause and turned its model calls off.
   file, and leaves a link and each other file.
 - **The judge is never a reason to stop.** When the script finds no usable path of `claude` or of `agent-team`, the member
   starts with no service and no stand-in. The file `judge/log` has the reason.
+- **Reserved names.** The `env` of a persona or of a capability cannot set a name that starts with `AGENT_TEAM_`: the build
+  and `validate` refuse it. agent-team keeps these names for itself, also those that it does not set today. The owner
+  decided this on 2026-12-29.
 
 The owner accepted one cost on 2026-12-26: a script of a member can run the stand-in, and gets an answer of the small model
 to its own text, within the limits. It chooses no flag, folder, variable or model, and no answer has the token. The owner
@@ -56,6 +60,8 @@ also decided that no member gets a credential.
 - **The token on the standard input of the service**: each call needs it in its environment anyway.
 - **A service in Python in the session folder**: a second language for a program with processes and limits.
 - **One service for the team**: its end needs the state of all members.
+- **A list of the reserved names**: the first form of this rule named only `AGENT_TEAM_PROGRAM`. It was not complete:
+  `AGENT_TEAM_USER_CLAUDE_DIR`, which the guard reads, passed.
 - **A patch of the plugin**: the plugin finds `claude` on the `PATH`, so it needs none.
 
 ## Rationale
@@ -77,6 +83,9 @@ also decided that no member gets a credential.
   for a missing login and keeps only the end of the reason, so the words of the reason cannot decide.
 - `start` gives the path of `agent-team` to the script. The `PATH` can have another version, and a path in the build output
   differs between computers.
+
+The rule on the reserved names has a cost: a project whose persona or capability sets such a name for a purpose of its own
+no longer builds, and must choose another name.
 
 A program of the same user can change the files of a call while it runs. Only another user or a sandbox is a boundary
 between programs of one user, and the members have none.
