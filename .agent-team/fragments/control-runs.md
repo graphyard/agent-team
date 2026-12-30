@@ -33,3 +33,6 @@ Trial `L-20261221-f6fb41`: write the load (`/proc/loadavg`) next to each
 timing that you report. Trial `L-20261221-edd576`: run the tests of
 `internal/tools` with `-count=1`, so that the Go test cache cannot give an old
 result.
+
+Generated shell text (lesson `L-20261228-a72440`): before a probe or a test gives generated text to a shell, read section 13.8 of
+`docs/80-development/50-process-feedback.md`.
