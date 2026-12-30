@@ -120,7 +120,7 @@ func TestPassEnvRefusals(t *testing.T) {
 	const caller = "a login or a setting of the Claude session or the core of the caller"
 	const sets = "sets it for each member"
 	file := func(f fixture) string { return filepath.Join(f.root, project.DirName, "project.yaml") }
-	compared := testutil.CountCases(t, 40)
+	compared := testutil.CountCases(t, 43)
 	for names, want := range map[string]string{
 		"HC_X":                       "pass_env has HC_X: it is " + caller,
 		"CLAUDE_X":                   "pass_env has CLAUDE_X: it is " + caller,
@@ -132,6 +132,7 @@ func TestPassEnvRefusals(t *testing.T) {
 		"AGENT_TEAM_USER_CLAUDE_DIR": "pass_env has AGENT_TEAM_USER_CLAUDE_DIR: agent-team " + sets,
 		"AGENT_TEAM_MEMBER_ENV":      "pass_env has AGENT_TEAM_MEMBER_ENV: agent-team " + sets,
 		"AGENT_TEAM_PROGRAM":         "pass_env has AGENT_TEAM_PROGRAM: agent-team " + sets,
+		"AGENT_TEAM_CLAUDE_TRIED":    "pass_env has AGENT_TEAM_CLAUDE_TRIED: agent-team " + sets,
 		"DISABLE_AUTOUPDATER":        "pass_env has DISABLE_AUTOUPDATER: agent-team " + sets,
 		"A=B":                        "/pass_env/0",
 		"A, A":                       "/pass_env",

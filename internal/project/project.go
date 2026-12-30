@@ -193,7 +193,7 @@ func notPassed(name string) string {
 		return "it is a login or a setting of the Claude session or the core of the caller"
 	case starts("GIT_CONFIG_"), name == "XDG_CONFIG_HOME", name == "XDG_STATE_HOME",
 		name == "AGENT_TEAM_USER_CLAUDE_DIR", name == "AGENT_TEAM_MEMBER_ENV",
-		name == "AGENT_TEAM_PROGRAM", name == "DISABLE_AUTOUPDATER":
+		name == "AGENT_TEAM_PROGRAM", name == "AGENT_TEAM_CLAUDE_TRIED", name == "DISABLE_AUTOUPDATER":
 		return "agent-team sets it for each member"
 	default:
 		return ""

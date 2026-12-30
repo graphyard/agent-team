@@ -20,9 +20,16 @@ import (
 const StandInFile = "bin/" + program
 
 const (
-	varToken = "CLAUDE_CODE_OAUTH_TOKEN" //nolint:gosec // G101: the name of a variable, not a value.
-	varPath  = "PATH"
-	program  = "claude"
+	// TokenVar names the variable with the login of a member. The claude of a member
+	// has it, and a hook has not.
+	TokenVar = "CLAUDE_CODE_OAUTH_TOKEN" //nolint:gosec // G101: the name of a variable, not a value.
+	// TriedVar names the variable with the paths of the claudes that ran for the
+	// start of a member, in the form of a PATH. The launch script puts its claude
+	// there, and [Ask] each one that it runs, so no claude runs two times.
+	TriedVar = "AGENT_TEAM_CLAUDE_TRIED"
+
+	varPath = "PATH"
+	program = "claude"
 	// socketFile is the socket in the judge folder. The service and the stand-in
 	// go into the folder and use this name, because the path of a socket can have
 	// only about 100 bytes.
@@ -45,7 +52,7 @@ var (
 	errRelative  = errors.New("the judge is off: the folder and claude need an absolute path")
 	errEnded     = errors.New("the member ended")
 	errForm      = errors.New("refused: this claude only passes on the one model call of TokenEconomizer")
-	errNoVersion = errors.New("there is no other claude on the PATH")
+	errNoOther   = errors.New("there is no other claude on the PATH")
 	errNoService = errors.New("the service of the judge does not answer: see the file log in")
 	errNoReply   = errors.New("the service of the judge ended with no answer")
 	errEmpty     = errors.New("the text is empty")
@@ -112,7 +119,7 @@ func callEnv(env []string) []string {
 	return slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
 		name, _, _ := strings.Cut(kv, "=")
 		return !strings.HasPrefix(name, "LC_") && !NetworkVar(name) && !slices.Contains([]string{
-			varPath, "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TMPDIR", varToken,
+			varPath, "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TZ", "TMPDIR", TokenVar,
 		}, name)
 	})
 }

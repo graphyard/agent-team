@@ -259,7 +259,8 @@ with one fixed call. It ends when the process PID is no longer its parent.`,
 			name: nameJudgeAsk, line: "pass one text to judge serve", run: cmdJudgeAsk,
 			about: `The program claude in the judge folder of a member runs it. It passes the text
 on standard input to judge serve, when the arguments are those of the loop
-guard. It refuses each other call but --version and --help.`,
+guard. It refuses each other call but --version and --help. With the token of
+a member in its environment, it runs the next claude on the PATH instead.`,
 			args: arg + " [-- <argument>...]",
 		},
 	}

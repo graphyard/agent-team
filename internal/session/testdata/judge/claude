@@ -1,6 +1,6 @@
 #!/bin/sh
-# The program claude of TestLaunchJudge. It prints its PID, its path, the PATH, a
-# variable that no member gets, and each argument. It first waits until the file
+# The program claude of TestLaunchJudge. It prints its PID and that of its parent,
+# its path, the PATH, a variable that no member gets, and each argument. It first waits until the file
 # WAIT has a text, so that the service still has its parent when it looks. Then it
 # makes the file started.
 n=0
@@ -9,4 +9,4 @@ while [ -n "$WAIT" ] && [ ! -s "$WAIT" ] && [ "$n" -lt 500 ]; do
 	n=$((n + 1))
 done
 : >started
-printf '%s\n' "$$" "$0" "$PATH" "${SSH_AUTH_SOCK-unset}" "$@"
+printf '%s\n' "$$ $PPID" "$0" "$PATH" "${SSH_AUTH_SOCK-unset}" "$@"

@@ -62,6 +62,7 @@ esac
 case ${AGENT_TEAM_PROGRAM-} in
 *=* | [!/]* | '') agent_team_off='AGENT_TEAM_PROGRAM has no usable path' ;;
 esac
+[ -n "${CLAUDE_CODE_OAUTH_TOKEN-}" ] || agent_team_off='there is no token'
 [ -z "$agent_team_off" ] && [ ! -x "$AGENT_TEAM_PROGRAM" ] && agent_team_off="$AGENT_TEAM_PROGRAM is not there"
 if [ -n "$agent_team_off" ]; then
   echo "the judge is off: $agent_team_off" >>'<judge>/log'
@@ -70,13 +71,17 @@ else
   /usr/bin/env "$@" "$AGENT_TEAM_PROGRAM" judge serve --parent "$$" --claude "$agent_team_claude" '<judge>' \
     </dev/null >>'<judge>/log' 2>&1 &
   PATH='<judge>/bin':$PATH
-  export PATH
+  AGENT_TEAM_CLAUDE_TRIED=$agent_team_claude
+  export PATH AGENT_TEAM_CLAUDE_TRIED
 fi
 exec /usr/bin/env "$@" "$agent_team_claude" <arguments>
 ```
 
 - **The real `claude`.** The script finds its path before it changes the `PATH`. The member and the service get this
-  path, so neither one can start the stand-in.
+  path, and not the stand-in.
+- **A wrapper.** When this `claude` looks for the next one on the `PATH`, it finds the stand-in. The stand-in sees the token,
+  which no hook has, and becomes the next `claude` that is not in `AGENT_TEAM_CLAUDE_TRIED`. `TestLaunchJudge` has the four
+  cases of wrappers, and `TestAskWithToken` the search.
 - **The program `agent-team`.** `start` puts its own path, from `os.Executable`, into `AGENT_TEAM_PROGRAM`, which it
   hands over with the other variables. The `PATH` can have another version, and a path in the build output differs
   between computers.
@@ -93,7 +98,9 @@ only with the `sh` of Linux (`dash`). `TestLaunchJudge` runs the form above, als
 |---|---|---|
 | No usable path of `claude` | starts as today, or fails as today when there is none | off, as today. The log has the reason. |
 | A file `claude` that is no program stands first on the `PATH` | starts with the next one | on, with the next one. The shell passes over the file. |
-| There is no token | starts | off. The log has the reason. |
+| `claude` is a wrapper that starts the next `claude` | starts with the next one | on |
+| Such a wrapper, and there is no next `claude` | fails, as today, with a message that names the way out | none |
+| There is no token | starts, with no stand-in | off. The log has the reason. |
 | `AGENT_TEAM_PROGRAM` is missing: an older `start` | starts as today | the same |
 | `agent-team` moved, or is gone | starts as today | the same |
 | `agent-team` has another version with no command `judge serve` | starts, with the stand-in | off. The log has the usage error. |
@@ -301,7 +308,8 @@ with one fixed call. It ends when the process PID is no longer its parent.
 usage: agent-team judge ask <folder> [-- <argument>...]
 The program claude in the judge folder of a member runs it. It passes the text
 on standard input to judge serve, when the arguments are those of the loop
-guard. It refuses each other call but --version and --help.
+guard. It refuses each other call but --version and --help. With the token of
+a member in its environment, it runs the next claude on the PATH instead.
 ```
 
 The stand-in writes the `--` before the words of its caller. So the parser of `agent-team` reads none of them as a flag,

@@ -1,0 +1,3 @@
+#!/bin/sh
+# The place of the stand-in in its judge folder.
+echo stand-in

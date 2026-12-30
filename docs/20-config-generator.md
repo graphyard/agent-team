@@ -355,7 +355,7 @@ values of the caller. A name that the caller does not have is left out. The reas
 `start` itself sets `HC_SESSION`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` to the core and the session,
 `CLAUDE_CONFIG_DIR` to the Claude config of the session, `AGENT_TEAM_USER_CLAUDE_DIR` to the Claude config folder of the
 user, for the guard, `CLAUDE_CODE_OAUTH_TOKEN`, the login of the members, and `AGENT_TEAM_PROGRAM` to its own path, for
-[the judge](#the-judge-of-the-loop-guard).
+[the judge](#the-judge-of-the-loop-guard). The launch script of a member with the judge sets `AGENT_TEAM_CLAUDE_TRIED`.
 
 The terminal of a member can have more variables than `start` gave to `hc server start`, such as those of the service
 manager of the user. So `start` also puts the variables of the members into one variable, `AGENT_TEAM_MEMBER_ENV`, and
@@ -367,7 +367,8 @@ them, and the screen and the status of a member can need them.
 `pass_env` is a list of different names of variables, for all members. It has no pattern such as `AWS_*`, because a
 person must see each name, and no value, because the file is in git. A command that reads `project.yaml` refuses a name
 that agent-team sets for each member (`XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `GIT_CONFIG_*`,
-`AGENT_TEAM_USER_CLAUDE_DIR`, `AGENT_TEAM_MEMBER_ENV`, `AGENT_TEAM_PROGRAM` and `DISABLE_AUTOUPDATER`), and one that
+`AGENT_TEAM_USER_CLAUDE_DIR`, `AGENT_TEAM_MEMBER_ENV`, `AGENT_TEAM_PROGRAM`, `AGENT_TEAM_CLAUDE_TRIED` and
+`DISABLE_AUTOUPDATER`), and one that
 is a login or a setting of the Claude session or
 the core of the caller (`HC_*`, `CLAUDE*`, `ANTHROPIC_*` and `AI_AGENT`). The build writes the names into the manifest,
 and `start` reads them there.
@@ -3201,28 +3202,40 @@ gives no login to a hook. So a member whose capabilities have `core:tokeneconomi
 
 The end of the launch script does this:
 
-1. It finds the path of `claude` on the `PATH`. The member and the service run this path, so neither one can start the
-   stand-in.
+1. It finds the path of `claude` on the `PATH`. The member and the service run this path, and not the stand-in.
 2. It starts `agent-team judge serve` in the background, from the path in `AGENT_TEAM_PROGRAM`, with the variables of the
    member. The service has the token. Its parent is the shell, which then becomes the member and keeps its PID. The
    service ends when that process ends.
-3. It puts `judge/bin` first on the `PATH`, and starts the member.
+3. It puts `judge/bin` first on the `PATH`, puts the path of its `claude` into `AGENT_TEAM_CLAUDE_TRIED`, and starts the
+   member.
 
-The member starts in each case that has a `claude`:
+The `claude` of a user can be a wrapper that looks for the next `claude` on the `PATH`. It then finds the stand-in. Only
+the start of a member has the token there, because Claude Code gives none to a hook. So a stand-in with the token becomes the
+next `claude` on the `PATH`, with the same arguments and the same PID. It passes over itself and each `claude` in
+`AGENT_TEAM_CLAUDE_TRIED`, and adds the one that it runs. So the search ends.
+
+The member starts in each case of this table that has a real `claude`:
 
 | Fault | The member | The judge |
 |---|---|---|
 | No absolute path of `claude`, or a path with `=`, which `env` reads as a variable | starts with the name `claude`, or fails when there is none | off. The log has the reason. |
 | A file `claude` that is no program stands first on the `PATH` | starts with the next one | on, with the next one |
-| No token | starts | off. The log has the reason. |
+| `claude` is a wrapper that starts the next `claude`, by `exec` or as a child | starts with the next one | on |
+| Such a wrapper, and there is no next `claude` | fails, as without the judge, with a message that names the way out | none |
+| No token | starts, with no stand-in | off. The log has the reason. |
 | `AGENT_TEAM_PROGRAM` is not set, has no usable path, or names no program | starts, with no stand-in | off. The log has the reason. |
 | That `agent-team` has no command `judge serve`, or the service cannot listen, or it ends | starts, with the stand-in | off. The log has the reason, and the stand-in fails with a message. |
 | Nobody can write the log | starts | off. The terminal shows the error of the shell. |
 
-The stand-in accepts the one model call of the plugin, `--help` and `--version`, and refuses each other call. The service
-runs `claude` with one fixed list of arguments, with no tools and no settings source. A Bash command of a member can also
-run the stand-in. It gets an answer to its own text, in the limits. The service changes the text so that `claude` reads it
-as plain text, and refuses an answer that has the token.
+The table leaves out a wrapper that does not take the first other `claude` on the `PATH`, for example one that takes the
+second of the list. With the stand-in in the list, that is the wrapper itself. The way out for each wrapper is to put the
+folder of the real `claude` first on the `PATH`.
+
+With no token, the stand-in accepts the one model call of the plugin, `--help` and `--version`, and refuses each other
+call. `--version` gives the version of the next `claude`, with a token too. The service runs `claude` with one fixed list of
+arguments, with no tools and no settings source. A Bash command of a member can also run the stand-in. It gets an answer to
+its own text, in the limits. The service changes the text so that `claude` reads it as plain text, and refuses an answer
+that has the token.
 
 ### 9.3 herdr outputs
 

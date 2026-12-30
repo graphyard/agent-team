@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -85,35 +86,124 @@ func TestAskForms(t *testing.T) {
 func TestAskHelpAndVersion(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	err := os.Mkdir(filepath.Join(dir, "bin"), testPerm)
-	if err == nil {
-		//nolint:gosec // G306: a program.
-		err = os.WriteFile(filepath.Join(dir, "bin", fakeName), []byte("#!/bin/sh\necho stand-in\n"), testPerm)
-	}
+	err := os.Symlink(testutil.Testdata(t, pathFolder, "own"), filepath.Join(dir, "bin"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	own := pathVar + "relative:/gone:" + filepath.Join(dir, "bin")
-	const none = "there is no other claude on the PATH"
-	compared := testutil.CountCases(t, 3)
+	const (
+		// The claude of this folder is there, and does not count.
+		relative  = "testdata"
+		none      = "there is no other claude on the PATH"
+		withToken = "version with a token"
+	)
+	own, wrapper := pathVar+relative+":/gone:"+filepath.Join(dir, "bin"), testutil.Testdata(t, pathFolder, "shows")
+	usual := own + ":" + testutil.Testdata(t) + ":/usr/bin:/bin"
+	compared := testutil.CountCases(t, 5)
 	for name, c := range map[string]struct {
 		arg, path, out, err string
 	}{
 		"help": {helpCall, own, "This claude only passes on the model call of TokenEconomizer, with these flags:\n" +
 			"  --strict-mcp-config\n  --mcp-config\n  --no-session-persistence\n  --safe-mode\n", ""},
-		"version":    {versionCall, own + ":" + testutil.Testdata(t) + ":/usr/bin:/bin", "9.9.9 (fake)\n", ""},
+		"version":    {versionCall, usual, "9.9.9 (fake)\n", ""},
+		withToken:    {versionCall, usual, "9.9.9 (fake)\n", ""},
 		"no version": {versionCall, own, "", none},
+		// A wrapper that looks for the next claude does not find the stand-in.
+		"version of a wrapper": {
+			versionCall, own + ":" + wrapper + ":/usr/bin", relative + ":/gone:" + wrapper + ":/usr/bin\n", "",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			var out strings.Builder
-			err := Ask(&AskOptions{Dir: dir, Args: []string{c.arg}, Environ: []string{c.path}, Stdout: &out})
+			env := []string{c.path}
+			if name == withToken {
+				env = append(env, TokenVar+"="+marked, TriedVar+"="+testutil.Testdata(t, fakeName))
+			}
+			err := Ask(&AskOptions{Dir: dir, Args: []string{c.arg}, Environ: env, Stdout: &out})
 			if out.String() != c.out || (err == nil) != (c.err == "") || err != nil && err.Error() != c.err {
 				t.Errorf("%q, %v; want %q, %q", &out, err, c.out, c.err)
 			}
 		})
 	}
+}
+
+// The folders with a claude in the folder pathFolder of testdata. The paths of a case have a ":"
+// between them.
+const (
+	pathFolder = "path"
+
+	one    = "one"
+	two    = "two"
+	oneTwo = one + ":" + two
+	// again and more have a claude that starts the stand-in.
+	again = "again"
+	more  = "more"
+	// rel is on the PATH with no path before it.
+	rel = "relative"
+)
+
+// TestAskWithToken runs the stand-in as the claude of a member: with a token in its
+// environment, it becomes the next claude on the PATH with the same arguments. It
+// passes over its own folder and each claude that ran before it.
+func TestAskWithToken(t *testing.T) {
+	t.Parallel()
+	const none = "agent-team: there is no other claude on the PATH: " +
+		"put the folder of the real claude first on the PATH\n"
+	compared := testutil.CountCases(t, 8)
+	for name, c := range map[string]struct {
+		path  string // path are the folders of the PATH after that of the stand-in.
+		tried string // tried are the folders of the claudes that ran before.
+		args  []string
+		want  string // want is the folder of the claude that runs, or "" for none.
+		seen  string // seen are the folders of the claudes that this claude sees as run.
+	}{
+		"the next one":       {oneTwo, one, []string{"--resume", "it's"}, two, oneTwo},
+		"nothing ran before": {oneTwo, "", []string{"x"}, one, one},
+		"the fixed call":     {oneTwo, one, fixed(), two, oneTwo},
+		"a link to it":       {"link:" + two, one, []string{"--resume"}, two, oneTwo},
+		"no program":         {"file:folder:broken:" + rel + ":" + two, one, nil, two, oneTwo},
+		"nothing left":       {oneTwo, oneTwo, nil, "", ""},
+		"only itself":        {"", "", nil, "", ""},
+		"round and round":    {again + ":" + more, again, nil, "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			m := newMember(t, judgeDir)
+			base := testutil.Testdata(t, pathFolder)
+			m.check(os.Symlink(filepath.Join(base, "own"), filepath.Join(m.dir, "bin")))
+			cmd := m.asking("", c.args...)
+			cmd.Dir = base
+			cmd.Env = append(m.environ(), pathVar+filepath.Join(m.dir, "bin")+":"+under(base, c.path, ""),
+				"ASK="+os.Args[0], "FOLDER="+m.dir, "AGENT_TEAM_CLAUDE_TRIED="+under(base, c.tried, fakeName))
+			got, want := m.finish(cmd), answer{1, "", none}
+			if c.want != "" {
+				lines := append([]string{
+					strconv.Itoa(cmd.Process.Pid), under(base, c.want, fakeName), under(base, c.seen, fakeName),
+				}, c.args...)
+				want = answer{0, strings.Join(lines, "\n") + "\n", ""}
+			}
+			if got != want {
+				t.Errorf("%+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// under returns the paths of file in each folder of list, which are folders in base.
+// rel stays as it is.
+func under(base, list, file string) string {
+	if list == "" {
+		return ""
+	}
+	dirs := strings.Split(list, ":")
+	for i, d := range dirs {
+		if d != rel {
+			dirs[i] = filepath.Join(base, d, file)
+		}
+	}
+	return strings.Join(dirs, ":")
 }
 
 // TestServeCall compares the real call with the fixed one: its arguments, its
@@ -275,7 +365,7 @@ func TestTokenNowhere(t *testing.T) {
 		}
 		return nil
 	})
-	if err != nil || compared < 10 || !strings.Contains(m.record("names"), varToken) {
+	if err != nil || compared < 10 || !strings.Contains(m.record("names"), TokenVar) {
 		t.Errorf("compared %d places, %v; want 10 or more, and a call with the token", compared, err)
 	}
 }
@@ -597,7 +687,7 @@ func TestServeRefuses(t *testing.T) {
 		none     = "the judge is off: there is no token"
 		relative = "the judge is off: the folder and claude need an absolute path"
 	)
-	token := []string{varToken + "=" + marked}
+	token := []string{TokenVar + "=" + marked}
 	var never context.Context // never is a nil context.
 	err := Serve(never, nil)
 	if err == nil || err.Error() != none {
@@ -608,7 +698,7 @@ func TestServeRefuses(t *testing.T) {
 		want string
 	}{
 		{&ServeOptions{Dir: "/d", Claude: "/c"}, none},
-		{&ServeOptions{Dir: "/d", Claude: "/c", Environ: []string{varToken + "="}}, none},
+		{&ServeOptions{Dir: "/d", Claude: "/c", Environ: []string{TokenVar + "="}}, none},
 		{&ServeOptions{Dir: "d", Claude: "/c", Environ: token}, relative},
 		{&ServeOptions{Dir: "/d", Claude: "c", Environ: token}, relative},
 	} {

@@ -17,8 +17,12 @@ call had no login, and the plugin wrote a pause and turned its model calls off.
 - **A stand-in with none.** The script puts the folder `judge/bin` of the member first on the `PATH`. Its program `claude`
   runs `agent-team judge ask`, which passes the text of the hook to the service. The script finds the real `claude` before
   this change, and the member and the service run that one.
-- **One fixed call.** The stand-in compares the arguments word by word with the call of the plugin, and refuses each other
-  call. The service gets only the text. It builds the arguments, the variables and the folders itself: no tools, one turn, a
+- **A `claude` that is a wrapper.** It can look for the next `claude` on the `PATH`, and then it finds the stand-in. A
+  stand-in whose environment has the token is not in a hook but in the start of the member. So it becomes the next `claude`,
+  with the same arguments. The variable `AGENT_TEAM_CLAUDE_TRIED` has each `claude` that ran for this start, and none of them
+  runs again. With no token, the script puts no stand-in on the `PATH`.
+- **One fixed call.** For a hook, the stand-in compares the arguments word by word with the call of the plugin. It refuses
+  each other call but `--help` and `--version`. The service gets only the text. It builds the arguments, the variables and the folders itself: no tools, one turn, a
   small model, no settings, an empty config folder and an empty list of MCP servers. The service changes the text so that
   `claude` reads it as plain text, and refuses an answer that has the token.
 - **New files for each call.** The files of a call are in a new folder with a random name. The service refuses the call
@@ -43,8 +47,8 @@ call had no login, and the plugin wrote a pause and turned its model calls off.
   `Not logged in` only when the real `claude` said so, and it never passes on the text of a failed call.
 - **The old pause.** `start` removes the pause file of the plugin after it checked the login. It goes by the form of the
   file, and leaves a link and each other file.
-- **The judge is never a reason to stop.** When the script finds no usable path of `claude` or of `agent-team`, the member
-  starts with no service and no stand-in. The file `judge/log` has the reason.
+- **A judge that is off does not stop the member.** When the script finds no token, or no usable path of `claude` or of
+  `agent-team`, the member starts with no service and no stand-in. The file `judge/log` has the reason.
 - **Reserved names.** The `env` of a persona or of a capability cannot set a name that starts with `AGENT_TEAM_`: the build
   and `validate` refuse it. agent-team keeps these names for itself, also those that it does not set today. The owner
   decided this on 2026-12-29.
@@ -61,6 +65,8 @@ gets a credential.
 - **The token on the standard input of the service**: each call needs it in its environment anyway.
 - **A service in Python in the session folder**: a second language for a program with processes and limits.
 - **One service for the team**: its end needs the state of all members.
+- **A comparison of the PID of the stand-in with that of the member**: it does not cover a wrapper that starts the next
+  `claude` as a child.
 - **A list of the reserved names**: the first form of this rule named only `AGENT_TEAM_PROGRAM`. It was not complete:
   `AGENT_TEAM_USER_CLAUDE_DIR`, which the guard reads, passed.
 - **A patch of the plugin**: the plugin finds `claude` on the `PATH`, so it needs none.
@@ -84,6 +90,11 @@ gets a credential.
   for a missing login and keeps only the end of the reason, so the words of the reason cannot decide.
 - `start` gives the path of `agent-team` to the script. The `PATH` can have another version, and a path in the build output
   differs between computers.
+
+A caller of the stand-in that has the token gets nothing that it does not have: it can run the next `claude` itself.
+
+A member whose wrapper takes the second `claude` of the `PATH` does not start, because the stand-in moves this count.
+[Section 9.2](../20-config-generator.md#the-judge-of-the-loop-guard) has the way out.
 
 The rule on the reserved names has a cost: a project whose persona or capability sets such a name for a purpose of its own
 no longer builds, and must choose another name.

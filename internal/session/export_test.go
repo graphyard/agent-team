@@ -11,6 +11,9 @@ func WriteLaunch(id, member, private, workRoot string, out *claude.Output) ([]by
 	return launchScript(id, member, private, workRoot, "", out)
 }
 
+// StandInScript calls standIn for the tests.
+func StandInScript(folder string) []byte { return standIn(folder) }
+
 // WriteLaunchWithJudge is WriteLaunch with no work root, for a member with the
 // judge folder judge.
 func WriteLaunchWithJudge(id, member, private, judge string, out *claude.Output) ([]byte, error) {

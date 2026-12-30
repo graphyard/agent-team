@@ -1,0 +1,7 @@
+#!/bin/sh
+# A claude that takes its folder off the PATH and starts the next claude as a child.
+own=$(cd "$(dirname "$0")" && pwd)
+PATH=$(printf %s "$PATH" | tr : '\n' | grep -vxF "$own" | paste -sd: -)
+export PATH
+claude "$@"
+exit $?

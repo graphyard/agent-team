@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/graphyard/agent-team/internal/judge"
 	"github.com/graphyard/agent-team/internal/session"
 )
 
@@ -29,7 +30,7 @@ const (
 	varSession    = "HC_SESSION"
 	varConfigHome = "XDG_CONFIG_HOME"
 	varStateHome  = "XDG_STATE_HOME"
-	varToken      = "CLAUDE_CODE_OAUTH_TOKEN" //nolint:gosec // G101: the name of a variable, not a value.
+	varToken      = judge.TokenVar
 	varConfigDir  = "CLAUDE_CONFIG_DIR"
 	varUserConfig = "AGENT_TEAM_USER_CLAUDE_DIR"
 	varHome       = "HOME"

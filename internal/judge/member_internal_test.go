@@ -118,7 +118,7 @@ func (m *member) environ() []string {
 	return []string{
 		"PATH=/usr/bin:/bin", "HOME=" + m.home, "TMPDIR=" + m.tmp, "LANG=C", "LC_ALL=C", "TERM=dumb",
 		"HTTPS_PROXY=http://127.0.0.1:9", "GH_TOKEN=other", "CLAUDE_CONFIG_DIR=/of/the/session",
-		varToken + "=" + marked,
+		TokenVar + "=" + marked,
 		"GOCOVERDIR=" + coverDir(),
 		varLimits + "=" + fmt.Sprintf(limitForm, l.text, l.answer, l.read, l.call, l.ask, l.hourly),
 	}
@@ -229,7 +229,7 @@ type answer struct {
 func (m *member) asking(text string, args ...string) *exec.Cmd {
 	//nolint:gosec,noctx // G204: the test binary. It ends with its service.
 	cmd := exec.Command(os.Args[0], append([]string{judgeDir, "ask", m.dir}, args...)...)
-	cmd.Env = slices.DeleteFunc(m.environ(), func(kv string) bool { return strings.HasPrefix(kv, varToken) })
+	cmd.Env = slices.DeleteFunc(m.environ(), func(kv string) bool { return strings.HasPrefix(kv, TokenVar) })
 	cmd.Stdin = strings.NewReader(text)
 	return cmd
 }
@@ -237,8 +237,13 @@ func (m *member) asking(text string, args ...string) *exec.Cmd {
 // ask runs a stand-in to its end.
 func (m *member) ask(text string, args ...string) answer {
 	m.t.Helper()
+	return m.finish(m.asking(text, args...))
+}
+
+// finish runs the stand-in cmd to its end.
+func (m *member) finish(cmd *exec.Cmd) answer {
+	m.t.Helper()
 	var out, errOut strings.Builder
-	cmd := m.asking(text, args...)
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()
 	var exit *exec.ExitError

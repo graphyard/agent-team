@@ -16,6 +16,8 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
+	"syscall"
 	"time"
 )
 
@@ -34,11 +36,16 @@ type AskOptions struct {
 	Stdout io.Writer
 }
 
-// Ask is the claude of a hook. For the one model call of the plugin it passes the
-// text to [Serve] and writes the answer. --help names the flags of that call, and
-// --version is that of the real claude. Each other call returns an error, and so
-// does a call with no answer. A nil o has no arguments. No error but that of a
-// missing login says that there is no login.
+// Ask is the claude of a hook, which has no token. For the one model call of the
+// plugin it passes the text to [Serve] and writes the answer. --help names the flags
+// of that call. Each other call returns an error, and so does a call with no answer.
+// A nil o has no arguments. No error but that of a missing login says that there is
+// no login.
+//
+// A caller with a token is the start of a member whose claude looks for the next
+// claude on the PATH. Then Ask replaces the process by that next claude with the same
+// arguments, and returns only an error. With or without a token, --version is that of
+// the next claude.
 //
 // Ask changes the working folder of the process for the model call. Not safe for
 // concurrent use.
@@ -59,6 +66,8 @@ func askWithin(o *AskOptions, l limits) error {
 	switch {
 	case slices.Equal(o.Args, []string{"--version"}):
 		return version(o)
+	case value(o.Environ, TokenVar) != "":
+		return next(o)
 	case slices.Equal(o.Args, []string{"--help"}):
 		return put(stdout, "This claude only passes on the model call of TokenEconomizer, with these flags:\n"+
 			"  --strict-mcp-config\n  --mcp-config\n  --no-session-persistence\n  --safe-mode\n")
@@ -103,28 +112,75 @@ func exchange(c net.Conn, text []byte, out io.Writer, l limits) error {
 	return put(out, string(r.Answer)+"\n")
 }
 
-// version runs claude --version with the next claude on the PATH that is not the
-// stand-in.
-func version(o *AskOptions) error {
-	own, _ := os.Stat(filepath.Join(o.Dir, path.Dir(StandInFile))) //nolint:errcheck // No folder, no stand-in.
-	for _, dir := range filepath.SplitList(value(o.Environ, varPath)) {
-		info, err := os.Stat(dir)
-		if err != nil || !filepath.IsAbs(dir) || os.SameFile(own, info) {
+// next replaces the process by the first claude on the PATH that did not run before
+// for this start. Each one that it runs goes into TriedVar, so a chain of claudes
+// that look for each other ends.
+func next(o *AskOptions) error {
+	tried := filepath.SplitList(value(o.Environ, TriedVar))
+	for _, found := range claudesIn(otherFolders(o)) {
+		if slices.ContainsFunc(tried, func(t string) bool { return sameFile(t, found) }) {
 			continue
 		}
-		found, err := exec.LookPath(filepath.Join(dir, program))
-		if err != nil {
-			continue
-		}
-		cmd := exec.CommandContext(context.Background(), found, "--version") //nolint:gosec // G204: claude of the PATH.
-		cmd.Env, cmd.Stdout = o.Environ, o.Stdout
-		err = cmd.Run()
-		if err != nil {
-			return fmt.Errorf("%s --version: %w", found, err)
-		}
-		return nil
+		env := with(o.Environ, TriedVar, append(tried, found))
+		// It returns only when the program cannot run. Then the next one gets its turn.
+		_ = syscall.Exec(found, append([]string{found}, o.Args...), env) //nolint:errcheck,gosec // G204: as above.
 	}
-	return errNoVersion
+	return fmt.Errorf("%w: put the folder of the real claude first on the PATH", errNoOther)
+}
+
+// version runs claude --version with the next claude on the PATH. That one gets a
+// PATH with no stand-in, so when it looks for the next claude, it finds a real one.
+func version(o *AskOptions) error {
+	dirs := otherFolders(o)
+	claudes := claudesIn(dirs)
+	if len(claudes) == 0 {
+		return errNoOther
+	}
+	//nolint:gosec // G204: claude of the PATH.
+	cmd := exec.CommandContext(context.Background(), claudes[0], "--version")
+	cmd.Env, cmd.Stdout = with(o.Environ, varPath, dirs), o.Stdout
+	err := cmd.Run()
+	if err != nil {
+		return fmt.Errorf("%s --version: %w", claudes[0], err)
+	}
+	return nil
+}
+
+// otherFolders returns the folders of the PATH but that of the stand-in.
+func otherFolders(o *AskOptions) []string {
+	own := filepath.Join(o.Dir, path.Dir(StandInFile))
+	return slices.DeleteFunc(filepath.SplitList(value(o.Environ, varPath)), func(dir string) bool {
+		return sameFile(own, dir)
+	})
+}
+
+// claudesIn returns the path of the claude in each folder of dirs that is an absolute
+// path and has one.
+func claudesIn(dirs []string) []string {
+	var claudes []string
+	for _, dir := range dirs {
+		found, err := exec.LookPath(filepath.Join(dir, program))
+		if err == nil && filepath.IsAbs(dir) {
+			claudes = append(claudes, found)
+		}
+	}
+	return claudes
+}
+
+// sameFile reports whether a and b are paths of one file or folder.
+func sameFile(a, b string) bool {
+	one, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	other, err := os.Stat(b)
+	return err == nil && os.SameFile(one, other)
+}
+
+// with returns env with the variable name, which has the paths list.
+func with(env []string, name string, list []string) []string {
+	env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return strings.HasPrefix(kv, name+"=") })
+	return append(env, name+"="+strings.Join(list, string(filepath.ListSeparator)))
 }
 
 // put writes text to w.

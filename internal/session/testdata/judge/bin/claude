@@ -1,0 +1,4 @@
+#!/bin/sh
+# The stand-in of a judge folder whose bin is a link to this folder. The test writes
+# the text of a build to the file stand-in.
+exec sh "${0%/bin/claude}/stand-in" "$@"

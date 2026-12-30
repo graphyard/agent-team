@@ -106,7 +106,7 @@ func (s *service) call(ctx context.Context, text []byte) ([]byte, error) {
 		return nil, context.Cause(ctx) //nolint:wrapcheck // It is errTime or the end of the member.
 	}
 	answer, err := result(&out, errOut.kept, err)
-	if err == nil && has(answer, value(s.env, varToken)) {
+	if err == nil && has(answer, value(s.env, TokenVar)) {
 		s.sayf("an answer was refused")
 		return nil, errNoAnswer
 	}

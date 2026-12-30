@@ -1,7 +1,8 @@
 #!/bin/sh
 # The program agent-team of the tests of the judge. As judge serve, it prints the
 # PID of its parent, a variable that no member gets, and its arguments. Then it runs
-# until the member has started. As judge ask, it prints its arguments.
+# until the member has started. As judge ask, it is the program ASK, or prints its
+# arguments when there is none.
 if [ "$1 $2" = 'judge serve' ]; then
 	echo "$PPID ${SSH_AUTH_SOCK-unset} $*"
 	n=0
@@ -10,6 +11,8 @@ if [ "$1 $2" = 'judge serve' ]; then
 		[ "$n" -lt 250 ] || { echo "the member did not start"; exit 1; }
 		sleep 0.02
 	done
+elif [ -n "$ASK" ]; then
+	exec "$ASK" "$@"
 else
 	printf '%s\n' "$@"
 fi

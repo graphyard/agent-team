@@ -1,0 +1,3 @@
+#!/bin/sh
+# A claude of TestAskWithToken: its PID, its path, the claudes that ran, its arguments.
+printf '%s\n' "$$" "$0" "$AGENT_TEAM_CLAUDE_TRIED" "$@"

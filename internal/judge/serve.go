@@ -63,7 +63,7 @@ func Serve(ctx context.Context, o *ServeOptions) error { //nolint:contextcheck /
 
 // serveWithin is Serve with the limits l.
 func serveWithin(ctx context.Context, o *ServeOptions, l limits) error {
-	if o == nil || value(o.Environ, varToken) == "" {
+	if o == nil || value(o.Environ, TokenVar) == "" {
 		return errNoToken
 	}
 	if !filepath.IsAbs(o.Dir) || !filepath.IsAbs(o.Claude) {
