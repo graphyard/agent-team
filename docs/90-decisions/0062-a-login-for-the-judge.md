@@ -19,9 +19,11 @@ call had no login, and the plugin wrote a pause and turned its model calls off.
   runs `agent-team judge ask`, which passes the text of the hook to the service. The script finds the real `claude` before
   this change, and the member and the service run that one.
 - **A `claude` that is a wrapper.** It can look for the next `claude` on the `PATH`, and then it finds the stand-in. A
-  stand-in whose environment has the token is not in a hook but in the start of the member. So it becomes the next `claude`,
-  with the same arguments. The variable `AGENT_TEAM_CLAUDE_TRIED` has each `claude` that ran for this start, and none of them
-  runs again. With no token, the script puts no stand-in on the `PATH`.
+  hook and a Bash command of a member have no token, so a stand-in that has one does not run for a hook. It becomes the next
+  `claude`, with the same arguments. The variable `AGENT_TEAM_CLAUDE_TRIED` has each `claude` that ran for this start, and
+  none of them runs again. With no token, the script puts no stand-in on the `PATH`.
+- **A `claude` that cannot run.** A text with no `#!` line runs by `/bin/sh`, as in a shell. For each other one, the stand-in
+  writes a line with the path and the reason, and goes on. So no other `claude` starts in its place with no message.
 - **One fixed call.** For a hook, the stand-in compares the arguments word by word with the call of the plugin. It refuses
   each other call but `--help` and `--version`. The service gets only the text. It builds the arguments, the variables and the folders itself: no tools, one turn, a
   small model, no settings, an empty config folder and an empty list of MCP servers. The service changes the text so that
@@ -73,6 +75,10 @@ gets a credential.
 - **One service for the team**: its end needs the state of all members.
 - **A comparison of the PID of the stand-in with that of the member**: it does not cover a wrapper that starts the next
   `claude` as a child.
+- **A start through a wrapper that removes the token**: with no token, the stand-in cannot tell the start from a hook.
+  agent-team gives each member its login by this token, so a wrapper with another login works against the design.
+- **To stop at the first `claude` that cannot run**: `bash` does it for an interpreter that is gone, but `sh` goes on. With
+  a wrapper in `sh`, a member that starts without the judge would then not start with it.
 - **A list of the reserved names**: the first form of this rule named only `AGENT_TEAM_PROGRAM`. It was not complete:
   `AGENT_TEAM_USER_CLAUDE_DIR`, which the guard reads, passed.
 - **A patch of the plugin**: the plugin finds `claude` on the `PATH`, so it needs none.
@@ -97,10 +103,13 @@ gets a credential.
 - `start` gives the path of `agent-team` to the script. The `PATH` can have another version, and a path in the build output
   differs between computers.
 
-A caller of the stand-in that has the token gets nothing that it does not have: it can run the next `claude` itself.
+Another program that has the token and runs `claude` by the `PATH` gets the next `claude` that did not run for this start,
+or an error. That can be an older `claude`, with no message. Such a program gets nothing that it does not have: it can run
+each `claude` itself. The `claude` of the member has the token. For an MCP server, no run shows it
+([B-245](../80-development/backlog/B-245.md)).
 
-A member whose wrapper takes the second `claude` of the `PATH` does not start, because the stand-in moves this count.
-[Section 9.2](../20-config-generator.md#the-judge-of-the-loop-guard) has the way out.
+A member does not start when its wrapper removes the token, cleans the environment, or takes the second `claude` of the
+`PATH`. [Section 9.2](../20-config-generator.md#the-judge-of-the-loop-guard) has the way out.
 
 The rule on the reserved names has a cost: a project whose persona or capability sets such a name for a purpose of its own
 no longer builds, and must choose another name.

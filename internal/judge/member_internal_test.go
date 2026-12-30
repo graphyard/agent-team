@@ -63,7 +63,7 @@ func agentTeam(name string, args []string) error {
 		}
 	}
 	if name == "ask" {
-		return askWithin(&AskOptions{args[0], args[1:], os.Environ(), os.Stdin, os.Stdout}, l)
+		return askWithin(&AskOptions{args[0], args[1:], os.Environ(), os.Stdin, os.Stdout, os.Stderr}, l)
 	}
 	// The form is --parent PID --claude PATH <folder>.
 	parent, err := strconv.Atoi(args[1])

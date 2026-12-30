@@ -39,6 +39,7 @@ func TestMain(m *testing.M) {
 	if len(os.Args) > 4 && os.Args[1] == stubJudge && os.Args[2] == "ask" {
 		err := judge.Ask(&judge.AskOptions{
 			Dir: os.Args[3], Args: os.Args[5:], Environ: os.Environ(), Stdin: os.Stdin, Stdout: os.Stdout,
+			Stderr: os.Stderr,
 		})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "agent-team:", err)
@@ -56,6 +57,7 @@ type judgeCase struct {
 	claude  string // claude is the program that the member runs, or "" for none.
 	log     string // log is the text of the log, when a log can be there.
 	left    string // left is the PATH that a wrapper gives to claude, or "" for path.
+	shown   string // shown is a text that the terminal shows.
 }
 
 // judgeCases returns the rows of the table of faults of the launch script.
@@ -76,30 +78,52 @@ func judgeCases(t *testing.T) map[string]judgeCase {
 	)
 	usual := stubPath(t, stubJudge)
 	cases := map[string]judgeCase{
-		"usual":               {usual, program, own, served, ""},
-		"claude, a file":      {blocked + ":" + usual, program, own, served, ""},
-		"claude, with =":      {odd + usualPath, program, filepath.Join(odd, "claude"), claudeOff, ""},
-		"claude, relative":    {"rel" + usualPath, program, "rel/claude", claudeOff, ""},
-		"claude, none":        {"/usr/bin:/bin", program, "", judgeOff + "there is no claude to run\n", ""},
-		"claude, only a file": {blocked + usualPath, program, "", judgeOff + "there is no claude to run\n", ""},
-		"program, none":       {usual, "", own, programOff, ""},
-		"program, relative":   {usual, programVar + "rel/agent-team", own, programOff, ""},
-		"program, with =":     {usual, programVar + odd + "/agent-team", own, programOff, ""},
-		"program, gone":       {usual, programVar + "/gone/x", own, judgeOff + "/gone/x is not there\n", ""},
-		"program, no command": {usual, programVar + stub + "/old", own, "unknown command \"judge serve\"\n", ""},
-		"no log":              {usual, program, own, served, ""},
-		"no log, no program":  {usual, "", own, programOff, ""},
-		noToken:               {usual, program, own, judgeOff + "there is no token\n", ""},
-		blankToken:            {usual, program, own, judgeOff + "there is no token\n", ""},
+		"usual":               {usual, program, own, served, "", ""},
+		"claude, a file":      {blocked + ":" + usual, program, own, served, "", ""},
+		"claude, with =":      {odd + usualPath, program, filepath.Join(odd, "claude"), claudeOff, "", ""},
+		"claude, relative":    {"rel" + usualPath, program, "rel/claude", claudeOff, "", ""},
+		"claude, none":        {"/usr/bin:/bin", program, "", judgeOff + "there is no claude to run\n", "", ""},
+		"claude, only a file": {blocked + usualPath, program, "", judgeOff + "there is no claude to run\n", "", ""},
+		"program, none":       {usual, "", own, programOff, "", ""},
+		"program, relative":   {usual, programVar + "rel/agent-team", own, programOff, "", ""},
+		"program, with =":     {usual, programVar + odd + "/agent-team", own, programOff, "", ""},
+		"program, gone":       {usual, programVar + "/gone/x", own, judgeOff + "/gone/x is not there\n", "", ""},
+		"program, no command": {usual, programVar + stub + "/old", own, "unknown command \"judge serve\"\n", "", ""},
+		"no log":              {usual, program, own, served, "", ""},
+		"no log, no program":  {usual, "", own, programOff, "", ""},
+		noToken:               {usual, program, own, judgeOff + "there is no token\n", "", ""},
+		blankToken:            {usual, program, own, judgeOff + "there is no token\n", "", ""},
 	}
 	wrap := filepath.Join(stub, "wrap")
 	for name, left := range map[string]string{"exec": usual, "child": usual, "skip": wrap + "/skip:" + usual} {
 		dir := filepath.Join(wrap, name)
 		log := strings.Replace(served, "CLAUDE", dir+"/claude", 1)
-		cases["wrapper, "+name] = judgeCase{dir + ":" + usual, program, own, log, left}
+		cases["wrapper, "+name] = judgeCase{dir + ":" + usual, program, own, log, left, ""}
+	}
+	const wayOut = "put the folder of the real claude first on the PATH\n"
+	served1 := strings.Replace(served, "CLAUDE", wrap+"/exec/claude", 1)
+	text, broken := filepath.Join(stub, "text"), filepath.Join(stub, "broken")
+	cases["wrapper, then a text"] = judgeCase{
+		wrap + "/exec:" + text + ":" + usual, program, text + "/claude", served1, text + ":" + usual, "",
+	}
+	cases["wrapper, then one that cannot run"] = judgeCase{
+		wrap + "/exec:" + broken + ":" + usual, program, own, served1, broken + ":" + usual,
+		"agent-team: passed over " + broken + "/claude: no such file or directory\n",
+	}
+	cases["wrapper with its own login"] = judgeCase{
+		wrap + "/login:" + usual, program, "", "", "",
+		"agent-team: refused: this claude only passes on the one model call of TokenEconomizer. " +
+			"If claude is a wrapper, " + wayOut,
+	}
+	cases["wrapper with a clean environment"] = judgeCase{
+		wrap + "/clean:" + usual, program, "", "", "",
+		"AGENT_TEAM_PROGRAM: is not set: start the team with agent-team start. If claude is a wrapper, " + wayOut,
 	}
 	cases[oldList] = cases["wrapper, skip"]
-	cases[noNext] = judgeCase{wrap + "/exec" + usualPath, program, "", "", ""}
+	cases["wrapper, no next claude"] = judgeCase{
+		wrap + "/exec" + usualPath, program, "", "", "",
+		"agent-team: there is no other claude on the PATH: " + wayOut,
+	}
 	return cases
 }
 
@@ -108,7 +132,6 @@ const (
 	noToken    = "no token"
 	blankToken = "a blank token"
 	inChild    = "wrapper, child"
-	noNext     = "wrapper, no next claude"
 	// oldList is a start from a member, which has a list of its own.
 	oldList = "wrapper, with an old list"
 )
@@ -120,7 +143,7 @@ const (
 // its child.
 func TestLaunchJudge(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 40)
+	compared := testutil.CountCases(t, 48)
 	cases := judgeCases(t)
 	for _, shell := range []string{"sh", "bash"} {
 		for name, c := range cases {
@@ -133,6 +156,9 @@ func TestLaunchJudge(t *testing.T) {
 	}
 }
 
+// noMember reports whether a wrapper runs and no claude behind it.
+func (c *judgeCase) noMember() bool { return c.claude == "" && strings.Contains(c.path, "/wrap/") }
+
 // judgeFolder makes the judge folder for the case name and returns its path. A case
 // with no log gets the path of a folder that is not there.
 func judgeFolder(t *testing.T, name string) string {
@@ -143,10 +169,6 @@ func judgeFolder(t *testing.T, name string) string {
 		os.Symlink(testutil.Testdata(t, stubJudge, "bin"), filepath.Join(folder, "bin")),
 		os.WriteFile(filepath.Join(folder, "stand-in"), session.StandInScript(folder), filePerm),
 		os.Symlink(testutil.Testdata(t, stubJudge), filepath.Join(base, "rel")))
-	if name == noNext {
-		// No member starts, so the service must not wait for it.
-		err = errors.Join(err, os.WriteFile(filepath.Join(base, "started"), nil, filePerm))
-	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,6 +188,13 @@ func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 	script, err := session.WriteLaunchWithJudge("s1", "dev", "t-dev-s1", folder, out)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if c.noMember() {
+		// The service must not wait for the member.
+		err = os.WriteFile(filepath.Join(filepath.Dir(folder), "started"), nil, filePerm)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	log := filepath.Join(folder, "log")
 	_, gone := os.Stat(folder)
@@ -199,10 +228,9 @@ func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 	if n := strings.Count(errOut.String(), "the wrapper runs\n"); n != runs {
 		t.Errorf("the wrapper runs %d times, want %d", n, runs)
 	}
-	shown := ""
+	shown := c.shown
 	switch {
-	case name == noNext:
-		shown = "put the folder of the real claude first on the PATH"
+	case c.noMember():
 	case gone != nil:
 		shown = log
 	default:

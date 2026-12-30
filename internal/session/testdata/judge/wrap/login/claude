@@ -1,0 +1,8 @@
+#!/bin/sh
+# A claude with a login of its own, which removes the token.
+echo 'the wrapper runs' >&2
+own=$(cd "$(dirname "$0")" && pwd)
+PATH=$(printf %s "$PATH" | tr : '\n' | grep -vxF "$own" | paste -sd: -)
+export PATH
+unset CLAUDE_CODE_OAUTH_TOKEN
+exec claude "$@"

@@ -630,6 +630,6 @@ func cmdJudgeAsk(c *call) error {
 	}
 	h := c.host()
 	return judge.Ask(&judge.AskOptions{
-		Dir: c.rest[0], Args: c.rest[1:], Environ: h.Environ, Stdin: h.Stdin, Stdout: c.stdout,
+		Dir: c.rest[0], Args: c.rest[1:], Environ: h.Environ, Stdin: h.Stdin, Stdout: c.stdout, Stderr: c.stderr,
 	})
 }

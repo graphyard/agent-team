@@ -3210,10 +3210,17 @@ The end of the launch script does this:
 3. It puts `judge/bin` first on the `PATH`, puts the path of its `claude` into `AGENT_TEAM_CLAUDE_TRIED`, and starts the
    member.
 
-The `claude` of a user can be a wrapper that looks for the next `claude` on the `PATH`. It then finds the stand-in. Only
-the start of a member has the token there, because Claude Code gives none to a hook. So a stand-in with the token becomes the
-next `claude` on the `PATH`, with the same arguments and the same PID. It passes over itself and each `claude` in
-`AGENT_TEAM_CLAUDE_TRIED`, and adds the one that it runs. So the search ends.
+The `claude` of a user can be a wrapper that looks for the next `claude` on the `PATH`. It then finds the stand-in. A hook
+and a Bash command of a member have no token, so a stand-in that has one does not run for a hook. It becomes the next `claude`
+on the `PATH`, with the same arguments and the same PID. It passes over itself and each `claude` in
+`AGENT_TEAM_CLAUDE_TRIED`, and adds the one that it runs. So the search ends. A `claude` that is a text with no `#!` line runs
+by `/bin/sh`, as in a shell. For each other one that cannot run, the stand-in writes a line with the path and the reason to
+standard error, and goes on.
+
+Each program that has the token and runs `claude` by the `PATH` of the member gets the same: the next `claude` that did not
+run for this start, which can be an older one, or an error on standard error. The `claude` of the member is such a program. No
+run shows if an MCP server has the token. The
+[plan](80-development/plans/2026-12-29-judge-login-plan.md#5-who-can-reach-the-service) has a table of all callers.
 
 The member starts in each case of this table that has a real `claude`:
 
@@ -3222,18 +3229,26 @@ The member starts in each case of this table that has a real `claude`:
 | No absolute path of `claude`, or a path with `=`, which `env` reads as a variable | starts with the name `claude`, or fails when there is none | off. The log has the reason. |
 | A file `claude` that is no program stands first on the `PATH` | starts with the next one | on, with the next one |
 | `claude` is a wrapper that starts the next `claude`, by `exec` or as a child | starts with the next one | on |
+| Behind such a wrapper, a `claude` that cannot run stands before the real one | starts with the real one. The terminal shows a line about the other one. | on |
 | Such a wrapper, and there is no next `claude` | fails, as without the judge, with a message that names the way out | none |
 | No token | starts, with no stand-in | off. The log has the reason. |
 | `AGENT_TEAM_PROGRAM` is not set, has no usable path, or names no program | starts, with no stand-in | off. The log has the reason. |
 | That `agent-team` has no command `judge serve`, or the service cannot listen, or it ends | starts, with the stand-in | off. The log has the reason, and the stand-in fails with a message. |
 | Nobody can write the log | starts | off. The terminal shows the error of the shell. |
 
-The table leaves out a wrapper that does not take the first other `claude` on the `PATH`, for example one that takes the
-second of the list. With the stand-in in the list, that is the wrapper itself. The way out for each wrapper is to put the
-folder of the real `claude` first on the `PATH`.
+The table leaves out three kinds of wrapper, with which the member does not start. The way out for each one is to put the
+folder of the real `claude` first on the `PATH`:
+
+- A wrapper that removes the token, for example to use a login of its own. With no token, the stand-in cannot tell this start
+  from a hook, so it refuses the call. The message names the way out.
+- A wrapper that starts the next `claude` with a clean environment. The stand-in then has no `AGENT_TEAM_PROGRAM`. The
+  message names the way out.
+- A wrapper that does not take the first other `claude` on the `PATH`, for example one that takes the second of the list. With
+  the stand-in in the list, that is the wrapper itself. It starts itself again and again with no message, and does not end.
 
 With no token, the stand-in accepts the one model call of the plugin, `--help` and `--version`, and refuses each other
-call. `--version` gives the version of the next `claude`, with a token too. The service runs `claude` with one fixed list of
+call. `--version` gives the version of the next `claude`, with a token too. That `claude` gets a `PATH` with no stand-in,
+because a wrapper that looks for the next one would find the stand-in, which would ask the wrapper again. The service runs `claude` with one fixed list of
 arguments, with no tools and no settings source. The guard refuses a direct `agent-team judge`, and each
 direct `claude` but `claude --version`. A script of a member can run the stand-in, and gets an answer to its own text, in the
 limits. The service changes the text so that `claude` reads it as plain text, and refuses an answer that has the token. A

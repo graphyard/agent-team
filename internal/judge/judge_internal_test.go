@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -32,7 +33,9 @@ const (
 		`"usage":{"input_tokens":10},"modelUsage":{"m":{}}}` + "\n"
 	helpCall    = "--help"
 	versionCall = "--version"
-	refusal     = "refused: this claude only passes on the one model call of TokenEconomizer"
+	refusal     = "refused: this claude only passes on the one model call of TokenEconomizer. " + wrapped
+	wrapped     = "If claude is a wrapper, put the folder of the real claude first on the PATH"
+	noOther     = "there is no other claude on the PATH: put the folder of the real claude first on the PATH"
 )
 
 // TestDefaultLimits compares the limits of a member with those of ADR 0062.
@@ -74,10 +77,13 @@ func TestAskForms(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			err := Ask(&AskOptions{Dir: t.TempDir(), Args: args, Stdin: strings.NewReader(aText)})
-			if err == nil || err.Error() != refusal {
+			if err == nil || err.Error() != refusal || signedOut().MatchString(refusal) {
 				t.Errorf("%q: %v, want %q", args, err, refusal)
 			}
 		})
+	}
+	if signedOut().MatchString(NoProgram) || !strings.HasSuffix(NoProgram, wrapped) {
+		t.Errorf("the error for no program is %q", NoProgram)
 	}
 }
 
@@ -93,20 +99,23 @@ func TestAskHelpAndVersion(t *testing.T) {
 	const (
 		// The claude of this folder is there, and does not count.
 		relative  = "testdata"
-		none      = "there is no other claude on the PATH"
 		withToken = "version with a token"
+		second    = "version of the second"
 	)
 	own, wrapper := pathVar+relative+":/gone:"+filepath.Join(dir, "bin"), testutil.Testdata(t, pathFolder, "shows")
 	usual := own + ":" + testutil.Testdata(t) + ":/usr/bin:/bin"
-	compared := testutil.CountCases(t, 5)
+	path := testutil.Testdata(t, pathFolder)
+	compared := testutil.CountCases(t, 7)
 	for name, c := range map[string]struct {
 		arg, path, out, err string
 	}{
 		"help": {helpCall, own, "This claude only passes on the model call of TokenEconomizer, with these flags:\n" +
 			"  --strict-mcp-config\n  --mcp-config\n  --no-session-persistence\n  --safe-mode\n", ""},
-		"version":    {versionCall, usual, "9.9.9 (fake)\n", ""},
-		withToken:    {versionCall, usual, "9.9.9 (fake)\n", ""},
-		"no version": {versionCall, own, "", none},
+		"version":           {versionCall, usual, "9.9.9 (fake)\n", ""},
+		withToken:           {versionCall, usual, "9.9.9 (fake)\n", ""},
+		"no version":        {versionCall, own, "", noOther},
+		"version of a text": {versionCall, own + ":" + path + "/late:/usr/bin:/bin", "late\n", ""},
+		second:              {versionCall, pathVar + path + "/broken:" + path + "/late", "late\n", ""},
 		// A wrapper that looks for the next claude does not find the stand-in.
 		"version of a wrapper": {
 			versionCall, own + ":" + wrapper + ":/usr/bin", relative + ":/gone:" + wrapper + ":/usr/bin\n", "",
@@ -115,12 +124,19 @@ func TestAskHelpAndVersion(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			var out strings.Builder
+			var out, errOut strings.Builder
 			env := []string{c.path}
 			if name == withToken {
 				env = append(env, TokenVar+"="+marked, TriedVar+"="+testutil.Testdata(t, fakeName))
 			}
-			err := Ask(&AskOptions{Dir: dir, Args: []string{c.arg}, Environ: env, Stdout: &out})
+			err := Ask(&AskOptions{Dir: dir, Args: []string{c.arg}, Environ: env, Stdout: &out, Stderr: &errOut})
+			said := ""
+			if name == second {
+				said = "agent-team: passed over " + path + "/broken/claude: no such file or directory\n"
+			}
+			if errOut.String() != said {
+				t.Errorf("the terminal shows %q, want %q", &errOut, said)
+			}
 			if out.String() != c.out || (err == nil) != (c.err == "") || err != nil && err.Error() != c.err {
 				t.Errorf("%q, %v; want %q, %q", &out, err, c.out, c.err)
 			}
@@ -141,6 +157,13 @@ const (
 	more  = "more"
 	// rel is on the PATH with no path before it.
 	rel = "relative"
+	// noLine has a claude that only a shell can run. The next ones have one that cannot run.
+	noLine = "text"
+	late   = "late"
+	broken = "broken"
+	binary = "binary"
+	denied = "denied"
+	busy   = "busy"
 )
 
 // TestAskWithToken runs the stand-in as the claude of a member: with a token in its
@@ -148,25 +171,30 @@ const (
 // passes over its own folder and each claude that ran before it.
 func TestAskWithToken(t *testing.T) {
 	t.Parallel()
-	const none = "agent-team: there is no other claude on the PATH: " +
-		"put the folder of the real claude first on the PATH\n"
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 14)
 	for name, c := range map[string]struct {
 		path  string // path are the folders of the PATH after that of the stand-in.
 		tried string // tried are the folders of the claudes that ran before.
 		args  []string
 		want  string // want is the folder of the claude that runs, or "" for none.
 		seen  string // seen are the folders of the claudes that this claude sees as run.
+		over  string // over is the folder of a claude that cannot run, or "" for none.
+		why   error  // why is the reason.
 	}{
-		"the next one":       {oneTwo, one, []string{"--resume", "it's"}, two, oneTwo},
-		"nothing ran before": {oneTwo, "", []string{"x"}, one, one},
-		"the fixed call":     {oneTwo, one, fixed(), two, oneTwo},
-		"a link to it":       {"link:" + two, one, []string{"--resume"}, two, oneTwo},
-		"no program":         {"file:folder:broken:" + rel + ":" + two, one, nil, two, oneTwo},
-		"none that can run":  {"broken", one, nil, "", ""},
-		"nothing left":       {oneTwo, oneTwo, nil, "", ""},
-		"only itself":        {"", "", nil, "", ""},
-		"round and round":    {again + ":" + more, again, nil, "", ""},
+		"the next one":       {oneTwo, one, []string{"--resume", "it's"}, two, oneTwo, "", nil},
+		"nothing ran before": {oneTwo, "", []string{"x"}, one, one, "", nil},
+		"the fixed call":     {oneTwo, one, fixed(), two, oneTwo, "", nil},
+		"a link to it":       {"link:" + two, one, []string{"--resume"}, two, oneTwo, "", nil},
+		"no program":         {"file:folder:" + rel + ":" + two, one, nil, two, oneTwo, "", nil},
+		"a text":             {noLine + ":" + two, one, []string{"it's"}, noLine, one + ":" + noLine, "", nil},
+		"no interpreter":     {broken + ":" + two, one, []string{"x"}, two, oneTwo, broken, syscall.ENOENT},
+		"a binary":           {binary + ":" + two, one, nil, two, oneTwo, binary, syscall.ENOEXEC},
+		"no right to run":    {denied + ":" + two, one, nil, two, oneTwo, denied, syscall.EACCES},
+		busy:                 {busy + ":" + two, one, nil, two, oneTwo, busy, syscall.ETXTBSY},
+		"none that can run":  {broken, one, nil, "", "", broken, syscall.ENOENT},
+		"nothing left":       {oneTwo, oneTwo, nil, "", "", "", nil},
+		"only itself":        {"", "", nil, "", "", "", nil},
+		"round and round":    {again + ":" + more, again, nil, "", "", "", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -174,21 +202,75 @@ func TestAskWithToken(t *testing.T) {
 			m := newMember(t, judgeDir)
 			base := testutil.Testdata(t, pathFolder)
 			m.check(os.Symlink(filepath.Join(base, "own"), filepath.Join(m.dir, "bin")))
+			if name == busy {
+				base = m.openFile(base)
+			}
 			cmd := m.asking("", c.args...)
 			cmd.Dir = base
 			cmd.Env = append(m.environ(), pathVar+filepath.Join(m.dir, "bin")+":"+under(base, c.path, ""),
 				"ASK="+os.Args[0], "FOLDER="+m.dir, "AGENT_TEAM_CLAUDE_TRIED="+under(base, c.tried, fakeName))
-			got, want := m.finish(cmd), answer{1, "", none}
+			said := ""
+			if c.over != "" {
+				said = "agent-team: passed over " + under(base, c.over, fakeName) + ": " + c.why.Error() + "\n"
+			}
+			got, want := m.finish(cmd), answer{1, "", said + "agent-team: " + noOther + "\n"}
 			if c.want != "" {
 				lines := append([]string{
 					strconv.Itoa(cmd.Process.Pid), under(base, c.want, fakeName), under(base, c.seen, fakeName),
 				}, c.args...)
-				want = answer{0, strings.Join(lines, "\n") + "\n", ""}
+				want = answer{0, strings.Join(lines, "\n") + "\n", said}
 			}
 			if got != want {
 				t.Errorf("%+v, want %+v", got, want)
 			}
 		})
+	}
+}
+
+// openFile returns a folder with links to the folders of base, and with the folder busy.
+// The test has the claude of that one open to write to it, so it cannot run.
+func (m *member) openFile(base string) string {
+	m.t.Helper()
+	dir := filepath.Join(m.tmp, busy)
+	m.check(errors.Join(os.Mkdir(dir, testPerm), os.Symlink(filepath.Join(base, one), filepath.Join(m.tmp, one)),
+		os.Symlink(filepath.Join(base, two), filepath.Join(m.tmp, two))))
+	//nolint:gosec // G302, G304: a program of the test.
+	f, err := os.OpenFile(filepath.Join(dir, fakeName), os.O_CREATE|os.O_WRONLY, testPerm)
+	m.check(err)
+	m.t.Cleanup(func() { m.check(f.Close()) })
+	_, err = f.WriteString("#!/bin/sh\n")
+	m.check(err)
+	return m.tmp
+}
+
+// TestStartLine compares the choice of the programs that /bin/sh runs with that of
+// bash, which runs a text itself and refuses a binary file.
+func TestStartLine(t *testing.T) {
+	t.Parallel()
+	const noStart = 126 // noStart is the exit code of bash for a file that it cannot run.
+	compared := testutil.CountCases(t, 4)
+	for name, runs := range map[string]bool{noLine: true, late: true, "empty": true, binary: false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			file := testutil.Testdata(t, pathFolder, name, fakeName)
+			line := startLine(file, []string{"x"})
+			want := []string{file, "x"}
+			if runs {
+				want = append([]string{"/bin/sh"}, want...)
+			}
+			//nolint:gosec // a file of the test.
+			cmd := exec.CommandContext(t.Context(), "bash", "-c", `exec "$0"`, file)
+			_ = cmd.Run() //nolint:errcheck // The code tells it.
+			if (cmd.ProcessState.ExitCode() != noStart) != runs || !slices.Equal(line, want) {
+				t.Errorf("%q, want %q; bash ends with %v", line, want, cmd.ProcessState)
+			}
+		})
+	}
+	for _, file := range []string{"/gone/claude", testutil.Testdata(t, fakeName)} {
+		if got := startLine(file, []string{"x"}); !slices.Equal(got, []string{file, "x"}) {
+			t.Errorf("%q, want %s with no shell", got, file)
+		}
 	}
 }
 

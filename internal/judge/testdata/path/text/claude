@@ -1,0 +1,2 @@
+# A claude with no first line for the kernel. A shell runs it.
+printf '%s\n' "$$" "$0" "$AGENT_TEAM_CLAUDE_TRIED" "$@"

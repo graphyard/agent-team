@@ -81,8 +81,8 @@ exec /usr/bin/env "$@" "$agent_team_claude" <arguments>
 - **The real `claude`.** The script finds its path before it changes the `PATH`. The member and the service get this
   path, and not the stand-in.
 - **A wrapper.** When this `claude` looks for the next one on the `PATH`, it finds the stand-in. The stand-in sees the token,
-  which no hook has, and becomes the next `claude` that is not in `AGENT_TEAM_CLAUDE_TRIED`. `TestLaunchJudge` has the four
-  cases of wrappers, and `TestAskWithToken` the search.
+  which no hook has, and becomes the next `claude` that is not in `AGENT_TEAM_CLAUDE_TRIED`. `TestLaunchJudge` has the
+  cases of wrappers, and `TestAskWithToken` the search. Section 5 has each caller of the stand-in.
 - **The program `agent-team`.** `start` puts its own path, from `os.Executable`, into `AGENT_TEAM_PROGRAM`, which it
   hands over with the other variables. The `PATH` can have another version, and a path in the build output differs
   between computers.
@@ -100,6 +100,9 @@ only with the `sh` of Linux (`dash`). `TestLaunchJudge` runs the form above, als
 | No usable path of `claude` | starts as today, or fails as today when there is none | off, as today. The log has the reason. |
 | A file `claude` that is no program stands first on the `PATH` | starts with the next one | on, with the next one. The shell passes over the file. |
 | `claude` is a wrapper that starts the next `claude` | starts with the next one | on |
+| Behind such a wrapper, a `claude` that cannot run stands before the real one | starts with the real one, and the terminal shows a line about the other one | on |
+| A wrapper that removes the token or cleans the environment | does not start. The message names the way out. | none |
+| A wrapper that takes the second `claude` of the `PATH` | does not start. The wrapper starts itself again and does not end. | none |
 | Such a wrapper, and there is no next `claude` | fails, as today, with a message that names the way out | none |
 | There is no token | starts, with no stand-in | off. The log has the reason. |
 | `AGENT_TEAM_PROGRAM` is missing: an older `start` | starts as today | the same |
@@ -144,7 +147,7 @@ The group `forms` showed the fixed form, `--version`, and 16 refused forms, of w
 showed that the plugin sends the fixed form after the `--help` of the stand-in.
 
 `claude --version` runs the next `claude` on the `PATH` that is not in the folder of the stand-in. Each other call exits
-1 with `refused: this claude only passes on the one model call of TokenEconomizer`. So an update of the plugin with a new
+1 with `refused: this claude only passes on the one model call of TokenEconomizer`, and names the way out for a wrapper. So an update of the plugin with a new
 flag gives this message in its `errors.log`, and no wider call.
 
 ## 4. The real call
@@ -190,6 +193,19 @@ socket had 105 bytes. `TestServeLongPath` closes this gap.
 write to the socket. It gets an answer of the small model to its own text, in the limits of section 7. The owner accepted
 this cost on 2026-12-26. It cannot choose a flag, a folder, a variable or a model. The service changes the text so that
 `claude` reads it as plain text, and refuses an answer that has the token.
+
+**Each caller of the stand-in.** "No token" means none from agent-team. A script can always set a word of its own.
+
+| Caller | Has the token | What the stand-in does | Shown by |
+|---|---|---|---|
+| A hook of the plugin | no: the group `judge` and the live run | passes on the fixed form, answers `--help` and `--version`, and refuses each other call | `TestAskForms`, `TestAskHelpAndVersion`, `TestJudgeWithRealHook` |
+| A direct Bash command | no: the group `judge` | nothing: the guard refuses the call before it runs, but `claude --version` | `TestGuardHC`, `TestGuardClaude` |
+| A script of a member | no, because its parent has none (*inference*) | the same as for a hook. With a word of its own as the token, it gets the next `claude`, which it can also run itself. | `TestAskForms`, `TestAskWithToken` |
+| An MCP server | not known ([B-245](../backlog/B-245.md)) | with the token, the row of the `claude` of the member. With none, the row of a hook. | the same tests |
+| The `claude` of the member itself | yes | becomes the next `claude` that did not run for this start, for example an older one, with no message. When there is none, it gives an error. | `TestAskWithToken`: "nothing ran before", "nothing left" |
+| A wrapper that keeps the token | yes | becomes the next `claude`, or gives an error that names the way out | `TestLaunchJudge`, `TestAskWithToken` |
+| A wrapper that removes the token | no | refuses the call, and names the way out | `TestLaunchJudge` |
+| A wrapper that cleans the environment | yes or no: it does not matter | ends, because `AGENT_TEAM_PROGRAM` is not there, and names the way out | `TestLaunchJudge` |
 
 **What the service does not stop.** The files of a call belong to the user, as each file of a member does. A program of the
 same user can change them while the call runs. The random name and the exclusive `mkdir` stop only what was there before.
@@ -464,6 +480,7 @@ The status lines of `docs/20-config-generator.md` and `docs/40-orchestrator.md` 
 | The lift goes by the form of the file | The plugin writes a pause only for a missing login, and cuts its reason. |
 | The path of `agent-team` comes from `start` | The `PATH` can have another version, and the build output must not depend on the computer. |
 | A stand-in with the token becomes the next `claude` | A `claude` that is a wrapper finds the stand-in, and the member must start. A hook has no token. |
+| A text with no `#!` line runs by `/bin/sh`, and each other `claude` that cannot run gives a line | A shell starts such a text. Without the line, an older `claude` can start with no message. |
 | `AGENT_TEAM_CLAUDE_TRIED` | Two wrappers can look for each other. With the list of those that ran, the search ends. |
 
 **Rejected ideas:**

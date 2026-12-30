@@ -25,6 +25,7 @@ func TestJudgeCommands(t *testing.T) {
 		path, claude = "--claude", "/bin/claude"
 		folder       = "a judge folder is required"
 		number       = "the flag --parent needs the number of a process"
+		way          = "put the folder of the real claude first on the PATH"
 	)
 	usage := func(command, text string) result {
 		return result{2, "", "agent-team judge " + command + ": " + text + "\n" + usageOf(t, "judge "+command)}
@@ -42,8 +43,9 @@ func TestJudgeCommands(t *testing.T) {
 		{[]string{serveCmd, parent, own, path, claude, "/d", "x"}, usage(serveCmd, `unexpected argument "x"`)},
 		{[]string{serveCmd, parent, own, path, claude, "/d"}, failed("the judge is off: there is no token")},
 		{[]string{askCmd}, usage(askCmd, folder)},
-		{[]string{askCmd, "/d"}, failed("refused: this claude only passes on the one model call of TokenEconomizer")},
-		{[]string{askCmd, "/d", "--", "--version"}, failed("there is no other claude on the PATH")},
+		{[]string{askCmd, "/d"}, failed("refused: this claude only passes on the one model call of TokenEconomizer. " +
+			"If claude is a wrapper, " + way)},
+		{[]string{askCmd, "/d", "--", "--version"}, failed("there is no other claude on the PATH: " + way)},
 	}
 	compared := testutil.CountCases(t, 10)
 	for _, c := range cases {

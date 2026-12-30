@@ -34,6 +34,8 @@ type AskOptions struct {
 	Stdin io.Reader
 	// Stdout gets the answer; nil discards it.
 	Stdout io.Writer
+	// Stderr gets one line for each claude that cannot run; nil discards it.
+	Stderr io.Writer
 }
 
 // Ask is the claude of a hook, which has no token. For the one model call of the
@@ -42,10 +44,12 @@ type AskOptions struct {
 // A nil o has no arguments. No error but that of a missing login says that there is
 // no login.
 //
-// A caller with a token is the start of a member whose claude looks for the next
-// claude on the PATH. Then Ask replaces the process by that next claude with the same
-// arguments, and returns only an error. With or without a token, --version is that of
-// the next claude.
+// A caller with a token is no hook. It can be the start of a member whose claude looks
+// for the next claude on the PATH. So Ask replaces the process by the next claude that
+// did not run for this start, with the same arguments, and returns only an error. With
+// or without a token, --version is that of the next claude. A claude that is a text with
+// no "#!" line runs by /bin/sh, as in a shell. For each one that cannot run, Ask writes a
+// line and goes on.
 //
 // Ask changes the working folder of the process for the model call. Not safe for
 // concurrent use.
@@ -121,29 +125,65 @@ func next(o *AskOptions) error {
 		if slices.ContainsFunc(tried, func(t string) bool { return sameFile(t, found) }) {
 			continue
 		}
+		line := startLine(found, o.Args)
 		env := with(o.Environ, TriedVar, append(tried, found))
-		// It returns only when the program cannot run. Then the next one gets its turn.
-		_ = syscall.Exec(found, append([]string{found}, o.Args...), env) //nolint:errcheck,gosec // G204: as above.
+		// Exec returns only when the program cannot run.
+		passOver(o, found, syscall.Exec(line[0], line, env)) //nolint:gosec // G204: as below.
 	}
-	return fmt.Errorf("%w: put the folder of the real claude first on the PATH", errNoOther)
+	return errNoOther
+}
+
+// passOver writes that the program found cannot run because of err.
+func passOver(o *AskOptions, found string, err error) {
+	if reason, ok := errors.AsType[syscall.Errno](err); ok {
+		err = reason // The error of a child has the path too.
+	}
+	if o.Stderr != nil {
+		//nolint:errcheck // The next one can run without this line.
+		_, _ = fmt.Fprintf(o.Stderr, "agent-team: passed over %s: %v\n", found, err)
+	}
 }
 
 // version runs claude --version with the next claude on the PATH. That one gets a
 // PATH with no stand-in, so when it looks for the next claude, it finds a real one.
 func version(o *AskOptions) error {
 	dirs := otherFolders(o)
-	claudes := claudesIn(dirs)
-	if len(claudes) == 0 {
-		return errNoOther
+	for _, found := range claudesIn(dirs) {
+		line := startLine(found, o.Args)
+		//nolint:gosec // G204: claude of the PATH.
+		cmd := exec.CommandContext(context.Background(), line[0], line[1:]...)
+		cmd.Env, cmd.Stdout = with(o.Environ, varPath, dirs), o.Stdout
+		err := cmd.Start()
+		if err != nil {
+			passOver(o, found, err)
+			continue
+		}
+		err = cmd.Wait()
+		if err != nil {
+			return fmt.Errorf("%s --version: %w", found, err)
+		}
+		return nil
 	}
-	//nolint:gosec // G204: claude of the PATH.
-	cmd := exec.CommandContext(context.Background(), claudes[0], "--version")
-	cmd.Env, cmd.Stdout = with(o.Environ, varPath, dirs), o.Stdout
-	err := cmd.Run()
+	return errNoOther
+}
+
+// startLine returns the words that start the program found with args. The kernel cannot
+// run a text with no "#!" line, so /bin/sh gets it. As bash does it, a file with a
+// zero byte in its first line is no text.
+func startLine(found string, args []string) []string {
+	const looked = 80
+	line := append([]string{found}, args...)
+	f, err := os.Open(found) //nolint:gosec // G304: a claude of the PATH.
 	if err != nil {
-		return fmt.Errorf("%s --version: %w", claudes[0], err)
+		return line
 	}
-	return nil
+	defer f.Close() //nolint:errcheck // Nothing was written.
+	start, err := io.ReadAll(io.LimitReader(f, looked))
+	first, _, _ := bytes.Cut(start, []byte("\n"))
+	if err != nil || bytes.HasPrefix(first, []byte("#!")) || bytes.IndexByte(first, 0) >= 0 {
+		return line
+	}
+	return append([]string{"/bin/sh"}, line...)
 }
 
 // otherFolders returns the folders of the PATH but that of the stand-in.

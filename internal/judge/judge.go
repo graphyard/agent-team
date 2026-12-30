@@ -19,6 +19,13 @@ import (
 // StandInFile is the slash path of the stand-in for claude in the judge folder.
 const StandInFile = "bin/" + program
 
+// wayOut helps for each wrapper of claude that does not get past the stand-in.
+const wayOut = "put the folder of the real claude first on the PATH"
+
+// NoProgram is the text of the stand-in when it has no path of agent-team. It stands
+// after the name of the variable.
+const NoProgram = "is not set: start the team with agent-team start. If claude is a wrapper, " + wayOut
+
 const (
 	// TokenVar names the variable with the login of a member. The claude of a member
 	// has it, and a hook has not.
@@ -48,11 +55,12 @@ const (
 // Errors of a call. The plugin turns its model calls off when a text says that
 // there is no login, so only errLogin says it.
 var (
-	errNoToken   = errors.New("the judge is off: there is no token")
-	errRelative  = errors.New("the judge is off: the folder and claude need an absolute path")
-	errEnded     = errors.New("the member ended")
-	errForm      = errors.New("refused: this claude only passes on the one model call of TokenEconomizer")
-	errNoOther   = errors.New("there is no other claude on the PATH")
+	errNoToken  = errors.New("the judge is off: there is no token")
+	errRelative = errors.New("the judge is off: the folder and claude need an absolute path")
+	errEnded    = errors.New("the member ended")
+	errForm     = errors.New("refused: this claude only passes on the one model call of TokenEconomizer. " +
+		"If claude is a wrapper, " + wayOut)
+	errNoOther   = errors.New("there is no other claude on the PATH: " + wayOut)
 	errNoService = errors.New("the service of the judge does not answer: see the file log in")
 	errNoReply   = errors.New("the service of the judge ended with no answer")
 	errEmpty     = errors.New("the text is empty")

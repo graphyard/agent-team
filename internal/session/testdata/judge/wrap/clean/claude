@@ -1,0 +1,7 @@
+#!/bin/sh
+# A claude that starts the next one with the token and a clean environment.
+echo 'the wrapper runs' >&2
+own=$(cd "$(dirname "$0")" && pwd)
+PATH=$(printf %s "$PATH" | tr : '\n' | grep -vxF "$own" | paste -sd: -)
+export PATH
+exec env -i PATH="$PATH" CLAUDE_CODE_OAUTH_TOKEN="$CLAUDE_CODE_OAUTH_TOKEN" claude "$@"

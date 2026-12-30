@@ -1,0 +1,2 @@
+# The claude of the folder above with no first line for the kernel. A shell runs it.
+. "${0%/*}/../claude"
