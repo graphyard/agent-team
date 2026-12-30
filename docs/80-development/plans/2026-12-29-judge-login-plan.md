@@ -4,8 +4,8 @@ Date: 2026-12-29. Item: [B-274](../backlog/done/B-274.md). Branch: `task/2026-12
 `3cba2856`. T1 to T5 are the criteria of the task, in the order of "Done when" of the item.
 
 A trial ran on 2026-12-29 with throwaway code, the real hooks of the plugin and a fake `claude`. Section 13 has its results
-and the groups that this plan names. The live run of section 10 ran on the same day with the code of the branch and the real
-`claude`. Section 14 has its results. The statements about the plugin come from its code. A statement about a run that is
+and the groups that this plan names. The live run of section 10 ran two times with the code of the branch and the real
+`claude`, on 2026-12-29 and on 2026-12-30. Section 14 has the results. The statements about the plugin come from its code. A statement about a run that is
 marked *inference* has no result.
 
 ## 1. The parts
@@ -175,7 +175,7 @@ new folder of section 1 stays: the two rules do not replace each other.
 
 The groups `judge` and `forms` recorded this call at the fake: the arguments, an empty config folder and, of the list, the
 variables that the trial had. The trial had `user` in place of the empty word. The coordinator ran the real call with
-`--setting-sources ""` on 2026-12-29 (section 13), and it gave an answer. The live run (section 14) shows the real `claude`
+`--setting-sources ""` on 2026-12-29 (section 13), and it gave an answer. The live runs (section 14) show the real `claude`
 with only the variables of this list.
 
 The answer to the plugin is a new JSON object with only `type`, `is_error`, `result`, `usage` and `modelUsage`. The
@@ -198,12 +198,12 @@ this cost on 2026-12-26. It cannot choose a flag, a folder, a variable or a mode
 
 | Caller | Has the token | What the stand-in does | Shown by |
 |---|---|---|---|
-| A hook of the plugin | no: the group `judge` and the live run | passes on the fixed form, answers `--help` and `--version`, and refuses each other call | `TestAskForms`, `TestAskHelpAndVersion`, `TestJudgeWithRealHook` |
+| A hook of the plugin | no: the group `judge` and the live runs | passes on the fixed form, answers `--help` and `--version`, and refuses each other call | `TestAskForms`, `TestAskHelpAndVersion`, `TestJudgeWithRealHook` |
 | A direct Bash command | no: the group `judge` | nothing: the guard refuses the call before it runs, but `claude --version` | `TestGuardHC`, `TestGuardClaude` |
 | A script of a member | no, because its parent has none (*inference*) | the same as for a hook. With a word of its own as the token, it gets the next `claude`, which it can also run itself. | `TestAskForms`, `TestAskWithToken` |
 | An MCP server | not known ([B-245](../backlog/B-245.md)) | with the token, the row of the `claude` of the member. With none, the row of a hook. | the same tests |
 | The `claude` of the member itself | yes | becomes the next `claude` that did not run for this start, for example an older one, with no message. When there is none, it gives an error. | `TestAskWithToken`: "nothing ran before", "nothing left" |
-| A wrapper that keeps the token | yes | becomes the next `claude`, or gives an error that names the way out | `TestLaunchJudge`, `TestAskWithToken` |
+| A wrapper that keeps the token | yes | becomes the next `claude`, or gives an error that names the way out | `TestLaunchJudge`, `TestAskWithToken`, and the second live run for the next `claude` |
 | A wrapper that removes the token | no | refuses the call, and names the way out | `TestLaunchJudge` |
 | A wrapper that cleans the environment | yes or no: it does not matter | ends, because `AGENT_TEAM_PROGRAM` is not there, and names the way out | `TestLaunchJudge` |
 
@@ -368,7 +368,7 @@ for `claude` and the change of the `PATH`, the check of `--parent`, the kill of 
 each limit, each condition of the lift, and each word of the fixed form.
 
 **The live run** (T1), after the code. The coordinator runs it, in a small project of its own with a team of its own. Its
-first command stops a team, so in this project it would stop the team that works. Section 14 has its results.
+first command stops a team, so in this project it would stop the team that works. Section 14 has the results of the two runs.
 
 The project has a pause file of an older session, `.agent-team/state/<team>/tokeneconomizer/hosts/claude/sidecall.json`, with
 `{"at": 1798174860.0, "reason": "Not logged in"}`. It also has a script that fails each time with the same line, and this
@@ -420,10 +420,10 @@ call 18, was too low. The same probe with this rule gives:
 | 5 green turns of one call | call 8 | never |
 | 4 green turns | never | never |
 
-In the live run, a real member with 5 green turns got the answers of the judge in the turn of the failing
+In both live runs, a real member with 5 green turns got the answers of the judge in the turn of the failing
 script (section 14).
 
-Then the coordinator ends the process `judge serve` of this member with `kill -9` and its PID, and gives the member one more
+Then, in the first run only, the coordinator ends the process `judge serve` of this member with `kill -9` and its PID, and gives the member one more
 short task. It is a pass when the member answers. `ps -o pid,ppid,stat,args --ppid <PID of the member>` then shows if a dead
 entry stays: a row with the state `Z`, or no row of the service. Both are a pass. A row of `judge serve` with another state
 means that the service still runs.
@@ -500,9 +500,9 @@ No run shows these points:
 | Point | What closes it |
 |---|---|
 | A member that runs for hours, and two calls of one member at one time with the real `claude`. `TestServeCounts` has the second one with the fake. | the use of the team |
-| The real `claude` behind a wrapper. `TestLaunchJudge` has the cases with the fake. | a live start with a wrapper |
+| The real `claude` behind a wrapper that starts it as a child, and a `claude` that cannot run behind a wrapper. `TestLaunchJudge` has both cases with the fake. | a live start with each one |
 | An older session of the same team that still runs next to the new one (section 8) | a live run with two sessions |
-| The real `claude` with the code after `ed8fdbdc`: the check of the text and of the answer, and the start with a wrapper | one more live run |
+| An answer of the real `claude` that the service refuses. `TestAnswerHasNoToken` has it with the fake. | the use of the team |
 | macOS: the parent check, `setsid`, the kill of the group, the mode of the socket and the script in its `sh` | the tests of section 10 in `platforms.yml`. A start needs the approval of the owner. |
 
 ## 13. The results of the trial
@@ -540,9 +540,9 @@ pause file and no `errors.log`.
 | The service is killed, idle: 2 of 3 processes stay | A fault of the check (*inference* from its code and the counts): it takes each command line with the word `judge`, and the folder of the run has the name `judge-trial-…`. The 2 are the holder of the terminal and the member, which must stay. | `TestServeEnds` |
 | The service is killed, in a call: 2 of 6 processes stay | The same. The other 4 were the service, the stand-in, the call and its small shell. | `TestServeEnds` |
 
-## 14. The results of the live run
+## 14. The results of the live runs
 
-The coordinator ran the steps of section 10 on 2026-12-29 on Linux, with the program of the commit
+**The first run.** The coordinator ran the steps of section 10 on 2026-12-29 on Linux, with the program of the commit
 `ed8fdbdc29b5a5e5e73cf4e7646596684cb82c4f`, a small project of its own and Claude Code v2.1.358.
 
 | Step | Result |
@@ -555,18 +555,39 @@ The coordinator ran the steps of section 10 on 2026-12-29 on Linux, with the pro
 | `kill -9` of the service | One second later, `ps` showed a dead entry with the state `Zs`. The member answered the next task. |
 | `agent-team stop` | It ended with the code 0, and no `judge serve` was left. |
 
-So T1 holds: the judge of a member that `agent-team start` started gets an answer. Section 12 has what this run did not show.
+**The second run.** The coordinator ran the steps again on 2026-12-30 on Linux, but the `kill -9`. The program was that of
+the commit `a976dac2e11679583cc1845efb8d5b737eb0067f`, with Claude Code v2.1.358. The `claude` of the user was a wrapper that
+takes its folder off the `PATH` and becomes the next `claude`.
+
+| Step | Result |
+|---|---|
+| The start | It printed `lifted the pause of the judge`, and the 4 members were ready. The folder had no `sidecall.json`. |
+| The wrapper | It ran one time for the start of each of the 4 members, and one time for each of the 6 calls of the judge. |
+| The services | 4, each with the path of the wrapper in `--claude` |
+| The screen of the member | No warning about a login, none about the installation, and no line `passed over` |
+| The 5 short tasks | 5 numbers in `resolved_turns` |
+| The failing script | 4 lines with `: answer` in the log, after 1.7 to 3.7 seconds. The folder still had no `sidecall.json`. The member got the redirect `judge-stuck@0.90`. |
+| Two more texts to the judge | Both gave an answer. |
+| `agent-team stop` | It ended with the code 0. Each of the 4 logs ends with `the judge ends: the member ended`, and no `judge serve` was left. |
+
+**Which run shows what:**
+
+- Both runs show T1 and the lift of the pause (T4): the judge of a member that `agent-team start` started gets an answer.
+- Only the first run has a killed service.
+- Only the second run has a wrapper, and the code after `ed8fdbdc`.
+
+Section 12 has what no run shows.
 
 ## Self-check
 
 | Item | Result |
 |---|---|
 | Each rule has one home | The behavior goes to sections 9, 9.2 and 10 of the generator design, the lift to section 5.2 of the orchestrator design, and the reasons to ADR 0062. The fixed form and the limits are constants in `internal/judge`. |
-| Each task has a criterion and a test that fails first | Section 10 has a row for each of T1 to T5 and A1 to A8, with its failing case. Each gap of the trial has a named test. Section 14 has the live run for T1. |
+| Each task has a criterion and a test that fails first | Section 10 has a row for each of T1 to T5 and A1 to A8, with its failing case. Each gap of the trial has a named test. Section 14 has the live runs for T1. |
 | Each count is computed | The counts of section 7 come from `count_judge.py`. The 3 hits of the first search come from `scripts/same-kind.sh`. The trial printed the 16 refused forms, the checks of each group and the 105 bytes. A `grep -c` on its output gives 63 passed and 4 failed, together 67. `wc -c` gives the 145 bytes. |
 | Each changed file and its dependents are listed | Section 11, with the four searches of the brief. The mode of `judge/` changes `internal/session/session.go`, which is in the list. |
 | "New" and "empty" have a rule | Section 1 has the exclusive `mkdir`, and `TestCallFolderIsNew` an entry that is there before the call. |
-| Each manual step was compared with real data | The numbers of the live run of section 10, with the state folder of this team. The trial had 5 made-up green turns of 10 calls, which a real project does not have. |
+| Each manual step was compared with real data | The numbers in the steps of the live run (section 10), with the state folder of this team. The trial had 5 made-up green turns of 10 calls, which a real project does not have. |
 | A result is not called more than it is | Each section names the group that ran, and what no run shows. Section 12 has what is open. |
 
 Where each point of the brief is: A1 in section 2, A2 in 3, A3 in 4, A4 in 5, A5 in 6, A6 in 7, A7 in 8, A8 in 1, and A9 in
