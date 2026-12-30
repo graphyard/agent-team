@@ -133,6 +133,7 @@ None.
 | [B-284](backlog/B-284.md) | Say in the ADR index that `0ce57291` stands for older commits | docs | open | docs | Task 2026-12-27-commit-ids, finding V1-1 of the verdict, deferred by the lead and approved by the owner, 2026-12-27 |
 | [B-285](backlog/B-285.md) | Read a command directly behind an assignment with a blank in its index | bug | open | product | Task 2026-12-24-guard-rules, O1 of the report of the developer on fix round 24, deferred by the lead, 2026-12-28 |
 | [B-297](backlog/B-297.md) | Connect an issue tracker, so that a found defect is reported with less work by hand | feature | open | later | Idea of the owner of 2026-12-30, with their decision that a security problem of this project goes to a file outside the repository for now |
+| [B-298](backlog/B-298.md) | Keep the guard fast for a call with thousands of assignments | bug | open | product | Task 2026-12-29-guard-variables, finding N6: a defect from before the change, found by the developer in fix round 7, 2026-12-30 |
 
 ## Done
 
