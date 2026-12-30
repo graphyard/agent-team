@@ -22,7 +22,9 @@ under "Calls with a variable".
   reason, so the steps keep the time that the values add below 2 seconds. This is the median of 30 runs of a call on the machine of the
   team, with a load below 20. A step counts each kind of work that a reading
   repeats, with a weight for its time, and no clock, so that a call has the same decision on a slow machine.
-  `TestGuardStepsCountEachLoop` looks for work that no step counts, because a list by hand missed some. The
+  Two tests look for work that no step counts, because a list by hand missed some. `TestGuardStepsCountEachLoop` counts
+  function calls, so it does not see a loop that calls no function. `TestGuardStepsGrowWithWork` counts lines, and compares a
+  small with a large count. The
   [plan](../80-development/plans/2026-12-29-guard-variables-plan.md#15-the-limits) has the numbers.
 - **The answer for a path and the files of a glob are kept until the call ends.** A count alone refuses normal work, such as a
   loop of 40 words with a `grep` in many files. The texts of a `cd` are kept for one reading.

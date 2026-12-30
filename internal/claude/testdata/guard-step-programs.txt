@@ -1,5 +1,5 @@
-# The programs of TestGuardStepsCountEachLoop. The head of a section is a command: %p stands for each program of
-# the section, %a for an argument of stepKinds, and $w for the variable of a loop. Each name that the guard compares a
+# The programs of TestGuardStepsCountEachLoop. TestGuardStepsGrowWithWork has some of them. The head of a section is a command: %p stands for each program of
+# the section, %a for an argument of countedKinds, and $w for the variable of a loop. Each name that the guard compares a
 # program with is in one of them, or in the section "no program" with its reason.
 == %p %a $w
 . : alias awk base64 basename bash bind cat cksum cmp column comm compgen cut
@@ -21,12 +21,16 @@ agent-team
 claude hc herdr herdr-app herdr-core
 == %p pr view %a $w
 gh
+== %p api repos/x/y %a -q "$w"
+gh
 == %p 700 %a $w
 chgrp chmod chown
 == %p %a {tmp}/$w
 rm rmdir shred unlink
 == %p %a {tmp}/$w {tmp}/d
 mv
+== %p -r -- %a; test -e "$w"
+rm
 == %p %a $w {tmp}/d
 cp install ln rsync
 == %p -r %a $w {own}/many/*

@@ -794,9 +794,11 @@ class Work:
 
 
 # The parts of a step (see MAX_WORK): a word, a path that a rule judges for the first time, a folder that a glob reads
-# and a name in it, a file that a glob gave, a path in a folder that a rule looks up again, and a character of a text
-# that a brace gives.
-WORD, NEW_PATH, FOLDER, NAME, FILE, PAIR, CHARACTER = 1 / 64, 1 / 8, 1 / 8, 1 / 256, 1 / 32, 1 / 128, 1 / 500
+# and a name in it, a file that a glob gave, a path in a folder that a rule looks up again, a character of a text
+# that a brace gives, a character that a look for the end of a brace or of a bracket reads, also one of a part of
+# a word that can be a path, and a look for the folder of a user.
+WORD, NEW_PATH, FOLDER, NAME, FILE, PAIR, CHARACTER, LOOK, USER = (
+    1 / 64, 1 / 8, 1 / 8, 1 / 256, 1 / 32, 1 / 128, 1 / 500, 1 / 3000, 1 / 2)
 
 
 def once(rule):
@@ -814,6 +816,8 @@ def once(rule):
 # One call names the same folders many times.
 @functools.lru_cache(maxsize=None)
 def real(path):
+    """Return path with no link. Python looks at each folder of path, so each one counts."""
+    Work.done += path.count("/") * PAIR
     return os.path.realpath(path) if path else ""
 
 
@@ -827,6 +831,13 @@ def temporary_folders():
 
 def home():
     return os.path.expanduser("~")
+
+
+def expand_home(path):
+    """Return path with the folder that its first ~ names. The look for the user of a ~name counts."""
+    if path[:1] == "~" and path[1:2] not in ("", "/"):
+        Work.done += USER
+    return os.path.expanduser(path)
 
 
 @functools.lru_cache(maxsize=None)
@@ -1023,7 +1034,7 @@ def absolute(word, cwd):
     """Return the path that word names for bash in the folder cwd."""
     path = word.value
     if word.bare.startswith("~"):
-        path = os.path.expanduser(path)
+        path = expand_home(path)
     return os.path.join(cwd, path)
 
 
@@ -1143,10 +1154,11 @@ def names_in(folder):
 @functools.lru_cache(maxsize=None)
 def glob_files(pattern):
     """Return the files that the glob pattern names. In a given reading, it counts each folder that the glob
-    reads, with its names: a glob that names no file can read many."""
+    reads, with its names: a glob that names no file can read many. Python looks for the ] of each [ up to the end."""
     import glob  # Only a pattern needs it.
 
     if Work.given:
+        Work.done += pattern.count("[") * len(pattern) * LOOK
         folder, name = os.path.split(pattern)
         for path in files(folder):
             Work.done += FOLDER + (names_in(path) * NAME if has_glob(name) else 0)
@@ -1221,8 +1233,10 @@ def first_brace(chars):
             depth += (char == "{") - (char == "}" and depth > 0)
             if depth == 0 and char == ",":
                 commas.append(at)
-            dots = dots or depth == 0 and chars[at:at + 2] == [(".", True)] * 2 and chars[at + 2:at + 3] != [("}", True)]
+            if depth == 0 and char == "." and chars[at + 1:at + 2] == [(".", True)]:
+                dots = dots or chars[at + 2:at + 3] != [("}", True)]
         steps += len(chars) - start
+        Work.done += (len(chars) - start) * LOOK
         if steps > MAX_STEPS:
             raise unreadable("it has too many open braces")
     return None
@@ -1250,8 +1264,10 @@ def brace_words(chars):
 def glob_pattern(tokens):
     """Return the glob pattern of tokens, pairs as in brace_words: a quoted glob
     character is in brackets, and so is a [ that starts no bracket expression. A
-    bracket expression that Python does not read as bash does is UNKNOWN."""
+    bracket expression that Python does not read as bash does is UNKNOWN. BRACKET
+    looks for the end of each class, such as [:alpha:], up to the end."""
     plain = "".join(char if unquoted else "\0" for char, unquoted in tokens)
+    Work.done += sum(map(plain.count, ("[:", "[.", "[="))) * len(plain) * LOOK
     found, at = [], 0
     while at < len(tokens):
         # A bracket expression ends in its part of the path. The look for its end keeps a long text fast.
@@ -1270,7 +1286,7 @@ def glob_pattern(tokens):
 def home_path(text):
     """Return text with the folder that its first ~ names, or UNKNOWN when only
     bash knows it, such as ~+."""
-    path = os.path.expanduser(text)
+    path = expand_home(text)
     return UNKNOWN + text[len(text.split("/")[0]):] if path.startswith("~") else path
 
 
@@ -1464,14 +1480,16 @@ def named_paths(word):
     """Return the patterns of the paths that word can give a program: the whole
     word, and the part after an option letter or after one of = @ < , and :,
     also in a file: address. A text of more than MAX_PATH characters is no path:
-    each part of a long text would take time that grows with its square."""
+    each part of a long text would take time that grows with its square. The
+    characters of the parts count."""
     found = set()
     for text in split_patterns(word):
         found.add(text)
         if text.startswith("-"):
-            found |= {os.path.expanduser(text[2:]), text[text.find("/"):]}
+            found |= {expand_home(text[2:]), text[text.find("/"):]}
         for match in re.finditer("[=@<,:]", text):
-            found.add(os.path.expanduser(re.sub(r"^//[^/]*(?=/)", "", text[match.end():])))
+            Work.done += min(len(text) - match.end(), MAX_PATH) * LOOK
+            found.add(expand_home(re.sub(r"^//[^/]*(?=/)", "", text[match.end():])))
     return {text for text in found if 0 < len(text) <= MAX_PATH}
 
 
@@ -3148,6 +3166,13 @@ def variable_values(commands, start):
     return found
 
 
+def words_before(command, program):
+    """Return the words of command before its word program. A find reads them again for each program behind -exec."""
+    before = list(itertools.takewhile(lambda w: w is not program, command.words))
+    Work.done += len(before) * PAIR
+    return before
+
+
 def words_of(command):
     """Return each word of command, as the call has it."""
     return command.written + command.assigned + [word for _, word in command.redirects]
@@ -3382,15 +3407,14 @@ class Call:
             found = [text for word, texts in self.cd_texts(cd) if not word.value.startswith("-") for text in texts]
             known = cd[0].value == "cd" and len(found) == 1 and found[0] != "-"
             folder = path_below(folder, found[0]) if known else UNKNOWN
-        return last_folder(list(itertools.takewhile(lambda w: w is not program, command.words)), folder)
+        return last_folder(words_before(command, program), folder)
 
     def git_settings(self, command, words):
         """Refuse a program that writes a git config or a hook: a git command that
         writes one, also in the words or the quoted text of a program that does not
         only read, and such a program that names one."""
         name, args, folders = name_of(words[0]), words[1:], self.folders(command)
-        before = list(itertools.takewhile(lambda w: w is not words[0], command.words))
-        start = last_folder(before, self.cd_folders(command)[-1])
+        start = last_folder(words_before(command, words[0]), self.cd_folders(command)[-1])
         check_git_commands(words[:1], args, start, self.git_dirs)
         # awk writes a file only with a library such as inplace.
         if name in ONLY_READ and not (name == "awk" and any(w.value.startswith(("-i", "--i")) for w in args)):

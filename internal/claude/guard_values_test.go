@@ -668,7 +668,7 @@ func valueShapes() []valueShape {
 		{"many options", func(n int) string { return valueLoop(40, n, "cp -A -B -C -D -E $a b") }, 6},
 		{"a quoted text", func(n int) string {
 			return "a=x; trap '" + strings.Repeat(`tee "${a:?}"; echo `+strings.Repeat("x", 300)+"; ", n) + "' EXIT"
-		}, 428},
+		}, 387},
 		{"a text that git runs", func(n int) string {
 			return "for a in 1 2 3; do git submodule foreach '" + valueLoop(n, 1, "cp $a $b") + "'; done"
 		}, 655},
@@ -684,23 +684,46 @@ func valueShapes() []valueShape {
 		}, 936},
 		{"many folders", func(n int) string {
 			return valueLoop(n, 1, "tar "+strings.Repeat("-C a ", 30)+"-cf x "+strings.Repeat("b ", 200)+"$a")
-		}, 403},
+		}, 333},
 		{"many cd", func(n int) string {
 			return "(" + strings.Repeat("cd d; ", 40) + valueLoop(n, 1, "cat "+strings.Repeat("x ", 500)+"$a") + ")"
 		}, 144},
 		{"many parts of a word", func(n int) string {
 			return valueLoop(n, 1, "cat $a"+strings.Repeat(":x", 1000))
-		}, 215},
+		}, 28},
 		{"many words of a brace", func(n int) string {
 			brace := "{x" + strings.Repeat(",x", 24) + "}/{x" + strings.Repeat(",x", 39) + "}"
 			return valueLoop(n, 1, "cat "+strings.Repeat("d/", 50)+brace+" $a")
 		}, 51},
 		{"many -exec", func(n int) string {
 			return valueLoop(n, 1, "find d "+strings.Repeat("-exec echo {} + ", 60)+"-name $a")
-		}, 137},
+		}, 80},
+		{"very many -exec", func(n int) string {
+			return valueLoop(n, 1, "find d "+strings.Repeat("-exec echo {} + ", 300)+"-name $a")
+		}, 6},
+		{"many open braces", func(n int) string { return valueLoop(n, 1, "echo $a"+strings.Repeat("{.a", 300)) }, 168},
+		{"many open brackets", func(n int) string { return valueLoop(n, 1, "cat $a"+strings.Repeat("[", 900)) }, 34},
+		{"many open classes", func(n int) string {
+			return valueLoop(n, 1, "(cd $a"+strings.Repeat("[[:a", 400)+"]; ls $a)")
+		}, 23},
+		{"many open classes of the other kinds", func(n int) string {
+			return valueLoop(n, 1, "(cd $a"+strings.Repeat("[[.a[[=a", 200)+"]; ls $a)")
+		}, 23},
+		{"many parts of a word that can be paths", func(n int) string {
+			return valueLoop(n, 1, "(cd ${a}"+strings.Repeat(":", 1000)+"; ls)")
+		}, 55},
+		{"many looks for a user", func(n int) string {
+			return valueLoop(n, 1, "cat "+strings.Repeat("=~", 100)+"$a")
+		}, 135},
+		{"many home folders of the member", func(n int) string {
+			return valueLoop(n, 1, "cat "+strings.Repeat("=~/", 100)+"$a")
+		}, 152},
+		{"many folders in the parts of a word", func(n int) string {
+			return valueLoop(n, 1, `export "`+strings.Repeat("</dev/null ", 100)+`$a"`)
+		}, 80},
 		{"many wrappers", func(n int) string {
 			return valueLoop(n, 1, strings.Repeat("sudo -A ", 8)+"echo a b c d $a")
-		}, 38},
+		}, 34},
 		{"many commands behind many cd", func(n int) string {
 			return "(" + strings.Repeat("cd d; ", 100) + valueLoop(n, 100, "echo $a") + ")"
 		}, 30},
@@ -719,7 +742,7 @@ func TestGuardVariableLimits(t *testing.T) {
 	f := newValuesFixture(t)
 	f.addMany(t, 30, 900, "")
 	shapes := valueShapes()
-	compared := testutil.CountCases(t, 23)
+	compared := testutil.CountCases(t, 32)
 	for _, shape := range shapes {
 		t.Run(shape.name, func(t *testing.T) {
 			t.Parallel()

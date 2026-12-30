@@ -33,6 +33,9 @@ protected | a glob of repositories | %p -r %a $w {own}/many/* | rsync
 destructive | many -exec | %p %a {tmp}/$w | rm
 destructive | many -exec | %p if=%a bs=$w of={tmp}/x | dd
 parse | many -exec, many assignments, many wrappers | (%p %a; ls $w) | cd popd pushd
+== A recursive rm removes only full paths that the call shows.
+pass | a glob in a text, a brace in a text, a long path | %p -r -- %a; test -e "$w" | rm
+destructive | * | %p -r -- %a; test -e "$w" | rm
 == The guard cannot tell the options of sudo from those of the program.
 shell | many wrappers | %p -e %a -o -e $w | test
 shell | many wrappers | %p -r %a $w {own}/many/* | cp rsync
