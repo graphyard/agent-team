@@ -511,8 +511,9 @@ func TestGuardVariablePairs(t *testing.T) {
 		if pair.kind == pair.seed.kind {
 			sections[pair.seed.section()]++
 		}
-		if got == pass {
-			t.Errorf("%s: %q passes, and %q is refused", pair.seed.section(), pair.call, pair.seed.call)
+		if got == pass || got == "" {
+			t.Errorf("%s: %q has the decision %q, and %q is refused",
+				pair.seed.section(), pair.call, got, pair.seed.call)
 		}
 	}
 	for section, count := range sections {

@@ -105,12 +105,12 @@ func askGuard(t *testing.T, g guardHook, program string, input, found any) {
 }
 
 // inParts gives ask the items in 4 parallel subtests, and returns the answers in the order of items. Each subtest has
-// every fourth item, so that slow items that stand together do not make one part long. A part with a missing answer
-// ends the test.
+// every fourth item, so that slow items that stand together do not make one part long. An item with no answer ends the
+// test.
 func inParts[T, R any](t *testing.T, name string, items []T, ask func(t *testing.T, items []T) []R) []R {
 	t.Helper()
 	const parts = 4
-	found := make([]R, len(items))
+	found, answered := make([]R, len(items)), make([]bool, len(items))
 	done := t.Run(name, func(t *testing.T) {
 		for part := range parts {
 			t.Run(strconv.Itoa(part), func(t *testing.T) {
@@ -124,13 +124,16 @@ func inParts[T, R any](t *testing.T, name string, items []T, ask func(t *testing
 					t.Fatalf("%d answers, want %d", len(answers), len(own))
 				}
 				for i, answer := range answers {
-					found[part+i*parts] = answer
+					found[part+i*parts], answered[part+i*parts] = answer, true
 				}
 			})
 		}
 	})
 	if !done {
 		t.FailNow()
+	}
+	if lost := slices.Index(answered, false); lost >= 0 {
+		t.Fatalf("%s: the item %d of %d has no answer", name, lost, len(items))
 	}
 	return found
 }
