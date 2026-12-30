@@ -3210,6 +3210,11 @@ The end of the launch script does this:
 3. It puts `judge/bin` first on the `PATH`, puts the path of its `claude` into `AGENT_TEAM_CLAUDE_TRIED`, and starts the
    member.
 
+The script turns the judge off when it finds no token, no usable path of `claude` or no usable path of `agent-team`. It then
+leaves out steps 2 and 3, writes the reason to the log, and gives `env` the name `claude` and not a path. So the member starts
+as one with no judge, and there is no stand-in. The rest of this section is about a member with the judge on, but where it
+names another case.
+
 The `claude` of a user can be a wrapper that looks for the next `claude` on the `PATH`. It then finds the stand-in. A hook
 and a Bash command of a member have no token, so a stand-in that has one does not run for a hook. It becomes the next `claude`
 on the `PATH`, with the same arguments and the same PID. It passes over itself and each `claude` in
@@ -3237,8 +3242,8 @@ The member starts in each case of this table that has a real `claude`:
 | That `agent-team` has no command `judge serve`, or the service cannot listen, or it ends | starts, with the stand-in | off. The log has the reason, and the stand-in fails with a message. |
 | Nobody can write the log | starts | off. The terminal shows the error of the shell. |
 
-The table leaves out three kinds of wrapper, with which the member does not start. The way out for each one is to put the
-folder of the real `claude` first on the `PATH`. For the first two, the message says so:
+The table leaves out three kinds of wrapper, with which the member does not start when the judge is on. The way out for each
+one is to put the folder of the real `claude` first on the `PATH`. For the first two, the message says so:
 
 - A wrapper that removes the token, for example to use a login of its own. With no token, the stand-in cannot tell this start
   from a hook, so it refuses the call.
@@ -3246,10 +3251,16 @@ folder of the real `claude` first on the `PATH`. For the first two, the message 
 - A wrapper that does not take the first other `claude` on the `PATH`, for example one that takes the second of the list. With
   the stand-in in the list, that is the wrapper itself. It starts itself again and again with no message, and does not end.
 
-The member does not start either when the first program `claude` of the `PATH` cannot run, for example because its interpreter
-is gone. The launch script gives `env` the path of that one, so no second `claude` starts in its place, and the terminal shows
-the error. A first `claude` that is a text with no `#!` line runs by `/bin/sh`, and an empty one ends at once with no message.
-`agent-team start` refuses each of these before it starts a member, because its `claude --version` gives no version.
+The first program `claude` of the `PATH` can be one that cannot run:
+
+- With the judge on, the member does not start, and the terminal shows the error. The script gives `env` the path of that one,
+  so no second `claude` starts in its place.
+- With the judge off, `env` has only the name. It passes over a `claude` whose interpreter is gone, with no message, and
+  starts the next one. With a binary of another format, the member does not start, and the terminal shows the error.
+
+With the judge on and off, a first `claude` that is a text with no `#!` line runs by `/bin/sh`, and an empty one ends at once
+with no message. `TestLaunchFirstClaude` has each of these cases. `agent-team start` refuses all of them before it starts a
+member, because their `claude --version` gives no version.
 
 A token of only blanks is no token for the launch script, the stand-in and the service. The three must agree: else a member
 whose `claude` is a wrapper gets a stand-in that refuses its start.

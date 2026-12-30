@@ -182,7 +182,7 @@ func TestLaunchPassesOnlyMemberEnv(t *testing.T) {
 	// A name that is no shell name cannot get into the script.
 	handed := session.MemberEnv(append(slices.Clone(start), "LC_x;exit 3;=1"), nil)
 	compared := testutil.CountCases(t, 2)
-	for _, shell := range []string{"sh", "bash"} {
+	for _, shell := range shells() {
 		t.Run(shell, func(t *testing.T) {
 			t.Parallel()
 			defer compared()

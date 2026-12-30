@@ -24,8 +24,9 @@ call had no login, and the plugin wrote a pause and turned its model calls off.
   none of them runs again. With no token, the script puts no stand-in on the `PATH`.
 - **A `claude` that cannot run.** A text with no `#!` line runs by `/bin/sh`, as in a shell. A file that this
   user has no right to run is no program, and the stand-in passes over it with no line, as a shell does. For each program
-  that cannot run, it writes a line with the path and the reason, and goes on. So no other `claude` starts in the place of a
-  program with no message.
+  that cannot run, it writes a line with the path and the reason, and goes on. So with the stand-in, no other
+  `claude` starts in the place of a program with no message. With the judge off there is no stand-in, and the search is that
+  of `env` or of the wrapper, as for a member with no judge.
 - **One fixed call.** For a hook, the stand-in compares the arguments word by word with the call of the plugin. It refuses
   each other call but `--help` and `--version`. The service gets only the text. It builds the arguments, the variables and the folders itself: no tools, one turn, a
   small model, no settings, an empty config folder and an empty list of MCP servers. The service changes the text so that
@@ -105,13 +106,13 @@ gets a credential.
 - `start` gives the path of `agent-team` to the script. The `PATH` can have another version, and a path in the build output
   differs between computers.
 
-Another program that has the token and runs `claude` by the `PATH` gets the next `claude` that did not run for this start,
-or an error. That can be an older `claude`, with no message. Such a program gets nothing that it does not have: it can run
-each `claude` itself. The `claude` of the member has the token. For an MCP server, no run shows it
+With the judge on, another program that has the token and runs `claude` by the `PATH` gets the next `claude` that did not run
+for this start, or an error. That can be an older `claude`, with no message. Such a program gets nothing that it does not
+have: it can run each `claude` itself. The `claude` of the member has the token. For an MCP server, no run shows it
 ([B-245](../80-development/backlog/B-245.md)).
 
-A member does not start when its wrapper removes the token, cleans the environment, or takes the second `claude` of the
-`PATH`. [Section 9.2](../20-config-generator.md#the-judge-of-the-loop-guard) has the way out.
+With the judge on, a member does not start when its wrapper removes the token, cleans the environment, or takes the second
+`claude` of the `PATH`. [Section 9.2](../20-config-generator.md#the-judge-of-the-loop-guard) has the way out.
 
 The rule on the reserved names has a cost: a project whose persona or capability sets such a name for a purpose of its own
 no longer builds, and must choose another name.

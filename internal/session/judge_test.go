@@ -28,10 +28,15 @@ const (
 	// oddFolder has a name that env reads as a variable.
 	oddFolder = "a=b"
 	usualPath = ":/usr/bin:/bin"
+	// textFolder has a claude that is a text with no "#!" line.
+	textFolder = "text"
 	// judgeOff starts the log of a member with no judge.
 	judgeOff = "the judge is off: "
 	aToken   = judge.TokenVar + "=made-up-word"
 )
+
+// shells returns the shells that run a launch script: sh, and the sh of macOS.
+func shells() []string { return []string{"sh", "bash"} }
 
 // TestMain runs the tests, or agent-team judge ask <folder> -- <arguments> when the
 // arguments are those of the stand-in.
@@ -102,7 +107,7 @@ func judgeCases(t *testing.T) map[string]judgeCase {
 	}
 	const wayOut = "put the folder of the real claude first on the PATH\n"
 	served1 := strings.Replace(served, "CLAUDE", wrap+"/exec/claude", 1)
-	text, broken := filepath.Join(stub, "text"), filepath.Join(stub, "broken")
+	text, broken := filepath.Join(stub, textFolder), filepath.Join(stub, "broken")
 	cases["wrapper, then a text"] = judgeCase{
 		wrap + "/exec:" + text + ":" + usual, program, text + "/claude", served1, text + ":" + usual, "",
 	}
@@ -145,7 +150,7 @@ func TestLaunchJudge(t *testing.T) {
 	t.Parallel()
 	compared := testutil.CountCases(t, 48)
 	cases := judgeCases(t)
-	for _, shell := range []string{"sh", "bash"} {
+	for _, shell := range shells() {
 		for name, c := range cases {
 			t.Run(shell+", "+name, func(t *testing.T) {
 				t.Parallel()
@@ -183,31 +188,21 @@ func judgeFolder(t *testing.T, name string) string {
 // be no log.
 func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 	t.Helper()
-	args := []string{"--model", "it's", "-p"}
-	out := &claude.Output{Args: args}
-	script, err := session.WriteLaunchWithJudge("s1", "dev", "t-dev-s1", folder, out)
-	if err != nil {
-		t.Fatal(err)
-	}
 	if c.noMember() {
-		// The service must not wait for the member.
-		err = os.WriteFile(filepath.Join(filepath.Dir(folder), "started"), nil, filePerm)
-		if err != nil {
-			t.Fatal(err)
-		}
+		noWait(t, folder)
 	}
 	log := filepath.Join(folder, "log")
-	_, gone := os.Stat(folder)
-	cmd := exec.CommandContext(t.Context(), shell, "-c", string(script)) //nolint:gosec // a script of the test.
-	cmd.Dir = filepath.Dir(folder)
 	wait := log
+	_, gone := os.Stat(folder)
 	if gone != nil {
 		wait = ""
 	}
+	args := []string{"--model", "it's", "-p"}
+	cmd := launchCommand(t, shell, folder, args)
 	cmd.Env = c.environ(name, wait)
 	var got, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &got, &errOut
-	err = toEnd(t, cmd)
+	err := toEnd(t, cmd)
 	pids, rest, _ := strings.Cut(got.String(), "\n")
 	pid, parent, _ := strings.Cut(pids, " ")
 	if name == inChild {
@@ -238,6 +233,103 @@ func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 	}
 	if !strings.Contains(errOut.String(), shown) {
 		t.Errorf("the terminal shows %q, want an error with %s", &errOut, shown)
+	}
+}
+
+// noWait makes the file with which the service in folder does not wait for the member.
+func noWait(t *testing.T, folder string) {
+	t.Helper()
+	err := os.WriteFile(filepath.Join(filepath.Dir(folder), "started"), nil, filePerm)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// launchCommand returns the launch script in shell for a member with the judge folder and
+// the arguments args of claude.
+func launchCommand(t *testing.T, shell, folder string, args []string) *exec.Cmd {
+	t.Helper()
+	script, err := session.WriteLaunchWithJudge("s1", "dev", "t-dev-s1", folder, &claude.Output{Args: args})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), shell, "-c", string(script)) //nolint:gosec // a script of the test.
+	cmd.Dir = filepath.Dir(folder)
+	return cmd
+}
+
+// firstEnd is the end of a member whose first claude on the PATH is a file that is no
+// usual program.
+type firstEnd struct {
+	code  int
+	ran   string // ran is the folder of the claude that ran, or "" for none.
+	shown string // shown is in the error of the terminal, or "" for no error.
+}
+
+// TestLaunchFirstClaude starts a member whose first claude on the PATH cannot run, is
+// empty or is a text with no "#!" line. The second one works. With the judge on, env
+// gets the path of the first one. With the judge off, env gets the name, and passes over
+// a claude whose interpreter is gone.
+func TestLaunchFirstClaude(t *testing.T) {
+	t.Parallel()
+	stub := testutil.Testdata(t, stubJudge)
+	// env gives a file with an unknown format to this shell.
+	//nolint:gosec // G204: a file of the test.
+	byShell := exec.CommandContext(t.Context(), "/bin/sh", filepath.Join(stub, "binary", "claude"))
+	if byShell.Run() == nil {
+		t.Fatal("a shell runs the binary of another format")
+	}
+	refused := firstEnd{byShell.ProcessState.ExitCode(), "", "binary/claude"}
+	byText := firstEnd{0, filepath.Join(stub, textFolder), ""}
+	compared := testutil.CountCases(t, 16)
+	for first, c := range map[string]struct{ on, off firstEnd }{
+		"broken":   {firstEnd{127, "", "No such file or directory"}, firstEnd{0, stub, ""}},
+		"nothing":  {},
+		textFolder: {byText, byText},
+		"binary":   {refused, refused},
+	} {
+		for judged, want := range map[string]firstEnd{"judge on": c.on, noToken: c.off} {
+			for _, shell := range shells() {
+				t.Run(strings.Join([]string{first, judged, shell}, ", "), func(t *testing.T) {
+					t.Parallel()
+					defer compared()
+					want.compare(t, shell, judged, filepath.Join(stub, first))
+				})
+			}
+		}
+	}
+}
+
+// compare starts a member in shell with the folder first at the start of the PATH, and
+// compares its end with e. The name judged is that of a case of environ, and the log
+// must agree with it.
+func (e *firstEnd) compare(t *testing.T, shell, judged, first string) {
+	t.Helper()
+	stub := testutil.Testdata(t, stubJudge)
+	c := judgeCase{
+		path: first + ":" + stubPath(t, stubJudge), program: programVar + filepath.Join(stub, "agent-team"),
+	}
+	folder := judgeFolder(t, judged)
+	noWait(t, folder)
+	log := filepath.Join(folder, "log")
+	cmd := launchCommand(t, shell, folder, nil)
+	cmd.Env = c.environ(judged, log)
+	var got, errOut strings.Builder
+	cmd.Stdout, cmd.Stderr = &got, &errOut
+	err := toEnd(t, cmd)
+	ran := ""
+	if lines := strings.Split(got.String(), "\n"); len(lines) > 1 {
+		ran = filepath.Dir(lines[1])
+	}
+	if code := cmd.ProcessState.ExitCode(); code != e.code || ran != e.ran {
+		t.Errorf("%v: code %d, ran %q; want %+v", err, code, ran, *e)
+	}
+	if shown := errOut.String(); !strings.Contains(shown, e.shown) || (shown == "") != (e.shown == "") {
+		t.Errorf("the terminal shows %q, want %q", shown, e.shown)
+	}
+	text, err := os.ReadFile(log) //nolint:gosec // G304: a file of the test.
+	if off := strings.HasPrefix(string(text), judgeOff); err != nil || off != (judged == noToken) {
+		t.Errorf("%s: %v, the log has %q", judged, err, text)
 	}
 }
 
