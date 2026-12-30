@@ -331,10 +331,10 @@ a commit that passed them, and does not run them again for that commit.
   - On 2026-12-29, `internal/claude` reached the 10 minutes in CI (run 52489287131
     of `ci.yml`). The job failed with no failed check, and the runs after it did
     not start.
-  - One day later, the package took 167 to 186 seconds with the race detector, on
+  - One day later, the package took 167 to 218 seconds with the race detector, on
     four processors of a Linux machine of the team. Six other packages took 1.6 to
-    2.7 times as long in CI. So the package needs about 5 to 9 minutes there, which
-    is an estimate. The limit is more than three times the upper end.
+    2.7 times as long in CI. So the package needs about 5 to 10 minutes there, which
+    is an estimate. The limit is three times the upper end.
   - The cost: a test that hangs fails after 30 minutes, and not after 10.
   - A plain `go test` and the macOS job keep the limit of 10 minutes.
 - The macOS job of the Platforms workflow runs the tests of the root module in
