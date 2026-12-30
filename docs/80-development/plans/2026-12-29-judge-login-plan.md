@@ -186,7 +186,7 @@ at most about 108 bytes on Linux and 104 on macOS. For the member `developer-2` 
 The trial did not show a path over the limit: its deep folder was only in the path of the project, and the path of the
 socket had 105 bytes. `TestServeLongPath` closes this gap.
 
-**What a Bash command of a member can do.** The guard refuses the name `claude`. A script can still run the stand-in or
+**What a Bash command of a member can do.** The guard refuses the name `claude` and `agent-team judge`. A script can still run the stand-in or
 write to the socket. It gets an answer of the small model to its own text, in the limits of section 7. The owner accepted
 this cost on 2026-12-26. It cannot choose a flag, a folder, a variable or a model. The service changes the text so that
 `claude` reads it as plain text, and refuses an answer that has the token.

@@ -1886,7 +1886,7 @@ The reason of a refusal starts with the name of its rule, for example
 | `secret-read` | for each member: a read of the environment of a process or of a login file of Claude Code (below) |
 | `environment` | for each member: a command that prints each variable of the session, when its output reaches a file (below) |
 | `git-config` | for each member: a git command that writes a git config or a hook (below) |
-| `hc` | for each member: herdr, the commands that control the team, and a change of an `HC_*` variable (below) |
+| `hc` | for each member: herdr, the commands that control the team or can start `claude`, and a change of an `HC_*` variable (below) |
 | `claude` | for each member: the program `claude`, except `claude --version`, and a change of `CLAUDE_CONFIG_DIR` (below) |
 | `task-read` | for each member: `cat`, or `sed -n` with a script that only prints lines, on a file of the work folder (below) |
 
@@ -2869,8 +2869,9 @@ The other kinds can write each key and each hook:
 another member. The rule `hc` refuses:
 
 - the programs `hc`, `herdr`, `herdr-core` and `herdr-app`, also by a path;
-- `agent-team` with `start`, `stop`, `hc` or `status`, or with a command that a
-  variable or a substitution builds (`TestGuardHC`). With `-h` or `--help` as the first word
+- `agent-team` with `start`, `stop`, `hc`, `judge` or `status`, or with a command that a
+  variable or a substitution builds (`TestGuardHC`). `judge` is there because `judge ask` and
+  `judge serve` can start `claude`, which the rule `claude` refuses. With `-h` or `--help` as the first word
   after the command it passes, because it only prints the usage, and so does
   `agent-team help <command>`. The other forms of [the help](#10-commands) are
   refused: `-help`, and a flag after an argument, as in `agent-team stop x --help`;
@@ -3233,10 +3234,10 @@ folder of the real `claude` first on the `PATH`.
 
 With no token, the stand-in accepts the one model call of the plugin, `--help` and `--version`, and refuses each other
 call. `--version` gives the version of the next `claude`, with a token too. The service runs `claude` with one fixed list of
-arguments, with no tools and no settings source. A Bash command of a member can also run the stand-in. It gets an answer to
-its own text, in the limits. The service changes the text so that `claude` reads it as plain text, and refuses an answer
-that has the token. A call goes on when its caller is gone, for at most 150 seconds, and until then the next call gets
-`another call runs`.
+arguments, with no tools and no settings source. The guard refuses a direct `agent-team judge`, and each
+direct `claude` but `claude --version`. A script of a member can run the stand-in, and gets an answer to its own text, in the
+limits. The service changes the text so that `claude` reads it as plain text, and refuses an answer that has the token. A
+call goes on when its caller is gone, for at most 150 seconds, and until then the next call gets `another call runs`.
 
 ### 9.3 herdr outputs
 

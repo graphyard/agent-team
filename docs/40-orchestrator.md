@@ -619,7 +619,7 @@ refusals of `start`, and to run no broker process.
 
 - The launch of each member sets `HC_SESSION` to a private name of its own and removes each other variable of herdr, such as
   `HC_TERMINAL_SOCKET`, `HC_TERMINAL_ID`, `HC_SCOPE` and `HC_SOCKET` (H14, P5, P15). `hc` in such a member reaches an empty core or none, never the team
-  core and never the default core of the user (H11). The guard refuses a direct call of `hc` and of the commands that control the team, and a
+  core and never the default core of the user (H11). The guard refuses a direct call of `hc` and of the commands that control the team or can start `claude`, and a
   change of an `HC_*` variable ([the guard](20-config-generator.md#the-guard-and-the-member-boundary)). Built in S2a1.
 - With the orchestrator, a persona setting names the member that keeps the team core. The build refuses `HC_*` in a persona `env`.
 - A script of a member that sets `HC_SESSION` to the name of the team core on purpose

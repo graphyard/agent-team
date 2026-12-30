@@ -4,7 +4,8 @@
 - Date: 2026-12-29
 - Amends: [ADR 0002](0002-core-tools.md) (which program makes the model call of the loop guard, and with which login;
   the reserved env variables),
-  [ADR 0053](0053-start-and-stop.md) (what the launch script starts, and what `start` removes from the state folder)
+  [ADR 0053](0053-start-and-stop.md) (what the launch script starts, what `start` removes from the state folder,
+  and which commands of `agent-team` the guard refuses)
 
 ## Decision
 
@@ -31,6 +32,8 @@ call had no login, and the plugin wrote a pause and turned its model calls off.
   `0700`. Both sides go into the folder and use a relative name.
 - **The end.** The service ends when its parent is no longer the member. The call runs in a process group of its own. A
   small shell in the group reads a pipe of the service, and ends the group when the pipe closes.
+- **No direct call.** The guard refuses `agent-team judge` for each member, also for the lead. `judge ask` and `judge serve`
+  can start `claude`, and a direct `claude` is refused too ([ADR 0060](0060-no-claude-in-a-member.md)).
 - **Limits.** Each one has its reason:
 
   | Limit | Value | Reason |

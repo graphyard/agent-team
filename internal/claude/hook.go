@@ -88,9 +88,10 @@ func hookScript(member, log string, recipients []string) []byte {
 
 // guardScript returns the guard of member m with the persona values v, the
 // folders p and the refusal log log. No member may run the commands that
-// control the team, and only a member with guard.status may run status.
+// control the team or can start claude, and only a member with guard.status may run
+// status.
 func guardScript(m *resolve.Member, p *Paths, v *persona, log string) []byte {
-	refused := []string{"start", "stop", "hc"}
+	refused := []string{"start", "stop", "hc", "judge"}
 	if !v.runsStatus {
 		refused = append(refused, "status")
 	}

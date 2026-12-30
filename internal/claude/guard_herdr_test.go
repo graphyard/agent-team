@@ -10,7 +10,8 @@ import (
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
-// herdrCalls are the calls of herdr, and of the commands that control the team.
+// herdrCalls are the calls of herdr, and of the commands that control the team or can
+// start claude.
 func herdrCalls() []string {
 	return []string{
 		"hc ls", "hc --version", "/usr/local/bin/hc ls", "herdr", "herdr-core serve", "herdr-app ls",
@@ -23,16 +24,24 @@ func herdrCalls() []string {
 		// Only the first word after the command is its help.
 		"agent-team start x --help", "agent-team stop x -h", "agent-team hc -- --help", "agent-team start --help=x",
 		"h=--help; agent-team start $h", "agent-team $c --help",
+		// judge ask becomes claude when it has a token, also a made-up one.
+		"agent-team judge ask /x -- mcp list", "CLAUDE_CODE_OAUTH_TOKEN=x agent-team judge ask /x -- mcp list",
+		"env CLAUDE_CODE_OAUTH_TOKEN=x agent-team judge ask /x -- mcp list",
+		"/x/bin/agent-team judge ask /x -- mcp list",
+		"agent-team judge ask /x -- --help", "agent-team judge ask --help",
+		"agent-team judge serve --parent 1 --claude /x/claude /x", "agent-team judge",
 	}
 }
 
-// teamHelpCalls are the calls that only print the usage of the commands that
-// control the team.
+// teamHelpCalls are the calls that only print the usage of these commands.
 func teamHelpCalls() []string {
 	return []string{
 		"agent-team start --help", "agent-team start -h", "agent-team stop --help", "agent-team stop -h",
 		"agent-team hc --help", "agent-team hc -h", "agent-team status --help", "agent-team status -h",
 		"timeout 5 /x/bin/agent-team start --help | head", "agent-team help start", "agent-team help stop",
+		"agent-team judge --help", "agent-team judge -h", "agent-team help judge",
+		// The program prints the usage and reads no word after the help.
+		"CLAUDE_CODE_OAUTH_TOKEN=x agent-team judge --help ask /x -- mcp list",
 	}
 }
 
@@ -100,16 +109,16 @@ func TestGuardVariables(t *testing.T) {
 }
 
 // TestGuardHC checks that the guard refuses each direct call of herdr, and each
-// command that controls the team. The help of these commands passes, and
-// agent-team status for a member with guard.status. The forms that the docs list as not covered pass.
+// command that controls the team or can start claude. The help of these commands
+// passes, and agent-team status for a member with guard.status. The forms that the docs list as not covered pass.
 func TestGuardHC(t *testing.T) {
 	t.Parallel()
 	checkGuardSets(t, []guardSet{
-		{"refused", memberDev, ruleHC, append(herdrCalls(), statusCalls()...), 30},
-		{"refused for the lead", memberLead, ruleHC, herdrCalls(), 26},
+		{"refused", memberDev, ruleHC, append(herdrCalls(), statusCalls()...), 38},
+		{"refused for the lead", memberLead, ruleHC, herdrCalls(), 34},
 		{"status of the lead", memberLead, pass, statusCalls(), 4},
 		{"plain", memberDev, pass, plainHerdrWords(), 24},
-		{"help", memberDev, pass, teamHelpCalls(), 11},
+		{"help", memberDev, pass, teamHelpCalls(), 15},
 		{"not covered", memberDev, pass, notCovered(t, ruleHC), 18},
 	})
 }

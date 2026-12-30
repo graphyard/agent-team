@@ -101,11 +101,13 @@ func TestHelpForms(t *testing.T) {
 		{[]string{nameHelp, taskCmd, bogus}, 2, noTask("task bogus")},
 		{[]string{nameHelp, judgeCmd}, 0, judgeServe},
 		{[]string{judgeCmd, helpFlag}, 0, judgeServe},
+		// The guard lets this one pass, so it must not get as far as judge ask.
+		{[]string{judgeCmd, helpFlag, askCmd, "/d", "--", "x"}, 0, judgeServe},
 		{[]string{judgeCmd, askCmd, helpFlag}, 0, usageHead + " judge ask <folder> [-- <argument>...]"},
 		{[]string{judgeCmd}, 2, noJudge("judge")},
 		{[]string{judgeCmd, bogus}, 2, noJudge("judge bogus")},
 	}
-	compared := testutil.CountCases(t, 35)
+	compared := testutil.CountCases(t, 36)
 	for _, c := range cases {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
 			t.Parallel()

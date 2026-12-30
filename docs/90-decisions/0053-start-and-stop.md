@@ -5,7 +5,8 @@
   [ADR 0056](0056-ready-accepts-a-message.md) (the rule for "ready", and the settings of a member),
   [ADR 0057](0057-start-lists-the-sessions.md) (`start` with no session folder),
   [ADR 0060](0060-no-claude-in-a-member.md) (what `start` refuses in the Claude config of a session),
-  [ADR 0062](0062-a-login-for-the-judge.md) (what the launch script starts, and what `start` removes from the state folder)
+  [ADR 0062](0062-a-login-for-the-judge.md) (what the launch script starts, what `start` removes from the state folder,
+  and which commands of `agent-team` the guard refuses)
 - Date: 2026-12-24
 - Amends: [ADR 0001](0001-claude-isolation-for-team-members.md) (the login, and a config folder of its own),
   [ADR 0044](0044-guard-hook-and-member-boundary.md) (the folder of the user's Claude config, the tools that the
