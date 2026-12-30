@@ -2022,13 +2022,20 @@ def changed_names(before, words):
 
 def check_hc(words, names):
     """Refuse a change of a variable of herdr, herdr, and a command that
-    controls the team. With -h or --help as its first word, such a command
-    only prints its usage."""
+    controls the team or can start claude. With -h or --help as its first word,
+    such a command only prints its usage."""
     if any(name.startswith("HC_") for name in names):
         raise Refusal("hc", "do not change HC_* variables")
     name = name_of(words[0]) if words else ""
-    control = (name == "agent-team" and len(words) > 1 and (words[1].built or words[1].value in TEAM_COMMANDS
-               and not (len(words) > 2 and words[2].value in ("-h", "--help"))))
+    command = words[1] if name == "agent-team" and len(words) > 1 else None
+    if command and command.built:
+        raise Refusal("hc", "the guard cannot know the command of agent-team. No member controls the team or starts "
+                      "claude. Write the command out")
+    control = (command and command.value in TEAM_COMMANDS
+               and not (len(words) > 2 and words[2].value in ("-h", "--help")))
+    if control and command.value == "judge":
+        raise Refusal("hc", "no member runs `agent-team judge`: it can start claude, which no member runs. Ask the "
+                      "user, through the lead, when you need it")
     if name in HERDR or control:
         raise Refusal("hc", "no member runs herdr or controls the team. Use SendMessage for another member, and ask "
                       "the lead for the state of the team")

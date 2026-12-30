@@ -30,6 +30,7 @@ func herdrCalls() []string {
 		"/x/bin/agent-team judge ask /x -- mcp list",
 		"agent-team judge ask /x -- --help", "agent-team judge ask --help",
 		"agent-team judge serve --parent 1 --claude /x/claude /x", "agent-team judge",
+		"c=judge; agent-team $c ask /x",
 	}
 }
 
@@ -114,8 +115,8 @@ func TestGuardVariables(t *testing.T) {
 func TestGuardHC(t *testing.T) {
 	t.Parallel()
 	checkGuardSets(t, []guardSet{
-		{"refused", memberDev, ruleHC, append(herdrCalls(), statusCalls()...), 38},
-		{"refused for the lead", memberLead, ruleHC, herdrCalls(), 34},
+		{"refused", memberDev, ruleHC, append(herdrCalls(), statusCalls()...), 39},
+		{"refused for the lead", memberLead, ruleHC, herdrCalls(), 35},
 		{"status of the lead", memberLead, pass, statusCalls(), 4},
 		{"plain", memberDev, pass, plainHerdrWords(), 24},
 		{"help", memberDev, pass, teamHelpCalls(), 15},

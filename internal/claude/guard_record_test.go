@@ -403,6 +403,12 @@ lead | gh pr merge 5 | Ask the user to run another command
 developer | claude mcp list | Ask the user, through the lead, to run it
 lead | claude mcp list | Ask the user, through the lead, to run it
 developer | unset CLAUDE_CONFIG_DIR | do not change CLAUDE_CONFIG_DIR
+developer | agent-team judge ask /x | no member runs ~agent-team judge~: it can start claude, which no member runs
+lead | agent-team judge | Ask the user, through the lead, when you need it
+developer | c=judge; agent-team $c ask /x | No member controls the team or starts claude. Write the command out
+lead | agent-team $(echo stop) | the guard cannot know the command of agent-team
+developer | agent-team stop x | no member runs herdr or controls the team. Use SendMessage
+developer | hc ls | no member runs herdr or controls the team. Use SendMessage
 `
 
 // TestGuardReasons checks that the reason of a refusal says what to do
@@ -412,7 +418,7 @@ func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	fill := strings.NewReplacer("{repo}", f.root, "{above}", filepath.Dir(f.work), "~", "`").Replace
-	compared := testutil.CountCases(t, 60)
+	compared := testutil.CountCases(t, 66)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))
