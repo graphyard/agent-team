@@ -2327,7 +2327,8 @@ value lets no removal pass: only the sure value does (**A recursive `rm`**).
 
 A variable can have each value that a place of the call gives it, also when the place comes later or
 bash skips it. An empty text is a value too. `HOME`, `CLAUDE_CONFIG_DIR` and `AGENT_TEAM_USER_CLAUDE_DIR` also have
-the value from the environment of the guard. When the call sets `HOME`, a `~` has that value too. The guard splits a value
+the value from the environment of the guard. When the call sets `HOME`, a `~` has that value too,
+also at the start of a word of a quoted text (`TestGuardVariablePlaces`). The guard splits a value
 outside quotes at a blank, as bash does (`TestGuardSplitsValuesAsBash`). `TestGuardValuesAgreeWithBash`
 compares the values with bash in random calls.
 

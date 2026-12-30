@@ -209,10 +209,18 @@ type pairMaker struct {
 	pairs []variablePair
 }
 
+// filledForm returns form with text in a variable, and use as the call of USE. It gives quote text and
+// each half of it.
+func filledForm(form, text, use string, quote func(string) string) string {
+	half := (len(text) + 1) / 2
+	return strings.NewReplacer(
+		"TEXT", quote(text), "HEAD", quote(text[:half]), "TAIL", quote(text[half:]), "USE", use,
+	).Replace(form)
+}
+
 // add adds the call: form with the word text in a variable, and use as the call of USE.
 func (m *pairMaker) add(kind, form, text, use string) {
-	half := (len(text) + 1) / 2
-	call := strings.NewReplacer("TEXT", text, "HEAD", text[:half], "TAIL", text[half:], "USE", use).Replace(form)
+	call := filledForm(form, text, use, func(text string) string { return text })
 	m.pairs = append(m.pairs, variablePair{m.seed, kind, call})
 }
 
@@ -512,7 +520,7 @@ func TestGuardVariablePairs(t *testing.T) {
 	if len(pairs) != 41171 {
 		t.Errorf("compared %d pairs, want 41171", len(pairs))
 	}
-	compared := testutil.CountCases(t, 34+7)
+	compared := testutil.CountCases(t, 38+10)
 	harmless := harmlessCalls(t)
 	decisions := f.decide(t, f.guards[memberDev], "{own}", harmless)
 	for i, call := range harmless {

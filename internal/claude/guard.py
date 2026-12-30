@@ -1762,22 +1762,18 @@ def plain_word(text):
     return Word(text, text, False, False, [(char, char) for char in text], {})
 
 
-def holds_text(word):
-    """Report whether word can be a text that a program runs: it has a blank."""
-    return bool(re.search(r"\s", word.value))
-
-
 def text_commands(word):
     """Return the commands in the text of a quoted word, as lists of words. The
     split is coarse: each operator and each blank separates, also in quotes, and
     an empty word is a dash. A text with a continued line is read joined, and then
-    also as it is written. In a given reading, the text has the values of the variables."""
-    if not holds_text(word):
-        return []
+    also as it is written. In a given reading, the text has the values of the variables. A word
+    with no blank is no such text, and a value can have the blank."""
     text = joined_lines(word.value) + ("\n" + word.value) * (CONTINUED in word.value)
     if word.choice:
         Work.done += TEXT_STEPS * len(text) // STEP_SIZE
         text = give_text(text, word.choice)
+    if not re.search(r"\s", text):
+        return []
     text = VARIABLE.sub(lambda m: expanded(m[0], {}) if m[2] in KNOWN else m[0], text)
     text = re.sub(r"['\"]", "", re.sub(r"(?<!\S)(''|\"\")(?!\S)", "-", text))
     parts = [re.findall(r"[^\s<>]+", part) for part in re.split(r"[;&|()`{}\n]+", text)]
@@ -2873,11 +2869,17 @@ def at_home(parts, at):
     return parts[at] == ("~", "~") and before in ([], ["{"], [","], ["="]) and after in ("", "/", "}", ",")
 
 
+# A ~ that a shell reads as the home folder, in a text that it runs.
+TEXT_HOME = re.compile(r"(?<![^\s=;&|()<>`])~(?=[/\s;&|()<>`]|$)")
+
+
 def used_names(parts, texts, home):
     """Return each variable that parts use, with whether an operator asks if it has a value. With texts, it reads a
     quoted text too: a program can run it. With home, a ~ uses HOME."""
     found = set()
     for at, (text, kind) in enumerate(parts):
+        if home and texts and kind in (UNKNOWN, "\0") and TEXT_HOME.search(text):
+            found.add(("HOME", False))
         if kind == UNKNOWN or texts and kind == "\0":
             for name, operator, behind in whole_expansion(text) if kind == UNKNOWN else [e[2:] for e in expansions(text)]:
                 found.add((name, operator not in ("", "?", ":?")))
@@ -2940,7 +2942,9 @@ def value_of(text, choice, outside):
 
 
 def give_text(text, choice):
-    """Return the quoted text with the values of choice in place."""
+    """Return the quoted text with the values of choice in place. A ~ of the text is HOME, and one in a value is a ~."""
+    if choice.get("HOME"):
+        text = TEXT_HOME.sub(lambda _: choice["HOME"], text)
     found, last = [], 0
     for start, end, *_ in expansions(text):
         given = value_of(text[start:end], choice, True)
@@ -3084,9 +3088,16 @@ def given_command(command, written, choice, names):
 def given_readings(commands, start, values, again=False):
     """Yield commands with the values of their variables in place, one time for each choice of values, the variable_values
     of commands and start. A call that uses no known value has no given reading, but one with again."""
-    sets_home = values.get("HOME") != start.get("HOME")
-    used = {id(word): used_names(word.parts, holds_text(word), sets_home)
+    # For a text that git runs, start has the values of the whole call.
+    sets_home = values.get("HOME") != [home()]
+    used = {id(word): used_names(word.parts, True, sets_home)
             for command in commands for word in words_of(command)}
+    # A text gets the ~ of a value too.
+    tildes = {(name, asks) for name, found in values.items() if sets_home and any(TEXT_HOME.search(value or "") for value in found)
+              for asks in (False, True)}
+    for found in used.values():
+        if found & tildes:
+            found.add(("HOME", False))
     names = {word: {name for name, _ in found} for word, found in used.items()}
     # The reading as written has the words of a loop that use no variable, and a list can be long.
     written = {id(command): command.written[:1] + [w for w in command.written[1:] if names[id(w)] or not command.loop]

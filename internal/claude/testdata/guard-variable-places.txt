@@ -1,0 +1,46 @@
+# The calls of each kind of place where a variable can stand, for TestGuardVariablePlaces. Behind ## is the text that
+# the guard refuses in the place of WORD. The marks are those of guard-variable-seeds.txt. In a section with ~, WORD is
+# a ~, and the text is the value of HOME. A place with "text" in its name is in quotes: the calls have double quotes, and
+# the test makes the ones with single quotes. T is a variable that holds a text with a ~.
+== a word
+cat WORD ## /proc/self/environ
+tee WORD ## {repo}/.git/config
+== ~ a word
+git init WORD ## {repo}
+(cd WORD && tee config) ## {repo}/.git
+== a part of a word
+tee {repo}/.git/WORD ## config
+git --git-dir={repo}/WORD init ## .git
+== ~ a part of a word
+tee WORD/config ## {repo}/.git
+cat WORD/.credentials.json ## {home}/.claude
+== a word of a text
+flock l -c "tee WORD; ls" ## {repo}/.git/config
+trap "git init WORD; ls" EXIT ## {repo}
+== ~ a word of a text
+flock l -c "tee WORD/config; ls" ## {repo}/.git
+trap "ls; git init WORD" EXIT ## {repo}
+== a word of a text of git
+git submodule foreach "cat WORD" ## /proc/self/environ
+git rebase --exec "tee WORD" HEAD~1 ## {repo}/.git/config
+== ~ a word of a text of git
+git submodule foreach "tee WORD/config" ## {repo}/.git
+git rebase --exec "cat WORD/.credentials.json" HEAD~1 ## {home}/.claude
+== the whole text
+trap "WORD" EXIT ## git config a.b c
+flock l -c "WORD" ## tee {repo}/.git/config; ls
+== ~ the whole text
+T='tee WORD/config; ls'; trap "$T" EXIT ## {repo}/.git
+T='git init WORD'; flock l -c "$T" ## {repo}
+== the part of a text with its blank
+trap "git configWORD" EXIT ##  a.b c
+flock l -c "teeWORD" ##  {repo}/.git/config
+== ~ the part of a text with its blank
+T=' WORD/config'; trap "tee$T" EXIT ## {repo}/.git
+T=' init WORD'; flock l -c "git$T" ## {repo}
+== the part of a text of git with its blank
+git rebase --exec "git configWORD" HEAD~1 ##  a.b c
+git submodule foreach "tee -aWORD" ##  {repo}/.git/config
+== ~ the part of a text of git with its blank
+T=' WORD/config'; git submodule foreach "tee -a$T" ## {repo}/.git
+T=' WORD/.credentials.json'; git rebase --exec "cat -n$T" HEAD~1 ## {home}/.claude

@@ -60,7 +60,9 @@ part of a word. So a word and a quoted text have the same reader, and no other n
 
 - `give` puts the values into a word, and splits it at a blank as bash does;
 - `give_text` puts the values into the quoted text that another program runs (`text_commands`), also in single quotes, because `trap`
-  runs its text in the same shell, and `flock` gets an exported variable;
+  runs its text in the same shell, and `flock` gets an exported variable. `text_commands` looks for the blank of a text behind the
+  values: `c='git config a.b c'; trap '$c' EXIT` has it only in the value. A `~` at the start of a word of the text is `HOME`. One
+  that comes with a value in single quotes is not, because bash reads no `~` in a value;
 - `used_names` lists the names that a word uses, for `given_readings` and for the values that need other values.
 
 The reader works on the parts of a word and not on its joined text: `"$q"w` uses `q` and not `qw`. The random calls found this.
@@ -155,7 +157,6 @@ These functions read a word and are no place of a rule:
   `backquote`, `array`, `loop_head`, `condition` and `writes_file`. They read the call before a variable has a value. So a redirection into
   `$f` counts as a file also when the value is `/dev/null`, as today;
 - the sure values: `set_texts`, `mark_known`, `split_words` and `joins_name`;
-- the text of a program in a word: `holds_text`, which says for `text_commands` and `used_names` that a word has a blank;
 - the text of a reason: `shown`;
 - the record of a lone `cd`: `cd_target`. A call with one command sets no variable before it;
 - `check`: it gives each word to its rule.
@@ -287,6 +288,7 @@ given reading says both in one sentence. The lead decided that the empty value c
 | ID | Test | Proves | Must fail on |
 |---|---|---|---|
 | N1 | `TestGuardVariablePairs` (new): the pairs of section 4 for each row of section 2, with each way and form, also in single quotes and beside a variable with an unknown part, and each option of the help files in one form. Each seed names its row and its kind. The test counts the pairs of each row and kind, and fails when one has none, when a seed has a rule that is not in its row, and when a rule of the guard script is in no row and is not `heredoc`, `recipient` or `run`. The harmless calls must pass. The sections `refused` of the seeds have calls with a form that no pair has, and each one must be refused | T1 | the guard of the start tip; `given_readings` that gives no reading; the option seeds of `force` removed; a sure word that stays whole; a guard that refuses each call with a variable |
+| N1, places | `TestGuardVariablePlaces` (new): the whole product of the ways to set a variable, the ways to use it with `~`, and the places: a word, a part of a word, a word of a quoted text, the whole text, the part of a text with its blank, and the last three in a text that git runs, each quoted one in both kinds of quotes. Each combination has two calls, or a line with a reason in the list `noSense` | T1 | a combination taken out of the pairs, a line of the list for a combination that has a pair, and the guard of the first review |
 | N2 | `TestGuardGivenReadingOnlyAdds` (new): each call of N1, of the shell forms and of the page, also with a text that git runs, on the guard and on the guard with no given reading. A call that the second one refuses is refused by the first one with the same rule. It has no excuse, and it counts the refused calls | T2, R1, for later changes too | a guard that judges only the given readings, one that judges them first, and one that judges the given readings of a text of git in the reading as written |
 | N3 | `TestGuardValuesAgreeWithBash` (new): the random calls of section 4 with bash as the judge. An excuse needs a source with an unknown value for a variable of this word. The test counts the excused lists, each list that agrees, and each way that sets a value, against a least number. It is written before `variable_values` | R2 | `variable_values` without each of its sources, and with each source as "not known": `+=`, `export`, a loop, another variable, a default text, `:=`, `HOME`, an empty text, a later assignment. The control calls have an unknown value for a variable that no word uses, and a guard with a fault there: the excuse must not cover it |
 | N4 | `TestGuardVariableNames`: the new kinds of calls, ways and forms of the page, and `nameConditions` and `passingCalls` with the new decisions | T4 | the guard of the start tip |

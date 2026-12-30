@@ -336,9 +336,16 @@ tee ${f:-'a}/../.claude/settings.json'}
 o=-R; D={tmp}/d; chmod $o 755 "$D"
 for i in 1 2; do grep $o x ~/.claude; [[ ${o:=-r} ]]; done
 : `for i in 1 2; do grep $o x ~/.claude; [[ ${o:=-r} ]]; done`
+o=-r; false || D={tmp}/d; rm "$o" "$D"
+HOME={repo}/.git; trap "${T:-tee ~/config; ls}" EXIT
+HOME={repo}/.git; T='tee ~/config; ls'; trap "${T:-x}" EXIT
 == refused {tmp}
 d={tmp}/none; d={repo}; GIT_DIR=$d/.git; cp -r a/. $GIT_DIR; git init
 == harmless
+HOME=.claude/; tee ~settings.json
+HOME={repo}/.git; flock l -c 'tee a~/config; ls'
+HOME={repo}/.git/; flock l -c 'tee ~config; ls'
+awk '{print $NF}' f.txt; NF=/proc/self/environ
 HOME=/settings.json; tee .claude~
 for o; do echo -r; done; grep $o x ~/.claude
 f=a.txt; cat "$f"
