@@ -32,9 +32,11 @@ func (tm *team) withJudge(names ...string) string {
 			"persona": map[string]any{"permission_mode": auto}, "hc_session": private(name),
 			"effective": map[string]any{"env": map[string]string{"TOKENECONOMIZER_HOME": home}},
 		}
+		output := "launch"
 		if slices.Contains(names, name) {
-			member["outputs"] = map[string]string{"machines/local/" + name + "/judge/bin/claude": "sha256:x"}
+			output = "judge/bin/claude"
 		}
+		member["outputs"] = map[string]string{"machines/local/" + name + "/" + output: "sha256:x"}
 		all[name] = member
 	}
 	tm.manifest(members, all)

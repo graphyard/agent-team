@@ -150,7 +150,7 @@ func TestAskWithToken(t *testing.T) {
 	t.Parallel()
 	const none = "agent-team: there is no other claude on the PATH: " +
 		"put the folder of the real claude first on the PATH\n"
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 9)
 	for name, c := range map[string]struct {
 		path  string // path are the folders of the PATH after that of the stand-in.
 		tried string // tried are the folders of the claudes that ran before.
@@ -163,6 +163,7 @@ func TestAskWithToken(t *testing.T) {
 		"the fixed call":     {oneTwo, one, fixed(), two, oneTwo},
 		"a link to it":       {"link:" + two, one, []string{"--resume"}, two, oneTwo},
 		"no program":         {"file:folder:broken:" + rel + ":" + two, one, nil, two, oneTwo},
+		"none that can run":  {"broken", one, nil, "", ""},
 		"nothing left":       {oneTwo, oneTwo, nil, "", ""},
 		"only itself":        {"", "", nil, "", ""},
 		"round and round":    {again + ":" + more, again, nil, "", ""},
@@ -426,22 +427,31 @@ func TestServeModes(t *testing.T) {
 // answer of a call with no failure passes.
 func TestResult(t *testing.T) {
 	t.Parallel()
-	const good = `{"type":"result","is_error":false,"result":"yes"}`
+	const (
+		good   = `{"type":"result","is_error":false,"result":"yes"}`
+		failed = `{"type":"result","is_error":true,"result":"yes"}`
+		words  = "Not logged in"
+	)
+	compared := testutil.CountCases(t, 8)
 	for _, c := range []struct {
-		out  string
-		end  error
-		want error
+		out, errOut string
+		end         error
+		want        error
 	}{
-		{good, nil, nil},
-		{good, os.ErrProcessDone, errNoAnswer},
-		{`{"type":"result","is_error":true,"result":"yes"}`, nil, errNoAnswer},
-		{`{"type":"result","is_error":false,"result":""}`, nil, errNoAnswer},
-		{"yes", nil, errNoAnswer},
-		{"Not logged in", nil, errLogin},
+		{good, "", nil, nil},
+		{good, "", os.ErrProcessDone, errNoAnswer},
+		{failed, "", nil, errNoAnswer},
+		{`{"type":"result","is_error":false,"result":""}`, "", nil, errNoAnswer},
+		{"yes", "", nil, errNoAnswer},
+		{words, "", nil, errLogin},
+		{failed, words, nil, errLogin},
+		// The words are in a key that is no text of claude on its login.
+		{`{"type":"result","is_error":true,"result":"yes","session_id":"` + words + `"}`, "", nil, errNoAnswer},
 	} {
-		got, err := result(&output{kept: []byte(c.out)}, nil, c.end)
+		compared()
+		got, err := result(&output{kept: []byte(c.out)}, []byte(c.errOut), c.end)
 		if !errors.Is(err, c.want) || (err == nil) != (string(got) == good) {
-			t.Errorf("%s with the end %v: %s, %v; want %v", c.out, c.end, got, err, c.want)
+			t.Errorf("%s, %q with the end %v: %s, %v; want %v", c.out, c.errOut, c.end, got, err, c.want)
 		}
 	}
 }
@@ -515,7 +525,7 @@ func signedOut() *regexp.Regexp {
 func TestServeLimits(t *testing.T) {
 	t.Parallel()
 	full := defaultLimits()
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 9)
 	for name, c := range map[string]struct {
 		text, turn string
 		change     func(*limits)
@@ -528,6 +538,8 @@ func TestServeLimits(t *testing.T) {
 		"call":   {aText, hang, func(l *limits) { l.call = time.Second }, "no answer in the time limit"},
 		"fail":   {aText, fail, nil, "claude gave no answer"},
 		"login":  {aText, login, nil, "Not logged in"},
+		// A child of claude holds the output for longer than the time of the stand-in.
+		"holder": {aText, "holder", func(l *limits) { l.ask = 10 * time.Second }, "claude gave no answer"},
 		"stand-in": {
 			aText, hang, func(l *limits) { l.ask = time.Second },
 			"the service of the judge ended with no answer",
