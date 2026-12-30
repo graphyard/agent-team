@@ -3214,8 +3214,9 @@ The `claude` of a user can be a wrapper that looks for the next `claude` on the 
 and a Bash command of a member have no token, so a stand-in that has one does not run for a hook. It becomes the next `claude`
 on the `PATH`, with the same arguments and the same PID. It passes over itself and each `claude` in
 `AGENT_TEAM_CLAUDE_TRIED`, and adds the one that it runs. So the search ends. A `claude` that is a text with no `#!` line runs
-by `/bin/sh`, as in a shell. For each other one that cannot run, the stand-in writes a line with the path and the reason to
-standard error, and goes on.
+by `/bin/sh`, as in a shell. A file that this user has no right to run is no program, and the stand-in passes over it with no
+line, as a shell does. For each program that cannot run, it writes a line with the path and the reason to standard error, and
+goes on.
 
 Each program that has the token and runs `claude` by the `PATH` of the member gets the same: the next `claude` that did not
 run for this start, which can be an older one, or an error on standard error. The `claude` of the member is such a program. No
@@ -3229,7 +3230,7 @@ The member starts in each case of this table that has a real `claude`:
 | No absolute path of `claude`, or a path with `=`, which `env` reads as a variable | starts with the name `claude`, or fails when there is none | off. The log has the reason. |
 | A file `claude` that is no program stands first on the `PATH` | starts with the next one | on, with the next one |
 | `claude` is a wrapper that starts the next `claude`, by `exec` or as a child | starts with the next one | on |
-| Behind such a wrapper, a `claude` that cannot run stands before the real one | starts with the real one. The terminal shows a line about the other one. | on |
+| Behind such a wrapper, a program `claude` that cannot run stands before the real one | starts with the real one. The terminal shows a line about the other one. | on |
 | Such a wrapper, and there is no next `claude` | fails, as without the judge, with a message that names the way out | none |
 | No token | starts, with no stand-in | off. The log has the reason. |
 | `AGENT_TEAM_PROGRAM` is not set, has no usable path, or names no program | starts, with no stand-in | off. The log has the reason. |
@@ -3244,6 +3245,9 @@ folder of the real `claude` first on the `PATH`. For the first two, the message 
 - A wrapper that starts the next `claude` with a clean environment. The stand-in then has no `AGENT_TEAM_PROGRAM`.
 - A wrapper that does not take the first other `claude` on the `PATH`, for example one that takes the second of the list. With
   the stand-in in the list, that is the wrapper itself. It starts itself again and again with no message, and does not end.
+
+A token of only blanks is no token for the launch script, the stand-in and the service. The three must agree: else a member
+whose `claude` is a wrapper gets a stand-in that refuses its start.
 
 With no token, the stand-in accepts the one model call of the plugin, `--help` and `--version`, and refuses each other
 call. `--version` gives the version of the next `claude`, with a token too. That `claude` gets a `PATH` with no stand-in,

@@ -248,7 +248,7 @@ func (c *judgeCase) environ(name, wait string) []string {
 	switch name {
 	case noToken:
 	case blankToken:
-		env = append(env, judge.TokenVar+"= \t\r\n")
+		env = append(env, judge.TokenVar+"= \t\n\v\f\r")
 	default:
 		env = append(env, aToken)
 	}

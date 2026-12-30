@@ -22,8 +22,10 @@ call had no login, and the plugin wrote a pause and turned its model calls off.
   hook and a Bash command of a member have no token, so a stand-in that has one does not run for a hook. It becomes the next
   `claude`, with the same arguments. The variable `AGENT_TEAM_CLAUDE_TRIED` has each `claude` that ran for this start, and
   none of them runs again. With no token, the script puts no stand-in on the `PATH`.
-- **A `claude` that cannot run.** A text with no `#!` line runs by `/bin/sh`, as in a shell. For each other one, the stand-in
-  writes a line with the path and the reason, and goes on. So no other `claude` starts in its place with no message.
+- **A `claude` that cannot run.** A text with no `#!` line runs by `/bin/sh`, as in a shell. A file that this
+  user has no right to run is no program, and the stand-in passes over it with no line, as a shell does. For each program
+  that cannot run, it writes a line with the path and the reason, and goes on. So no other `claude` starts in the place of a
+  program with no message.
 - **One fixed call.** For a hook, the stand-in compares the arguments word by word with the call of the plugin. It refuses
   each other call but `--help` and `--version`. The service gets only the text. It builds the arguments, the variables and the folders itself: no tools, one turn, a
   small model, no settings, an empty config folder and an empty list of MCP servers. The service changes the text so that

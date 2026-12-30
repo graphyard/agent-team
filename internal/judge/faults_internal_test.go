@@ -87,7 +87,7 @@ func TestAskFails(t *testing.T) {
 		want string
 	}{
 		{nil, refusal},
-		{&AskOptions{Args: []string{"-x"}, Environ: []string{TokenVar + "= \t\r\n"}}, refusal},
+		{&AskOptions{Args: []string{"-x"}, Environ: []string{TokenVar + "=" + sixBlanks}}, refusal},
 		{&AskOptions{Args: fixed(), Stdin: iotest.ErrReader(iotest.ErrTimeout)}, "read the text: timeout"},
 		{&AskOptions{Args: fixed(), Dir: "/gone"}, errNoService.Error() + " /gone"},
 		{&AskOptions{Args: []string{helpCall}, Stdout: out}, "write: io: read/write on closed pipe"},

@@ -24,6 +24,8 @@ import (
 const (
 	// marked is the made-up word that stands in place of a token.
 	marked = "marked-QWERTZ-token"
+	// sixBlanks are the blanks of [:space:].
+	sixBlanks = " \t\n\v\f\r"
 	// varLimits gives limits to the test binary in its role as agent-team.
 	varLimits = "JUDGE_TEST_LIMITS"
 	limitForm = "%d %d %d %d %d %d"

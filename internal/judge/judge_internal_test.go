@@ -164,6 +164,8 @@ const (
 	binary = "binary"
 	denied = "denied"
 	busy   = "busy"
+	// others has a claude that this user has no right to run, so it is no program.
+	others = "others"
 )
 
 // TestAskWithToken runs the stand-in as the claude of a member: with a token in its
@@ -171,7 +173,7 @@ const (
 // passes over its own folder and each claude that ran before it.
 func TestAskWithToken(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 14)
+	compared := testutil.CountCases(t, 15)
 	for name, c := range map[string]struct {
 		path  string // path are the folders of the PATH after that of the stand-in.
 		tried string // tried are the folders of the claudes that ran before.
@@ -191,6 +193,7 @@ func TestAskWithToken(t *testing.T) {
 		"a binary":           {binary + ":" + two, one, nil, two, oneTwo, binary, syscall.ENOEXEC},
 		"no right to run":    {denied + ":" + two, one, nil, two, oneTwo, denied, syscall.EACCES},
 		busy:                 {busy + ":" + two, one, nil, two, oneTwo, busy, syscall.ETXTBSY},
+		others:               {others + ":" + two, one, nil, two, oneTwo, "", nil},
 		"none that can run":  {broken, one, nil, "", "", broken, syscall.ENOENT},
 		"nothing left":       {oneTwo, oneTwo, nil, "", "", "", nil},
 		"only itself":        {"", "", nil, "", "", "", nil},
@@ -202,8 +205,8 @@ func TestAskWithToken(t *testing.T) {
 			m := newMember(t, judgeDir)
 			base := testutil.Testdata(t, pathFolder)
 			m.check(os.Symlink(filepath.Join(base, "own"), filepath.Join(m.dir, "bin")))
-			if name == busy {
-				base = m.openFile(base)
+			if name == busy || name == others {
+				base = m.withProgram(base, name)
 			}
 			cmd := m.asking("", c.args...)
 			cmd.Dir = base
@@ -227,11 +230,13 @@ func TestAskWithToken(t *testing.T) {
 	}
 }
 
-// openFile returns a folder with links to the folders of base, and with the folder busy.
-// The test has the claude of that one open to write to it, so it cannot run.
-func (m *member) openFile(base string) string {
+// withProgram returns a folder with links to the folders of base, and with the folder name.
+// For busy, the test has the claude of that one open to write to it, so it cannot run. For
+// others, only other users have the right to run it.
+func (m *member) withProgram(base, name string) string {
 	m.t.Helper()
-	dir := filepath.Join(m.tmp, busy)
+	const onlyOthers = 0o601
+	dir := filepath.Join(m.tmp, name)
 	m.check(errors.Join(os.Mkdir(dir, testPerm), os.Symlink(filepath.Join(base, one), filepath.Join(m.tmp, one)),
 		os.Symlink(filepath.Join(base, two), filepath.Join(m.tmp, two))))
 	//nolint:gosec // G302, G304: a program of the test.
@@ -240,6 +245,9 @@ func (m *member) openFile(base string) string {
 	m.t.Cleanup(func() { m.check(f.Close()) })
 	_, err = f.WriteString("#!/bin/sh\n")
 	m.check(err)
+	if name == others {
+		m.check(f.Chmod(onlyOthers))
+	}
 	return m.tmp
 }
 
@@ -336,6 +344,23 @@ func realPath(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+// TestCallEnv checks each name of a variable that the call keeps, and that it keeps no other.
+func TestCallEnv(t *testing.T) {
+	t.Parallel()
+	const (
+		names = 20
+		other = "=x TERM=x LC=x PATHS=x MY_HOME=x ANTHROPIC_BASE_URL=x ANTHROPIC_API_KEY=x CLAUDE_CONFIG_DIR=x " +
+			TriedVar + "=x "
+		kept = "PATH=x=y HOME=x USER=x LOGNAME=x SHELL=x LANG=x LANGUAGE=x LC_ALL=x LC_TIME=x TZ=x TMPDIR=x " +
+			TokenVar + "=x HTTP_PROXY=x HTTPS_PROXY=x NO_PROXY=x http_proxy=x https_proxy=x no_proxy=x " +
+			"SSL_CERT_FILE=x NODE_EXTRA_CA_CERTS="
+	)
+	got, want := callEnv(strings.Fields(other+kept)), strings.Fields(kept)
+	if len(want) != names || !slices.Equal(got, want) {
+		t.Errorf("%q, want the %d variables %q", got, names, want)
+	}
 }
 
 // TestTextIsPlain compares the text that claude reads with that of the caller. A
@@ -524,7 +549,7 @@ func TestResult(t *testing.T) {
 		failed = `{"type":"result","is_error":true,"result":"yes"}`
 		words  = "Not logged in"
 	)
-	compared := testutil.CountCases(t, 8)
+	compared := testutil.CountCases(t, 14)
 	for _, c := range []struct {
 		out, errOut string
 		end         error
@@ -537,6 +562,12 @@ func TestResult(t *testing.T) {
 		{"yes", "", nil, errNoAnswer},
 		{words, "", nil, errLogin},
 		{failed, words, nil, errLogin},
+		{failed, "You are not logged in.", nil, errLogin},
+		{failed, "Not signed in", nil, errLogin},
+		{failed, "To authenticate, open a page", nil, errLogin},
+		{failed, "run /login now", nil, errLogin},
+		{failed, "see /logins", nil, errNoAnswer},
+		{failed, "cannot logged in", nil, errNoAnswer},
 		// The words are in a key that is no text of claude on its login.
 		{`{"type":"result","is_error":true,"result":"yes","session_id":"` + words + `"}`, "", nil, errNoAnswer},
 	} {
@@ -803,7 +834,7 @@ func TestServeRefuses(t *testing.T) {
 	}{
 		{&ServeOptions{Dir: "/d", Claude: "/c"}, none},
 		{&ServeOptions{Dir: "/d", Claude: "/c", Environ: []string{TokenVar + "="}}, none},
-		{&ServeOptions{Dir: "/d", Claude: "/c", Environ: []string{TokenVar + "= \t\r\n"}}, none},
+		{&ServeOptions{Dir: "/d", Claude: "/c", Environ: []string{TokenVar + "=" + sixBlanks}}, none},
 		{&ServeOptions{Dir: "d", Claude: "/c", Environ: token}, relative},
 		{&ServeOptions{Dir: "/d", Claude: "c", Environ: token}, relative},
 	} {
