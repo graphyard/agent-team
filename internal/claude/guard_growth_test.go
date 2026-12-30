@@ -175,7 +175,7 @@ func TestGuardStepsGrowWithWork(t *testing.T) {
 		loops = answers.Names // Each member has the same guard.
 		for i, s := range shapes {
 			less, more := answers.Shapes[i], answers.Shapes[len(shapes)+i]
-			for _, name := range slices.Concat(less.Ran, more.Ran) {
+			for _, name := range less.Ran {
 				ran[name] = true
 			}
 			if less.Rule != more.Rule {
