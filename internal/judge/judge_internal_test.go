@@ -77,12 +77,12 @@ func TestAskForms(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			err := Ask(&AskOptions{Dir: t.TempDir(), Args: args, Stdin: strings.NewReader(aText)})
-			if err == nil || err.Error() != refusal || signedOut().MatchString(refusal) {
+			if err == nil || err.Error() != refusal {
 				t.Errorf("%q: %v, want %q", args, err, refusal)
 			}
 		})
 	}
-	if signedOut().MatchString(NoProgram) || !strings.HasSuffix(NoProgram, wrapped) {
+	if signedOut().MatchString(refusal+NoProgram) || !strings.HasSuffix(NoProgram, wrapped) {
 		t.Errorf("the error for no program is %q", NoProgram)
 	}
 }
@@ -267,7 +267,8 @@ func TestStartLine(t *testing.T) {
 			}
 		})
 	}
-	for _, file := range []string{"/gone/claude", testutil.Testdata(t, fakeName)} {
+	// No file, a folder, which nobody can read, and a script with a first line.
+	for _, file := range []string{"/gone/claude", t.TempDir(), testutil.Testdata(t, fakeName)} {
 		if got := startLine(file, []string{"x"}); !slices.Equal(got, []string{file, "x"}) {
 			t.Errorf("%q, want %s with no shell", got, file)
 		}

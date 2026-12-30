@@ -19,12 +19,15 @@ import (
 // StandInFile is the slash path of the stand-in for claude in the judge folder.
 const StandInFile = "bin/" + program
 
-// wayOut helps for each wrapper of claude that does not get past the stand-in.
-const wayOut = "put the folder of the real claude first on the PATH"
+const (
+	// wayOut helps for each wrapper of claude that does not get past the stand-in.
+	wayOut     = "put the folder of the real claude first on the PATH"
+	forWrapper = "If claude is a wrapper, " + wayOut
+)
 
 // NoProgram is the text of the stand-in when it has no path of agent-team. It stands
 // after the name of the variable.
-const NoProgram = "is not set: start the team with agent-team start. If claude is a wrapper, " + wayOut
+const NoProgram = "is not set: start the team with agent-team start. " + forWrapper
 
 const (
 	// TokenVar names the variable with the login of a member. The claude of a member
@@ -59,7 +62,7 @@ var (
 	errRelative = errors.New("the judge is off: the folder and claude need an absolute path")
 	errEnded    = errors.New("the member ended")
 	errForm     = errors.New("refused: this claude only passes on the one model call of TokenEconomizer. " +
-		"If claude is a wrapper, " + wayOut)
+		forWrapper)
 	errNoOther   = errors.New("there is no other claude on the PATH: " + wayOut)
 	errNoService = errors.New("the service of the judge does not answer: see the file log in")
 	errNoReply   = errors.New("the service of the judge ended with no answer")
@@ -132,7 +135,8 @@ func callEnv(env []string) []string {
 	})
 }
 
-// token returns the token in env, or "" when TokenVar has only blanks.
+// token returns the token in env, or "" when TokenVar has only blanks. The blanks are
+// those of [:space:], which the launch script uses.
 func token(env []string) string { return strings.Trim(value(env, TokenVar), " \t\n\v\f\r") }
 
 // value returns the last value of the variable name in env, or "".

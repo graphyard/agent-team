@@ -3237,12 +3237,11 @@ The member starts in each case of this table that has a real `claude`:
 | Nobody can write the log | starts | off. The terminal shows the error of the shell. |
 
 The table leaves out three kinds of wrapper, with which the member does not start. The way out for each one is to put the
-folder of the real `claude` first on the `PATH`:
+folder of the real `claude` first on the `PATH`. For the first two, the message says so:
 
 - A wrapper that removes the token, for example to use a login of its own. With no token, the stand-in cannot tell this start
-  from a hook, so it refuses the call. The message names the way out.
-- A wrapper that starts the next `claude` with a clean environment. The stand-in then has no `AGENT_TEAM_PROGRAM`. The
-  message names the way out.
+  from a hook, so it refuses the call.
+- A wrapper that starts the next `claude` with a clean environment. The stand-in then has no `AGENT_TEAM_PROGRAM`.
 - A wrapper that does not take the first other `claude` on the `PATH`, for example one that takes the second of the list. With
   the stand-in in the list, that is the wrapper itself. It starts itself again and again with no message, and does not end.
 

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/graphyard/agent-team/internal/teamcore"
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
@@ -60,5 +61,19 @@ func TestJudgeCommands(t *testing.T) {
 	r := bare(t, judgeCmd, askCmd, "/d", "--", helpFlag)
 	if r.code != 0 || !strings.Contains(r.stdout, "\n  --safe-mode\n") {
 		t.Errorf("the --help of the plugin: %+v", r)
+	}
+}
+
+// TestJudgeAskPassesOver checks that the terminal shows a claude that cannot run.
+func TestJudgeAskPassesOver(t *testing.T) {
+	t.Parallel()
+	folder := testutil.Testdata(t, "broken")
+	e := environment{host: &teamcore.Host{Environ: []string{"PATH=" + folder}}}
+	var out, errOut strings.Builder
+	code := run(t.Context(), []string{judgeCmd, askCmd, "/d", "--", "--version"}, &out, &errOut, e)
+	want := "agent-team: passed over " + folder + "/claude: no such file or directory\n" +
+		"agent-team: there is no other claude on the PATH: put the folder of the real claude first on the PATH\n"
+	if code != 1 || out.String() != "" || errOut.String() != want {
+		t.Errorf("%d, %q, %q; want 1 and %q", code, &out, &errOut, want)
 	}
 }

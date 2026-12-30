@@ -467,7 +467,7 @@ The status lines of `docs/20-config-generator.md` and `docs/40-orchestrator.md` 
 
 | Choice | Reason |
 |---|---|
-| A service with the token, and a stand-in with none | Claude Code removes the token from a hook. The plugin finds `claude` on the `PATH`, so it needs no patch. |
+| A service with the token, and a stand-in for the hooks, which have none | Claude Code removes the token from a hook. The plugin finds `claude` on the `PATH`, so it needs no patch. |
 | One fixed form, compared word by word | A list of allowed flags can grow into a wider call with the next plugin. |
 | A new empty config folder for each call | The files of a shared folder are not only those of the call. |
 | No settings source | The settings of a folder can decide where a call goes, so the call reads none. |

@@ -92,6 +92,12 @@ func TestAskFails(t *testing.T) {
 		{&AskOptions{Args: fixed(), Dir: "/gone"}, errNoService.Error() + " /gone"},
 		{&AskOptions{Args: []string{helpCall}, Stdout: out}, "write: io: read/write on closed pipe"},
 		{
+			&AskOptions{
+				Args: []string{versionCall}, Environ: []string{pathVar + testutil.Testdata(t, pathFolder, broken)},
+			},
+			noOther,
+		},
+		{
 			// The first folder has no claude, and the claude of the second one fails.
 			&AskOptions{Args: []string{versionCall}, Environ: []string{pathVar + t.TempDir() + ":" + failing}},
 			filepath.Join(failing, fakeName) + " --version: exit status 1",
