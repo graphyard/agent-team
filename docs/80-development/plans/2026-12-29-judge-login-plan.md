@@ -100,7 +100,7 @@ only with the `sh` of Linux (`dash`). `TestLaunchJudge` runs the form above, als
 | No usable path of `claude` | starts as today, or fails as today when there is none | off, as today. The log has the reason. |
 | A file `claude` that is no program stands first on the `PATH` | starts with the next one | on, with the next one. The shell passes over the file. |
 | `claude` is a wrapper that starts the next `claude` | starts with the next one | on |
-| Behind such a wrapper, a `claude` that cannot run stands before the real one | starts with the real one, and the terminal shows a line about the other one | on |
+| Behind such a wrapper, a program `claude` that cannot run stands before the real one | starts with the real one, and the terminal shows a line about the other one | on |
 | A wrapper that removes the token or cleans the environment | does not start. The message names the way out. | none |
 | A wrapper that takes the second `claude` of the `PATH` | does not start. The wrapper starts itself again and does not end. | none |
 | Such a wrapper, and there is no next `claude` | fails, as today, with a message that names the way out | none |
@@ -480,7 +480,7 @@ The status lines of `docs/20-config-generator.md` and `docs/40-orchestrator.md` 
 | The lift goes by the form of the file | The plugin writes a pause only for a missing login, and cuts its reason. |
 | The path of `agent-team` comes from `start` | The `PATH` can have another version, and the build output must not depend on the computer. |
 | A stand-in with the token becomes the next `claude` | A `claude` that is a wrapper finds the stand-in, and the member must start. A hook has no token. |
-| A text with no `#!` line runs by `/bin/sh`, and each other `claude` that cannot run gives a line | A shell starts such a text. Without the line, an older `claude` can start with no message. |
+| A text with no `#!` line runs by `/bin/sh`, and each other program `claude` that cannot run gives a line | A shell starts such a text. Without the line, an older `claude` can start with no message. |
 | `AGENT_TEAM_CLAUDE_TRIED` | Two wrappers can look for each other. With the list of those that ran, the search ends. |
 
 **Rejected ideas:**

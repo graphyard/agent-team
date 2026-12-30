@@ -34,7 +34,7 @@ type AskOptions struct {
 	Stdin io.Reader
 	// Stdout gets the answer; nil discards it.
 	Stdout io.Writer
-	// Stderr gets one line for each claude that cannot run; nil discards it.
+	// Stderr gets one line for each program claude that cannot run; nil discards it.
 	Stderr io.Writer
 }
 
@@ -48,8 +48,8 @@ type AskOptions struct {
 // for the next claude on the PATH. So Ask replaces the process by the next claude that
 // did not run for this start, with the same arguments, and returns only an error. With
 // or without a token, --version is that of the next claude. A claude that is a text with
-// no "#!" line runs by /bin/sh, as in a shell. For each one that cannot run, Ask writes a
-// line and goes on.
+// no "#!" line runs by /bin/sh, as in a shell. For each program that cannot run, Ask
+// writes a line and goes on. A file that this user has no right to run is no program.
 //
 // Ask changes the working folder of the process for the model call. Not safe for
 // concurrent use.
