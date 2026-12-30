@@ -210,7 +210,11 @@ func (s *service) answer(ctx context.Context, text []byte) ([]byte, error) {
 	if len(bytes.TrimSpace(text)) == 0 {
 		return nil, errEmpty
 	}
-	err := s.enter()
+	text, err := plain(text)
+	if err != nil {
+		return nil, err
+	}
+	err = s.enter()
 	if err != nil {
 		return nil, err
 	}

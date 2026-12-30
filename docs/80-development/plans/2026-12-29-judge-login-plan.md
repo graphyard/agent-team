@@ -180,7 +180,8 @@ socket had 105 bytes. `TestServeLongPath` closes this gap.
 
 **What a Bash command of a member can do.** The guard refuses the name `claude`. A script can still run the stand-in or
 write to the socket. It gets an answer of the small model to its own text, in the limits of section 7. The owner accepted
-this cost on 2026-12-26. It cannot choose a flag, a folder, a variable or a model, and no answer has the token.
+this cost on 2026-12-26. It cannot choose a flag, a folder, a variable or a model. The service changes the text so that
+`claude` reads it as plain text, and refuses an answer that has the token.
 
 **What the service does not stop.** The files of a call belong to the user, as each file of a member does. A program of the
 same user can change them while the call runs. The random name and the exclusive `mkdir` stop only what was there before.
@@ -314,6 +315,8 @@ and it needs no rule of its own for this command.
 | T1, A2 | `TestAskForms`: the fixed form passes, and 16 other forms are refused, counted | a form with one word more or less | `make test` |
 | T3, A3 | `TestServeCall`: arguments, folder, config folder, input and names of the variables of the real call | a service that passes on an argument or its whole environment | `make test` |
 | T3, V1-1 | `TestCallFolderIsNew`: entries that are there before the call, in the old place `call/` and in the folder with the name of the call. The first has no effect, and the second refuses the call. A start of the service removes the folders of an older one, and a link but not its target. Counted. | a service that accepts a folder that is there, as the trial did | `make test` |
+| T3 | `TestTextIsPlain`: 13 texts, counted | a service that passes the text on with no change | `make test` |
+| T3 | `TestAnswerHasNoToken`: 7 answers, counted | a service that passes on an answer that has the token | `make test` |
 | T3 | `TestTokenNowhere`: a made-up token is in no file, argument, log or answer | a log line with the environment | `make test` |
 | A4 | `TestServeLongPath`: a judge folder whose socket has an absolute path of 145 bytes or more gives an answer | in the same folder, a listen on the absolute path of the socket, which must fail | `make test` |
 | A4 | `TestServeModes`: the exact mode of `socket` (`0600`), the folder of the call and its `config/` (`0700`) and its `mcp.json` (`0600`), during a call, and the umask of `claude` (`077`) | a service with only the umask, whose socket has `0700` | `make test` |

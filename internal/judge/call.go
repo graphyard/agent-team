@@ -15,8 +15,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -102,7 +105,37 @@ func (s *service) call(ctx context.Context, text []byte) ([]byte, error) {
 	if ctx.Err() != nil {
 		return nil, context.Cause(ctx) //nolint:wrapcheck // It is errTime or the end of the member.
 	}
-	return result(&out, errOut.kept, err)
+	answer, err := result(&out, errOut.kept, err)
+	if err == nil && has(answer, value(s.env, varToken)) {
+		s.sayf("an answer was refused")
+		return nil, errNoAnswer
+	}
+	return answer, err
+}
+
+// plain returns text in a form that claude reads as plain text, or an error when
+// text does not start with a word. Each text of the plugin starts with one.
+func plain(text []byte) ([]byte, error) {
+	text = bytes.ReplaceAll(text, []byte("@"), []byte("(at)"))
+	first, _ := utf8.DecodeRune(bytes.TrimSpace(text))
+	if first != '(' && !unicode.IsLetter(first) {
+		return nil, fmt.Errorf("%w does not start with a word", errText)
+	}
+	return text, nil
+}
+
+// has reports whether a key or a text of the JSON value data has word in it.
+func has(data []byte, word string) bool {
+	d := json.NewDecoder(bytes.NewReader(data))
+	for {
+		t, err := d.Token()
+		if err != nil {
+			return false
+		}
+		if text, ok := t.(string); ok && strings.Contains(text, word) {
+			return true
+		}
+	}
 }
 
 // command returns the program of the one call. The caller chooses no part of it. The

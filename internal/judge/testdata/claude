@@ -1,7 +1,7 @@
 #!/bin/sh
 # The fake claude of the tests of the judge. It writes what it got into the folder
 # record of its HOME, and never a value of a variable. The files hang, large, fail
-# and login of HOME choose its end.
+# and login of HOME choose its end. It prints the file answer in place of its own answer.
 if [ "$*" = --version ]; then
 	echo "9.9.9 (fake)"
 	exit
@@ -28,6 +28,10 @@ mv "$r/pid.new" "$r/pid"
 if [ -n "$hang" ]; then exec sleep 600; fi
 if [ -e "$HOME/large" ]; then
 	head -c 300000 /dev/zero | tr '\0' x
+	exit
+fi
+if [ -e "$HOME/answer" ]; then
+	cat "$HOME/answer"
 	exit
 fi
 if [ -e "$HOME/fail" ]; then

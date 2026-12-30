@@ -19,7 +19,8 @@ call had no login, and the plugin wrote a pause and turned its model calls off.
   this change, and the member and the service run that one.
 - **One fixed call.** The stand-in compares the arguments word by word with the call of the plugin, and refuses each other
   call. The service gets only the text. It builds the arguments, the variables and the folders itself: no tools, one turn, a
-  small model, no settings, an empty config folder and an empty list of MCP servers.
+  small model, no settings, an empty config folder and an empty list of MCP servers. The service changes the text so that
+  `claude` reads it as plain text, and refuses an answer that has the token.
 - **New files for each call.** The files of a call are in a new folder with a random name. The service refuses the call
   when the name is there, and removes the folder after the call.
 - **The way in.** It is a Unix socket with the mode `0600`, in the folder `judge/`, which the build makes with the mode
@@ -49,8 +50,8 @@ call had no login, and the plugin wrote a pause and turned its model calls off.
   decided this on 2026-12-29.
 
 The owner accepted one cost on 2026-12-26: a script of a member can run the stand-in, and gets an answer of the small model
-to its own text, within the limits. It chooses no flag, folder, variable or model, and no answer has the token. The owner
-also decided that no member gets a credential.
+to its own text, within the limits. It chooses no flag, folder, variable or model. The owner also decided that no member
+gets a credential.
 
 ## Rejected alternatives
 

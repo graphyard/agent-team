@@ -3221,7 +3221,8 @@ The member starts in each case that has a `claude`:
 
 The stand-in accepts the one model call of the plugin, `--help` and `--version`, and refuses each other call. The service
 runs `claude` with one fixed list of arguments, with no tools and no settings source. A Bash command of a member can also
-run the stand-in. It gets an answer to its own text, in the limits, and no token.
+run the stand-in. It gets an answer to its own text, in the limits. The service changes the text so that `claude` reads it
+as plain text, and refuses an answer that has the token.
 
 ### 9.3 herdr outputs
 

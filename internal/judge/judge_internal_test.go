@@ -164,6 +164,80 @@ func realPath(t *testing.T, path string) string {
 	return path
 }
 
+// TestTextIsPlain compares the text that claude reads with that of the caller. A
+// text that does not start with a word starts no call.
+func TestTextIsPlain(t *testing.T) {
+	t.Parallel()
+	const noWord = "the text does not start with a word"
+	compared := testutil.CountCases(t, 13)
+	for text, want := range map[string]string{
+		"@x is first":        "(at)x is first",
+		"in the @x middle":   "in the (at)x middle",
+		"on a line\n@x":      "on a line\n(at)x",
+		"two @@x":            "two (at)(at)x",
+		"a /x, !y, #z, &v":   "a /x, !y, #z, &v",
+		" You are, \u00fc\n": " You are, \u00fc\n",
+		"/x":                 "",
+		"!x":                 "",
+		"#x":                 "",
+		"&x":                 "",
+		" \n\t/x":            "",
+		"\ufeff/x":           "",
+		"\u200b!x":           "",
+	} {
+		t.Run(text, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			m := newMember(t, judgeDir)
+			got, err := m.inProcess().answer(t.Context(), []byte(text))
+			if want == "" {
+				if err == nil || err.Error() != noWord || m.record("calls") != "" || signedOut().MatchString(noWord) {
+					t.Errorf("%q, %v, calls %q; want %q and no call", got, err, m.record("calls"), noWord)
+				}
+				return
+			}
+			if err != nil || m.record("stdin") != want {
+				t.Errorf("claude read %q, %v; want %q", m.record("stdin"), err, want)
+			}
+		})
+	}
+}
+
+// TestAnswerHasNoToken gives the service answers that have the token. The caller gets
+// the error for no answer, and the log does not have the token.
+func TestAnswerHasNoToken(t *testing.T) {
+	t.Parallel()
+	const noAnswer = "agent-team: claude gave no answer\n"
+	compared := testutil.CountCases(t, 7)
+	for name, c := range map[string]struct {
+		keys   string // keys are the keys of the answer after the first one.
+		passes bool
+	}{
+		"text":        {`"result":"it is ` + marked + `."`, false},
+		"usage":       {`"result":"yes","usage":{"a":[1,{"b":"` + marked + `"}]}`, false},
+		"model":       {`"result":"yes","modelUsage":{"` + marked + `":{}}`, false},
+		"escaped":     {`"result":"yes","usage":{"a":"\u006d` + marked[1:] + `"}`, false},
+		"two times":   {`"result":"yes","usage":{"a":"` + marked + `","a":1}`, false},
+		"another key": {`"result":"yes","session_id":"` + marked + `"`, true},
+		"a part":      {`"result":"` + marked[1:] + `"`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			m := newMember(t, judgeDir)
+			m.check(os.WriteFile(filepath.Join(m.home, "answer"), []byte(`{"type":"result",`+c.keys+`}`), testFile))
+			m.start()
+			got, log := m.ask(aText, fixed()...), m.read(m.dir, "log")
+			if (got.code == 0) != c.passes || !c.passes && got != (answer{1, "", noAnswer}) {
+				t.Errorf("%+v, want an answer: %t", got, c.passes)
+			}
+			if strings.Contains(log, marked) || strings.Contains(log, "an answer was refused") == c.passes {
+				t.Errorf("an answer passes: %t, log:\n%s", c.passes, log)
+			}
+		})
+	}
+}
+
 // TestTokenNowhere checks that the token is in no file, no argument and no output
 // of the service and the stand-in, after each kind of end of a call.
 func TestTokenNowhere(t *testing.T) {
