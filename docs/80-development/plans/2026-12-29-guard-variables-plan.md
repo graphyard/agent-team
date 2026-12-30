@@ -120,8 +120,10 @@ values pass.
 `check_write` and `check_file_writer` also take each word in each folder. They have no unit of their own, because `check_git_words`
 counts the same words in the same folders, or `check_secret_words` does. The options give at most 64 folders.
 
-`work.py` and `shapes.py` look for the longest call that passes. The most that the change adds to a
-call that passes is 1.42 seconds of a processor in the 70 shapes of `shapes.py`, and 0.90 seconds in 40 random calls. The longest calls were slow before the change too: `env A=$a ls >f` 272
+`work.py` and `shapes.py` look for the longest call that passes. `repeat.py` times the
+slowest ones 30 times each. The slowest is a loop of 38 values with 8 wrappers. The change adds 1.31 seconds of a processor
+to it (median), and 1.34 at most, with a load of 7 to 8. With a load of 11, the median is 1.34 seconds. The most is then 2.63
+seconds, and 4 of 150 runs of the five slowest calls take more than 2 seconds. The number of steps is the same in each run. The longest calls were slow before the change too: `env A=$a ls >f` 272
 times with 40 values takes 3.30 seconds on the start tip. No past call reaches a limit. The one with the most work has 7,463 steps.
 
 The steps count the options, because `read_options` tries more than one reading of an option that no table lists. The
@@ -463,7 +465,7 @@ In short:
 | 1000 values | The largest past call had 256 readings | 64 readings: it refuses 4 past calls that pass today. No limit: the hook waits 10 seconds |
 | Keep the answer for a path and the files of a glob | A reading repeats most of the words of the one before. With the answers kept, a loop over a large glob costs a look-up | Only count more steps: a loop with a large glob then passes with a few values only |
 | Steps with weights, and no clock | The decision is the same on each machine and at each load, so a test can hold the limit | A limit on the time: a busy machine refuses a call that passed before |
-| 11,000 steps, and not characters | Many short commands and unknown options cost the most time. With this limit, the change adds less than 2 seconds to each shape that passes | A limit on the characters alone: 100 short commands take 3.2 seconds. 10,000 steps with one step for 25 characters: it refuses a past call of normal work |
+| 11,000 steps, and not characters | Many short commands and unknown options cost the most time. With this limit, the median of the time that the change adds to the slowest shape is 1.3 seconds (section 1.5) | A limit on the characters alone: 100 short commands take 3.2 seconds. 10,000 steps with one step for 25 characters: it refuses a past call of normal work |
 | One sentence in the refusal of a given reading, for each rule | The member sees a call that looks harmless, and the cause is a value at another place | Text in each rule: 20 places. No text: the member writes the call again in the same form |
 | The empty value counts for each rule (L8) | An exception for one rule is what failed before. `a=; cat $a` waits in bash too | No empty value for `no-input`: a call that waits passes |
 | `task-read` counts the value too | The call with the text is refused for a reason that also holds here: the review of the `auto` mode can refuse it with no reason. The page names it | An exception for this rule: a list with an exception is what failed before (L3) |

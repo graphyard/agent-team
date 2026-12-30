@@ -3236,8 +3236,9 @@ limits of the guard:
 A call of the guard used 50 ms of CPU time for a short command, 52 ms for a
 command of 1400 characters, 47 ms for one with braces and globs, and 52 ms for one with a loop and three
 variables (100 runs each, Linux, Python 3.14, load 16 on 24 CPUs). Python starts and compiles the script at each call.
-The values of the variables add at most 2 seconds of CPU time to a call that passes: the limit of the steps is set for this
-(**Limits on the values**).
+The limit of the steps is set so that the values of the variables add less than 2 seconds of CPU time to a call that passes
+(**Limits on the values**). The slowest calls normally add 1.0 to 1.4 seconds on this machine. When other programs use the
+machine, one run can take two times as long.
 
 ### 9.2 `launch`
 
