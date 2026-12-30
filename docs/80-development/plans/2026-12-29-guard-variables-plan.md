@@ -155,6 +155,7 @@ These functions read a word and are no place of a rule:
   `backquote`, `array`, `loop_head`, `condition` and `writes_file`. They read the call before a variable has a value. So a redirection into
   `$f` counts as a file also when the value is `/dev/null`, as today;
 - the sure values: `set_texts`, `mark_known`, `split_words` and `joins_name`;
+- the text of a program in a word: `holds_text`, which says for `text_commands` and `used_names` that a word has a blank;
 - the text of a reason: `shown`;
 - the record of a lone `cd`: `cd_target`. A call with one command sets no variable before it;
 - `check`: it gives each word to its rule.
