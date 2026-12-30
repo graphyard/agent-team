@@ -593,7 +593,7 @@ func protectedCases(f *guardFixture, config, link string) []protectedCase {
 		{"a relative redirect out", "", guardBash, commandInput("echo x > ../.claude/settings.json"), pass},
 		{
 			"a redirect to a path that a variable builds", set, guardBash,
-			commandInput("echo x > \"$" + configEnv + "/settings.json\""), pass,
+			commandInput("echo x > \"$" + configEnv + "/settings.json\""), ruleProtected,
 		},
 		{
 			"a copy into the config folder", set, guardBash,
@@ -601,7 +601,7 @@ func protectedCases(f *guardFixture, config, link string) []protectedCase {
 		},
 		{
 			"a copy to a path that a variable builds", set, guardBash,
-			commandInput("cp x \"$" + configEnv + "/settings.json\""), pass,
+			commandInput("cp x \"$" + configEnv + "/settings.json\""), ruleProtected,
 		},
 		{
 			"a copy into a folder of the state with no slash", "", guardBash,

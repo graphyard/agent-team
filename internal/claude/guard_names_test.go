@@ -6,6 +6,7 @@ package claude_test
 import (
 	"maps"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -31,28 +32,50 @@ func changedNames() []changedName {
 	}
 }
 
-// listedCall is a call of the list "Calls with a variable" of the docs. word is the text
+// listedCall is a call of the list "Kinds of calls" of the docs. word is the text
 // of its variable C, and rule refuses it.
 type listedCall struct{ rule, word, call string }
 
-// listedCalls returns the calls of that list. A line has pairs of a rule and C=<text>, a
-// colon, and the calls of each pair.
+// quotedParts returns the parts of text in backquotes.
+func quotedParts(text string) []string {
+	parts := strings.Split(text, "`")
+	var spans []string
+	for i := 1; i < len(parts); i += 2 {
+		spans = append(spans, parts[i])
+	}
+	return spans
+}
+
+// pageList returns the lines of the list of the docs with the name name.
+func pageList(t *testing.T, name string) []string {
+	t.Helper()
+	list := testutil.PagePart(t, designPage, "**"+name+".**", "\n\n**")
+	return strings.Split(strings.ReplaceAll(list, "\n  ", " "), "\n- ")[1:]
+}
+
+// listedWays returns each text in backquotes of the list of the docs with the name name.
+func listedWays(t *testing.T, name string) []string {
+	t.Helper()
+	lines := pageList(t, name)
+	ways := make([]string, 0, len(lines))
+	for _, line := range lines {
+		_, after, named := strings.Cut(line, ": `")
+		if named {
+			line = "`" + after
+		}
+		ways = append(ways, quotedParts(line)...)
+	}
+	return ways
+}
+
+// listedCalls returns the calls of the list "Kinds of calls". A line has pairs of a rule
+// and C=<text>, a colon, and the calls of each pair.
 func listedCalls(t *testing.T) []listedCall {
 	t.Helper()
-	quoted := func(text string) []string {
-		parts := strings.Split(text, "`")
-		var spans []string
-		for i := 1; i < len(parts); i += 2 {
-			spans = append(spans, parts[i])
-		}
-		return spans
-	}
-	list := testutil.PagePart(t, designPage, "**Calls with a variable** (", "\n\n**")
-	lines := strings.Split(strings.ReplaceAll(list, "\n  ", " "), "\n- ")
 	var listed []listedCall
-	for _, line := range lines[1:] {
+	for _, line := range pageList(t, "Kinds of calls") {
 		before, after, _ := strings.Cut(line, ": ")
-		pairs, calls := quoted(before), quoted(after)
+		pairs, calls := quotedParts(before), quotedParts(after)
 		if len(pairs) == 0 || len(pairs)%2 != 0 || len(calls) == 0 {
 			t.Fatalf("the line %q of the docs has no rule, no text or no call", line)
 		}
@@ -76,67 +99,56 @@ func refusedWithAnyWord() []string {
 		"(cd $C && rm -r <name>)", "(cd $C && chmod -R 777 <name>)",
 		"GIT_DIR=$C/.git git init", "git --git-dir=$C/.git init",
 		"GIT_DIR=<repo>/$C git init", "git --git-dir=<repo>/$C init",
+		`trap "git config $C c" EXIT`, "flock l -c 'git config $C c'",
 	}
 }
 
-// passingCalls are calls that a rule refuses for the word in brackets, and passes when a
-// variable holds it: an option, or one of two words that a program joins to a path.
-func passingCalls() map[string][]string {
-	return map[string][]string{
-		ruleSecret: {
-			"grep [-r] x ~/.claude", "grep [-R] x ~/.claude", "grep [--recursive] x ~/.claude",
-			"grep [-d] recurse x ~/.claude", "grep [-f/proc/self/environ] x", "grep [--file=/proc/self/environ] x",
-			"find ~/.claude [-exec] cat {} +", "tar -cf a.tar [-C] ~/.claude .credentials.json",
-			"git diff [--no-index] docs ~/.claude/.credentials.json", "ps [e]", "ps [auxe]", "ps [-E]",
-		},
-		ruleRemoval: {
-			"tar -cf <tmp>/a.tar [--remove-files] <other>/d/f", "find <other>/d [-delete]",
-			"rsync -a [--delete] <tmp>/d/ <other>/d", "zip [-m] <tmp>/a.zip <other>/d/f",
-		},
-		ruleDestructive: {
-			"chmod [-R] 777 <repo>", "chown [-R] a <repo>", "find <repo> [-delete]",
-			"rsync -a [--delete] <tmp>/d/ <repo>",
-		},
-		ruleGitCfg: {"git config --get a.b [--unset]"},
-		ruleProtected: {
-			"git diff [--output=<repo>/.git/config] HEAD",
-			"cp [config] <repo>/.git/", "cp config [<repo>/.git]/", "cp x y [config] <repo>/.git",
-			"cp -t [<repo>/.git] config", "cp -r <tmp>/clone/.git/[hooks] <repo>/.git",
-			"mv <tmp>/[config] <repo>/.git", "mv -t [<repo>/.git] <tmp>/config",
-			"ln <tmp>/[config] <repo>/.git", "ln -st [<repo>/.git] <tmp>/config",
-			"install [config] <repo>/.git", "install -t [<repo>/.git] config",
-			"(cd <repo>/.git; cp [config] .)", "(cd <repo>/.claude && echo x >[settings.json])",
-		},
-		ruleGitShared:   {"git branch [-f] other HEAD~1"},
-		ruleEnvironment: {"declare [-x] >f"},
+// otherSetters are more ways to set C before a call of the list.
+func otherSetters() []string {
+	return []string{
+		"C=TEXT && USE", "C=TEXT\nUSE", "echo $(C=TEXT; USE)", "C=TEXT m=2; USE", "if true; then C=TEXT; fi; USE",
+		"C=TEXT; echo $C ${C} \"$C\"; USE",
 	}
 }
+
+// variableC is the variable of a way to set or to use it.
+var variableC = regexp.MustCompile(`\bC\b`)
 
 // variantsOf returns the call u with its word, or a part of it, in a variable. It joins
-// each name of a variable with each way to set it and each part of the word.
-func variantsOf(u listedCall) []string {
+// each of setters with each part of the word, and each of ways with each part. The calls
+// take turns with the names of the variable.
+func variantsOf(u listedCall, setters, ways []string) []string {
 	// A part ends behind the last folder, or in the middle of a word with none.
 	cut := strings.LastIndex(u.word, "/") + 1
-	if cut == 0 {
+	if cut == 0 || cut == len(u.word) {
 		cut = len(u.word) / 2
 	}
 	first, last := u.word[:cut], u.word[cut:]
-	parts := []struct{ text, word string }{
-		{u.word, "$C"}, {u.word, "${C}"}, {last, first + "$C"}, {last, first + "${C}"}, {first, "${C}" + last},
+	parts := []struct{ text, before, after string }{{u.word, "", ""}, {last, first, ""}, {first, "", last}}
+	if first == "" { // A word of one letter has no parts.
+		parts = parts[:1]
 	}
-	calls := make([]string, 0, 225)
-	for _, name := range []string{"n", "C", "name", "_a1", "Ab_9"} {
-		named := strings.NewReplacer("$C", "$"+name, "${C}", "${"+name+"}", "C=", name+"=")
-		for _, setter := range []string{
-			"C=TEXT; USE", "C=TEXT && USE", "C=TEXT\nUSE", "(C=TEXT; USE)", "echo $(C=TEXT; USE)", "C=TEXT m=2; USE",
-			"if true; then C=TEXT; fi; USE", "f() { USE; }; C=TEXT; f", "C=TEXT; echo $C ${C} \"$C\"; USE",
-		} {
-			for _, part := range parts {
-				use := strings.ReplaceAll(u.call, "$C", part.word)
-				call := strings.NewReplacer("USE", use, "TEXT", part.text).Replace(setter)
-				calls = append(calls, named.Replace(call))
+	names := strings.Fields("n C name _a1 Ab_9")
+	var calls []string
+	add := func(setter, way string) {
+		for _, part := range parts {
+			if way == "$C" && part.after != "" {
+				continue // The rest of the word is no part of the name.
 			}
+			name := names[len(calls)%len(names)]
+			named := variableC.ReplaceAllString(way, name)
+			half := (len(part.text) + 1) / 2
+			calls = append(calls, strings.NewReplacer(
+				"USE", strings.ReplaceAll(u.call, "$C", part.before+named+part.after),
+				"TEXT", part.text, "HEAD", part.text[:half], "TAIL", part.text[half:],
+			).Replace(variableC.ReplaceAllString(setter, name)))
 		}
+	}
+	for _, setter := range setters {
+		add(setter, "${C}")
+	}
+	for _, way := range ways {
+		add("C=TEXT; USE", way)
 	}
 	return calls
 }
@@ -148,45 +160,48 @@ type nameCondition struct {
 	refused, passes []string
 }
 
-// nameConditions returns the conditions of set_texts, expanded, patterns, split_words
+// nameConditions returns the conditions of set_texts, expanded, patterns, split_words, value_of
 // and changed_names in guard.py. Each form that passes is outside the list, or changes nothing.
 func nameConditions() []nameCondition {
 	return []nameCondition{
-		// set_texts: only an assignment sets a known value.
-		{passes: []string{
+		// sources: each way to set a variable but the ones of the list "Values that the guard
+		// does not know".
+		{refused: []string{
 			"export n=NAME; export $n=x", "readonly n=NAME; export $n=x", "declare n=NAME; export $n=x",
-			"for n in NAME; do export $n=x; done", "read n <<< NAME; export $n=x", "printf -v n NAME; export $n=x",
-			"n+=NAME; export $n=x", "n[0]=NAME; export $n=x",
+			"for n in NAME; do export $n=x; done", "n+=NAME; export $n=x",
+		}, passes: []string{
+			"read n <<< NAME; export $n=x", "printf -v n NAME; export $n=x", "n[0]=NAME; export $n=x",
 		}},
-		// set_texts: the call has the name one time. The letter of an option does not count.
+		// variable_values: the call can have the name more than one time.
 		{refused: []string{
 			"n=NAME; echo -n x; export $n=x", "n=NAME; echo {n,x}; export $n=x", "n=NAME; echo nn $nn; export $n=x",
 			`n=NAME; echo \$n '$n'; export $n=x`, "n=NAME; echo ${n}>f; export $n=x", "n=NAME; echo {n}; export $n=x",
-		}, passes: []string{
 			"n=A; n=NAME; export $n=x", "n=NAME; n=A; export $n=x", "n=NAME; echo n; export $n=x",
 			"n=NAME; ls n.txt; export $n=x", "n=NAME; export n; export $n=x", `n=NAME; echo "n: $n"; export $n=x`,
 			`n=NAME; printf 'x\n'; export $n=x`, "n=NAME; echo a-n; export $n=x", "n=NAME; echo ${#n}; export $n=x",
 			"n=NAME; echo ${!n}; export $n=x", "n=NAME; echo $((n)); export $n=x", "n=NAME; exec {n}>f; export $n=x",
-			"n=NAME; echo x # n\nexport $n=x", "n=NAME-n; export $n=x", "n=NAME; unset {$,x}n",
-		}},
-		// set_texts: the value is one text with no glob character, also a quoted one.
-		{refused: []string{"n=NAME-]; export $n=x", "n='NAME'; export $n=x"}, passes: []string{
-			"n=NAME-{a,b}; export $n=x", "n=NAME-*; export $n=x", "n=NAME-?; export $n=x", "n=NAME-[; export $n=x",
+			"n=NAME; echo x # n\nexport $n=x", "n=NAME-n; export $n=x",
+		}, passes: []string{"n=NAME; unset {$,x}n"}},
+		// give: the value is a text with no glob character, also a quoted one. bash expands no
+		// brace in it.
+		{refused: []string{
+			"n=NAME-]; export $n=x", "n='NAME'; export $n=x", "n=NAME-{a,b}; export $n=x",
+		}, passes: []string{
+			"n=NAME-*; export $n=x", "n=NAME-?; export $n=x", "n=NAME-[; export $n=x",
 			"n='NAME-*'; export $n=x", "n='NAME-?'; export $n=x", "n='NAME-['; export $n=x",
 		}},
-		// expanded: an empty value and a value that a program gives are not known.
-		{refused: []string{"m=NAME; n=$m; export $n=x"}, passes: []string{
-			"f() { n=$m; export $n=x; }; m=NAME; f",
-			"n=; export ${n}NAME=x", "n=''; export ${n}NAME=x", "n=$(echo NAME); export $n=x",
-			"n=`echo NAME`; export $n=x",
-			"n=$1NAME; export $n=x",
+		// value_of: an empty value is known, and a value that a program gives is not.
+		{refused: []string{
+			"m=NAME; n=$m; export $n=x", "f() { n=$m; export $n=x; }; m=NAME; f",
+			"n=; export ${n}NAME=x", "n=''; export ${n}NAME=x",
+		}, passes: []string{
+			"n=$(echo NAME); export $n=x", "n=`echo NAME`; export $n=x", "n=$1NAME; export $n=x",
 		}},
-		// expanded: the guard takes these variables from its own environment.
-		{passes: []string{"HOME=NAME; export $HOME=x", userEnv + "=NAME; export $" + userEnv + "=x"}},
-		// expanded: only $n and ${n} give the value.
-		{passes: []string{
-			"n=NAME; export ${n:-x}=y", "n=NAME; export ${n%z}=y", "n=NAME; export ${n:0}=y", "n=NAME; export ${n:?}=y",
-			"n=NAME; export ${n[0]}=y", "Da=NAME; unset $D{a,b}",
+		// check_call: these variables have the value of the call and the one from the environment of the guard.
+		{refused: []string{"HOME=NAME; export $HOME=x", userEnv + "=NAME; export $" + userEnv + "=x"}},
+		// expansions: an expansion with a text gives the value, and a changed value is not known.
+		{refused: []string{"n=NAME; export ${n:-x}=y", "n=NAME; export ${n:?}=y"}, passes: []string{
+			"n=NAME; export ${n%z}=y", "n=NAME; export ${n:0}=y", "n=NAME; export ${n[0]}=y", "Da=NAME; unset $D{a,b}",
 		}},
 		// patterns: a default text, and a brace with commas. A brace that counts is any text.
 		{refused: []string{
@@ -207,8 +222,17 @@ func nameConditions() []nameCondition {
 	}
 }
 
-// notRule before a rule wants each decision but the rule.
-const notRule = "not "
+// sameTexts reports whether a and b have the same texts, in any order.
+func sameTexts(a, b []string) bool {
+	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
+}
+
+// notRule before a rule wants each decision but the rule. withValues before a rule wants the
+// rule, or the rule that refuses the call as it is written.
+const (
+	notRule    = "not "
+	withValues = "with values "
+)
 
 // wantedCalls holds calls for the guard, each with its decision.
 type wantedCalls struct{ commands, wants []string }
@@ -220,15 +244,19 @@ func (w *wantedCalls) add(want string, calls ...string) {
 }
 
 // addListed adds the call u as text, with a word that its rule does not refuse, and with
-// the word in a variable.
-func (w *wantedCalls) addListed(u listedCall) {
+// the word in a variable: with each of setters and of ways.
+func (w *wantedCalls) addListed(u listedCall, setters, ways []string) {
 	plain := notRule + u.rule
 	if slices.Contains(refusedWithAnyWord(), u.call) {
 		plain = u.rule
 	}
 	w.add(u.rule, strings.ReplaceAll(u.call, "$C", u.word))
 	w.add(plain, strings.ReplaceAll(u.call, "$C", "<tmp>/new"))
-	w.add(u.rule, variantsOf(u)...)
+	variants := variantsOf(u, setters, ways)
+	if u.rule == ruleTaskRead { // The rule reads no command whose output the call takes.
+		variants = slices.DeleteFunc(variants, func(call string) bool { return strings.HasPrefix(call, "echo $(") })
+	}
+	w.add(withValues+u.rule, variants...)
 }
 
 // addName adds the calls of nameConditions for the variable v.
@@ -249,19 +277,6 @@ func (w *wantedCalls) addName(v changedName) {
 	}
 }
 
-// addPassing adds the calls of passingCalls, as they are and with the word in a
-// variable.
-func (w *wantedCalls) addPassing() {
-	for rule, calls := range passingCalls() {
-		for _, call := range calls {
-			start, rest, _ := strings.Cut(call, "[")
-			word, end, _ := strings.Cut(rest, "]")
-			w.add(rule, start+word+end)
-			w.add(pass, "o="+word+"; "+start+"$o"+end, "o="+word+"; "+start+"${o}"+end)
-		}
-	}
-}
-
 // variableLayout makes the folders that the calls of the test on variables name, below
 // top, and returns what fills their marks.
 func variableLayout(t *testing.T, top string) *strings.Replacer {
@@ -274,51 +289,64 @@ func variableLayout(t *testing.T, top string) *strings.Replacer {
 	}
 	return strings.NewReplacer("<home>", home, "<repo>", proj, "<name>", filepath.Base(proj),
 		"<tmp>", filepath.Join(top, "tmp"), "<own>", filepath.Join(top, "work", treeOwn),
-		"<other>", filepath.Join(top, "work", treeOther))
+		"<other>", filepath.Join(top, "work", treeOther), "<task>", filepath.Join(top, "work", taskOwn))
 }
 
 // TestGuardVariableNames checks that the guard refuses each call of the list "Calls with a
-// variable" of the docs, in each way to write it, that it passes some calls that are not on
-// the list, and that each condition of the guard on a name decides its calls.
+// variable" of the docs, in each way of the docs to write it, that these ways are the ones of
+// TestGuardVariablePairs, and that each condition of the guard on a name decides its calls.
 func TestGuardVariableNames(t *testing.T) {
 	t.Parallel()
 	top := filepath.Join(t.TempDir(), "top")
 	marks := variableLayout(t, top)
 	var calls wantedCalls
 	listed := listedCalls(t)
-	if len(listed) != 113 {
-		t.Errorf("the docs list %d calls, want 113", len(listed))
+	if len(listed) != 167 {
+		t.Errorf("the docs list %d calls, want 167", len(listed))
+	}
+	setters, ways := listedWays(t, "Ways to set `C`"), listedWays(t, "Ways to use `C`")
+	if !sameTexts(setters, variableForms()) || !sameTexts(ways, variableWays()) {
+		t.Errorf("the docs have the ways %q and %q, want %q and %q", setters, ways, variableForms(), variableWays())
 	}
 	for _, u := range listed {
 		u.word = marks.Replace(u.word) // addListed cuts the word.
-		calls.addListed(u)
+		calls.addListed(u, append(otherSetters(), setters...), ways)
 	}
 	for _, v := range changedNames() {
 		calls.addName(v)
 	}
-	calls.addPassing()
 	calls.add(ruleProtected, `tee "$D/.git/config"`)
 	// check_hc: the start HC_ of a name is enough.
 	calls.add(ruleHC, "export HC_$n=x", "export HC_$(echo a)=x", "unset HC_{A..B}")
 	g := layoutGuard(t, top, memberDev)
 	decisions := map[string]int{}
-	check := func(commands, wants []string, env ...string) {
+	var first wantedCalls
+	check := func(g guardHook, commands, wants []string, env ...string) {
 		for i, got := range commandDecisions(t, g, marks.Replace("<own>"), marks.Replace, commands, env...) {
 			decisions[got]++
-			if other, not := strings.CutPrefix(wants[i], notRule); (got == other) == not {
+			other, not := strings.CutPrefix(wants[i], notRule)
+			rule, values := strings.CutPrefix(other, withValues)
+			if values && got != rule && got != pass {
+				first.add(got, commands[i])
+				continue
+			}
+			if (got == rule) == not {
 				t.Errorf("%s: decision = %q, want %q", commands[i], got, wants[i])
 			}
 		}
 	}
-	check(calls.commands, calls.wants, "HOME="+marks.Replace("<home>"))
+	check(g, calls.commands, calls.wants, "HOME="+marks.Replace("<home>"))
+	// A call that another rule refuses as it is written keeps that rule.
+	check(withNoValues(t, g), first.commands, first.wants, "HOME="+marks.Replace("<home>"))
 	// expanded: the guard reads its own environment for these two.
-	check([]string{"export $HOME=x", "export $" + userEnv + "=x"}, []string{ruleHC, ruleClaude},
+	check(g, []string{"export $HOME=x", "export $" + userEnv + "=x"}, []string{ruleHC, ruleClaude},
 		"HOME=HC_SESSION", userEnv+"="+configEnv)
 	want := map[string]int{
-		ruleSecret: 6567, ruleRemoval: 3620, ruleDestructive: 2266, ruleGitCfg: 2491, ruleProtected: 5665,
-		ruleHC: 2576, ruleClaude: 2573, ruleGitShared: 1, ruleEnvironment: 1, pass: 272,
-		// The harmless word of a listed call can meet another rule.
-		ruleCd: 2, ruleGitForm: 6,
+		ruleSecret: 5677, ruleRemoval: 3295, ruleDestructive: 2019, ruleGitCfg: 1686, ruleProtected: 6249,
+		ruleHC: 1701, ruleClaude: 1698, ruleGitForce: 124, ruleGitShared: 184, ruleEnvironment: 288, ruleNoInput: 144,
+		ruleSed: 144, ruleShell: 288, ruleTaskRead: 423, pass: 195,
+		// The harmless word of a listed call can meet another rule, and a call as it is written too.
+		ruleCd: 338, ruleGitForm: 846,
 	}
 	if !maps.Equal(decisions, want) {
 		t.Errorf("decisions = %v, want %v", decisions, want)

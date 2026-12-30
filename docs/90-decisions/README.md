@@ -42,7 +42,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0041 | Three built-in plugins are on for each member | [ADR 0041](0041-built-in-plugins-that-stay-on.md) | Accepted |
 | 0042 | Short improve steps and planned lessons | [ADR 0042](0042-short-improve-steps.md) | Accepted; amended by [ADR 0045](0045-governance-of-lessons-and-backlog.md), [ADR 0046](0046-rules-of-a-task.md) |
 | 0043 | A name finds a file only by its exact name | [ADR 0043](0043-exact-file-names.md) | Accepted; amended by [ADR 0051](0051-recorded-design-reasons.md) |
-| 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0053](0053-start-and-stop.md), [ADR 0055](0055-own-places-and-shared-git-state.md), [ADR 0060](0060-no-claude-in-a-member.md) |
+| 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0053](0053-start-and-stop.md), [ADR 0055](0055-own-places-and-shared-git-state.md), [ADR 0060](0060-no-claude-in-a-member.md), [ADR 0061](0061-values-of-variables-in-the-guard.md) |
 | 0045 | Governance of lessons and backlog | [ADR 0045](0045-governance-of-lessons-and-backlog.md) | Accepted; amended by [ADR 0046](0046-rules-of-a-task.md) |
 | 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0047 | The subfolders of a task folder | [ADR 0047](0047-subfolders-of-a-task-folder.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0051](0051-recorded-design-reasons.md), [ADR 0052](0052-task-cleanup-command.md) |
@@ -59,4 +59,5 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0058 | Stricter project files | [ADR 0058](0058-stricter-project-files.md) | Accepted |
 | 0059 | CI always runs the tests | [ADR 0059](0059-ci-always-runs-the-tests.md) | Accepted |
 | 0060 | No member runs claude, and start checks the config of a session | [ADR 0060](0060-no-claude-in-a-member.md) | Accepted |
+| 0061 | The guard also judges a call with the values of its variables | [ADR 0061](0061-values-of-variables-in-the-guard.md) | Accepted |
 | 0062 | A service makes the model call of the loop guard | [ADR 0062](0062-a-login-for-the-judge.md) | Accepted |

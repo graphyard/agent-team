@@ -817,7 +817,8 @@ func TestGuardRemovalOfBuiltPath(t *testing.T) {
 // TestGuardEmptyValueNamesTheFolder runs each program of the table on the path
 // "<worktree>/$f" with an empty $f. A program that takes the worktree away, or
 // what is in it, is refused. The four that take away no folder with entries
-// pass, because then only the start is their path.
+// pass when a program gives the value, because then only the start is their path. A value of
+// a loop is known, so the call is refused as with the path of the worktree as text.
 func TestGuardEmptyValueNamesTheFolder(t *testing.T) {
 	t.Parallel()
 	needGNU(t)
@@ -833,8 +834,9 @@ func TestGuardEmptyValueNamesTheFolder(t *testing.T) {
 		runs = append(runs,
 			removalRun{"f=$(true); " + call, place}, removalRun{`for f in ""; do ` + call + "; done", place})
 	}
-	checkRemovals(t, removalCount{runs: 22, lost: 14, refused: 16}, runs, func(form string) bool {
-		return strings.Contains(form, "shred") // The rule destructive refuses each built path of it.
+	checkRemovals(t, removalCount{runs: 22, lost: 14, refused: 19}, runs, func(form string) bool {
+		// The rule destructive refuses each built path of shred, and the value of a loop is known.
+		return strings.Contains(form, "shred") || strings.HasPrefix(form, "for f in")
 	})
 }
 
@@ -850,7 +852,7 @@ func TestGuardRemovalNotCovered(t *testing.T) {
 	for i, form := range forms {
 		runs[i] = removalRun{form, place}
 	}
-	compared := testutil.CountCases(t, 15)
+	compared := testutil.CountCases(t, 13)
 	decisions := placeDecisions(t, runs, "proj/cwd")
 	for i, found := range effects(t, runs, "proj/cwd") {
 		compared()

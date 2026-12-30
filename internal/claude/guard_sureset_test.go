@@ -364,7 +364,7 @@ func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
 			}
 		}
 	}
-	checkSet(t, setCount{calls: 24737, lost: 22557, passes: 84, needless: 1105}, commands, forms)
+	checkSet(t, setCount{calls: 24737, lost: 22557, passes: 78, needless: 1111}, commands, forms)
 }
 
 // TestGuardKeepsSureVariable puts calls that change no variable of the delete

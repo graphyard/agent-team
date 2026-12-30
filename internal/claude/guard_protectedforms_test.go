@@ -59,6 +59,20 @@ func protectedWrites() []string {
 	}
 }
 
+// variableWrites returns calls that write {p} through the variable v: the whole path, its
+// folder, and its name behind a cd.
+func variableWrites() []string {
+	return []string{
+		`v={p}; echo x >"$v"`, `v={p}; echo v; echo x | tee "${v:?}"`, `v={p}; cp {src}/f $v`,
+		`v={d}; cp {src}/{n} "$v"/`, `v={n}; (cd {d} && echo x >"$v")`, `: ${v:={p}}; echo x >"$v"`,
+	}
+}
+
+// textWrites returns calls that write {p} through the variable v of a quoted text.
+func textWrites() []string {
+	return []string{`v={p}; trap 'echo x >"${v:?}"; true' EXIT`, `v={p}; trap "echo x >$v; true" EXIT`}
+}
+
 // protectedReads returns calls that name the path {p} and do not write it.
 func protectedReads() []string {
 	return []string{"head -1 {p}", "cp {p} {src}/out", "cat < {p} > {src}/out", "truncate -s 0 -r {p} {src}/out"}
@@ -194,9 +208,22 @@ func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 		}
 		return found
 	}
-	writes := append(places(protectedWrites(), protectedFiles()), cdWrites()...)
+	inPlace := func(calls []string, files [][2]string) []string {
+		found := make([]string, 0, len(calls)*len(files))
+		for _, w := range calls {
+			for _, file := range files {
+				// The first place has no cd.
+				found = append(found, writePlaces(w, file[0], file[1])[0])
+			}
+		}
+		return found
+	}
+	// Rule B reads a quoted text for the config and the hooks of git, the last two files.
+	gitFiles := protectedFiles()[len(protectedFiles())-2:]
+	writes := slices.Concat(places(protectedWrites(), protectedFiles()), cdWrites(),
+		inPlace(variableWrites(), protectedFiles()), inPlace(textWrites(), gitFiles))
 	forms := slices.Concat(writes, places(protectedReads(), protectedFiles()), places(protectedWrites(), openFiles()),
-		cdNoWrites(), cdLimits())
+		inPlace(append(variableWrites(), textWrites()...), openFiles()), cdNoWrites(), cdLimits())
 	f := newGuardFixture(t)
 	config := t.TempDir()
 	p := protectedTree{
@@ -207,10 +234,10 @@ func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 	decisions := commandDecisions(t, newGuardHook(t, f, memberSolo), f.worktree, p.expand, forms, p.env()...)
 	effects := writesProtected(t, forms)
 
-	if want := 1538; len(writes) != want {
+	if want := 1620; len(writes) != want {
 		t.Errorf("%d forms write, want %d", len(writes), want)
 	}
-	compared := testutil.CountCases(t, 2268)
+	compared := testutil.CountCases(t, 2374)
 	for i, form := range forms {
 		compared()
 		refused, want := i < len(writes), pass

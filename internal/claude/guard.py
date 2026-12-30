@@ -44,7 +44,8 @@ WORD_END = " \t\n;&|()<>"
 OPENERS = {"{": "}", "if": "fi", "while": "done", "until": "done", "for": "done", "select": "done"}
 CLOSERS = ("}", "fi", "done", "esac")
 SKIPPED = ("then", "elif", "else", "do", "!", "time", "coproc")
-ASSIGNMENT_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=")
+# The start of a word that gives a variable a value: its name, an index and the + of +=.
+ASSIGNMENT_WORD = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(\[[^\]]*\])?(\+?)=")
 FD = re.compile(r"(\d+|\{[A-Za-z_][A-Za-z0-9_]*\})(?=[<>])")
 PARAMETER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-]")
 ESCAPE = re.compile(r"\\(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8}|c.|[0-7]{1,3}|.)", re.S)
@@ -76,7 +77,10 @@ class Word:
     the places in parts of each expansion outside quotes: bash splits its value at
     a blank (see split_words). known is true when the call surely gives each
     expansion its value (see mark_known). whole is the word as written, when
-    split_words made this one of it. raw is the text of the call for the word, or None.
+    split_words or give made this one of it. raw is the text of the call for the word, or None.
+    open is true when the guard does not have the whole text of the word: a word of a given
+    reading is built, and open only when a part of it is not known. choice holds the values
+    of the variables in a given reading (see give).
     """
 
     def __init__(self, value, bare, expanded, quoted, parts, texts, splits=(), raw=None):
@@ -85,6 +89,7 @@ class Word:
         glob = "*" in bare or "?" in bare or "]" in bare[bare.find("[") + 1:] and "[" in bare
         self.known, self.whole = not expanded, self
         self.built = expanded or glob or "{" in bare and first_brace([(char, char != "\0") for char in bare]) is not None
+        self.open, self.choice = self.built, {}
 
     def keyword(self):
         return self.value if not self.quoted else None
@@ -109,11 +114,15 @@ class Command:
     hold it. sure is false when bash can skip it, or runs it in another shell,
     although it runs its list. globs is true when the text of its call names a
     setting of globs, or can change a variable that it does not name (see set_texts).
+    written holds the words before set_texts splits them. loop is the variable of a for or
+    select loop whose list the words hold. sets holds each ${x:=text} and ${x=text} that the
+    parser read since the command before, as the name and the text.
     """
 
-    def __init__(self, scope):
+    def __init__(self, scope, words=()):
         self.scope, self.fed, self.background, self.hidden, self.filed = scope, False, False, False, False
-        self.words, self.redirects, self.assigned, self.readers = [], [], [], []
+        self.words = self.written = list(words)
+        self.redirects, self.assigned, self.readers, self.loop, self.sets = [], [], [], "", []
         self.lent = self.strays = False
         self.lists, self.sure = (), True
         self.globs = False
@@ -147,12 +156,14 @@ class Parser:
     without it: a substitution in backquotes, and a text in single quotes, which can be
     the script of a trap.
 
-    no_comments is true in a substitution that starts with ((, where bash reads none."""
+    no_comments is true in a substitution that starts with ((, where bash reads none.
+    loop and sets are for the next command (see Command)."""
 
     def __init__(self, text, commands, scopes, texts):
         self.text, self.pos, self.commands, self.scopes, self.texts = text, 0, commands, scopes, texts
         self.lists, self.unsure, self.no_comments = (), False, False
         self.joined, self.clean, self.others = [], 0, []
+        self.loop, self.sets = "", []
 
     def inner(self, scope):
         return scope + (next(self.scopes),)
@@ -390,8 +401,13 @@ class Parser:
             for held in self.commands[first:]:
                 held.filed = held.filed or command.filed
                 held.lent = held.lent or command.lent
-            self.commands.append(command)
+            self.keep(command)
         return None
+
+    def keep(self, command):
+        """Add command to the commands of the text."""
+        command.sets, self.sets = self.sets, []
+        self.commands.append(command)
 
     def redirect(self, command):
         """Read one redirection into command. Return False when none is here."""
@@ -440,6 +456,8 @@ class Parser:
         command.lists = self.lists
         if first:
             self.add(command, first)
+            # A loop can have no list. Then the next command is one of its body.
+            command.loop, self.loop = self.loop if first.keyword() == "in" else "", ""
         while True:
             self.skip()
             if self.redirect(command):
@@ -452,7 +470,7 @@ class Parser:
         if command.words or command.redirects or command.assigned:
             for inner in self.commands[start:]:
                 inner.readers.append(command)
-            self.commands.append(command)
+            self.keep(command)
         return False
 
     def check_index(self, word):
@@ -631,6 +649,7 @@ class Parser:
         if self.splits(start, self.pos + 1):
             self.unsure = True
         self.pos += 1
+        self.sets += [(name, text) for name, operator, text in whole_expansion(self.text[start - 2:self.pos]) if operator in ("=", ":=")]
 
     def backquote(self, scope, escaped=r"\\([`\\$\n])"):
         match = re.compile(r"`((?:\\.|[^\\`])*)`", re.S).match(self.text, self.pos)
@@ -642,6 +661,7 @@ class Parser:
         parser = Parser(text, self.commands, self.scopes, self.texts)
         self.substitution((None,), scope, parser)
         self.others += [parser.text] * (CONTINUED in match.group(1)) + parser.others
+        self.sets += parser.sets
 
     def array(self, scope):
         while True:
@@ -657,11 +677,11 @@ class Parser:
 
     def loop_head(self, scope):
         """Read the variable of a for or select loop. The list after in is read
-        as the arguments of a command called in, which no rule looks at. The
-        head of an arithmetic for is read as an arithmetic command."""
+        as the arguments of a command called in. The head of an arithmetic for
+        is read as an arithmetic command."""
         self.skip()
         if not self.at("(("):
-            self.word(scope)
+            self.loop = self.word(scope).value
 
     def pattern(self, scope, regex):
         """Read the word behind =~ or == in [[ ]]. Text in its parentheses is text, also a # or a blank."""
@@ -758,6 +778,8 @@ def parse(text, texts=None, scope=()):
     commands = []
     parser = Parser(text, commands, itertools.count(1), dict(texts or {}))
     parser.read_list((None,), scope)
+    for command in commands[-1:]:
+        command.sets += parser.sets
     set_texts(commands, "\n".join([parser.text] + parser.others), parser.unsure)
     return commands
 
@@ -985,7 +1007,7 @@ def writes_file(op, target):
 
 def check_write(words, folders):
     """Refuse a redirection or tee into words that writes a protected file from one of folders."""
-    if any(protected(absolute(word, folder)) for word in words if not word.built for folder in folders):
+    if any(protected(absolute(word, folder)) for word in words if not word.open for folder in folders):
         refuse_protected()
 
 
@@ -1019,12 +1041,12 @@ def copies(name, args):
 def check_file_writer(name, args, folders):
     """Refuse a cp, mv, ln, install or truncate that writes a protected file from
     one of folders: its destination, a file that it makes in a destination folder,
-    or a file of truncate. A path that a variable builds is not checked."""
+    or a file of truncate."""
     for into, _, destinations, sources in copies(name, args):
-        for word, cwd in itertools.product([w for w in destinations if not w.built], folders):
+        for word, cwd in itertools.product([w for w in destinations if not w.open], folders):
             path = absolute(word, cwd)
             folder = into or word.value.endswith("/") or os.path.isdir(path)
-            made = [os.path.join(path, os.path.basename(s.value.rstrip("/"))) for s in sources if folder and not s.built]
+            made = [os.path.join(path, os.path.basename(s.value.rstrip("/"))) for s in sources if folder and not s.open]
             if any(protected(p) for p in [path] + made):
                 refuse_protected()
 
@@ -1089,13 +1111,12 @@ def expanded(text, texts):
     return (os.environ.get(name) if name in KNOWN else texts.get(name)) or UNKNOWN
 
 
-def default_parts(text, texts):
-    """Return the parts of the text that an expansion such as ${x:-text} gives, or
-    None when it gives none that the guard can read."""
-    match = DEFAULT.fullmatch(text)
-    if not match:
-        return None
-    reader, parts = Parser(match[1], [], itertools.count(1), texts), []
+# One text stands in many readings of a call.
+@functools.lru_cache(maxsize=None)
+def read_parts(text):
+    """Return the parts of the text behind the operator of an expansion, and the places in
+    them of each expansion outside quotes, as in a Word, or None when the guard cannot read it."""
+    reader, parts, splits = Parser(text, [], itertools.count(1), {}), [], []
     try:
         while char := reader.next():
             if char in WORD_END:
@@ -1103,10 +1124,20 @@ def default_parts(text, texts):
                 parts.append((char, char))
                 reader.pos += 1
             else:
-                parts += reader.word(()).parts
+                word = reader.word(())
+                splits += [len(parts) + at for at in word.splits]
+                parts += word.parts
     except Refusal:
         return None
-    return parts
+    return parts, splits
+
+
+def default_parts(text):
+    """Return the parts of the text that an expansion such as ${x:-text} gives, or
+    None when it gives none that the guard can read."""
+    match = DEFAULT.fullmatch(text)
+    read = match and read_parts(match[1])
+    return read[0] if read else None
 
 
 def characters(parts, texts, defaults):
@@ -1114,7 +1145,7 @@ def characters(parts, texts, defaults):
     unquoted. With defaults, an expansion gives its default_parts."""
     chars = []
     for text, kind in parts:
-        default = default_parts(text, texts) if defaults and kind == UNKNOWN else None
+        default = default_parts(text) if defaults and kind == UNKNOWN else None
         if default is not None:
             chars += characters(default, texts, True)
             continue
@@ -1355,9 +1386,9 @@ def mark_known(commands, found_at):
 
 
 def split_words(word):
-    """Return the words that bash makes of word: it splits the known value of a
-    variable outside quotes at each blank. Each one stays built, because a variable
-    gave it."""
+    """Return the words that bash makes of word with its texts: it splits the known value of
+    a variable outside quotes at each blank. Each one stays built, because a variable gave it.
+    In a given reading, give splits the words that get a value, and this one the others."""
     values = {at: expanded(word.parts[at][0], word.texts) for at in word.splits}
     if not any(re.search(r"\s", value) for value in values.values()):
         return [word]
@@ -1731,14 +1762,22 @@ def plain_word(text):
     return Word(text, text, False, False, [(char, char) for char in text], {})
 
 
+def holds_text(word):
+    """Report whether word can be a text that a program runs: it has a blank."""
+    return bool(re.search(r"\s", word.value))
+
+
 def text_commands(word):
     """Return the commands in the text of a quoted word, as lists of words. The
     split is coarse: each operator and each blank separates, also in quotes, and
     an empty word is a dash. A text with a continued line is read joined, and then
-    also as it is written."""
-    if not re.search(r"\s", word.value):
+    also as it is written. In a given reading, the text has the values of the variables."""
+    if not holds_text(word):
         return []
     text = joined_lines(word.value) + ("\n" + word.value) * (CONTINUED in word.value)
+    if word.choice:
+        Work.done += TEXT_STEPS * len(text) // STEP_SIZE
+        text = give_text(text, word.choice)
     text = VARIABLE.sub(lambda m: expanded(m[0], {}) if m[2] in KNOWN else m[0], text)
     text = re.sub(r"['\"]", "", re.sub(r"(?<!\S)(''|\"\")(?!\S)", "-", text))
     parts = [re.findall(r"[^\s<>]+", part) for part in re.split(r"[;&|()`{}\n]+", text)]
@@ -1810,7 +1849,7 @@ def check_git_commands(words, args, folder, dirs, behind_git=False):
 
 def check_folder_copy(name, args, folder):
     """Refuse a cp or rsync of a folder with a .git, or of a .git, over or into a
-    repository that exists. A path that a variable builds is not checked."""
+    repository that exists. A path that the guard does not know is not checked."""
     def known(words):
         return {f for path in paths_in(folder, words) if UNKNOWN not in path for f in files(path)}
 
@@ -2162,7 +2201,9 @@ def option_word(word, at):
     for text, kind in word.parts:
         parts.append((text[left:], kind))
         left = max(0, left - len(text))
-    return Word(word.value[at:], word.bare[at:], word.built, word.quoted, parts, word.texts, word.splits)
+    part = Word(word.value[at:], word.bare[at:], word.built, word.quoted, parts, word.texts, word.splits)
+    part.open, part.choice = word.open, word.choice
+    return part
 
 
 def read_options(words, letters, names, taking, flags=("", ())):
@@ -2179,6 +2220,7 @@ def read_options(words, letters, names, taking, flags=("", ())):
     that no table lists takes the rest of the cluster or the next word. No other
     option that no table lists takes a word. Such an option does not take the
     last word."""
+    Work.done += 1
     flag_letters, flag_names = flags
     short, long, other, values, places = set(), [], [], [], []
     i = 0
@@ -2285,7 +2327,7 @@ def check_shell(args, cwd):
 
 def check_script_file(script, cwd):
     """Refuse a script file that is the standard input or a process
-    substitution. A path that a variable builds is not checked."""
+    substitution. A path that the guard does not know is not checked."""
     if script.built and script.value.startswith("<(") or INPUT_FILE.fullmatch(os.path.normpath(absolute(script, cwd))):
         raise shell_refusal()
 
@@ -2752,11 +2794,335 @@ def check_cat(command, args):
     return files
 
 
-class Call:
-    """One Bash or Monitor call, and what its rules read."""
+# The values of the variables of a call. The guard judges a call as it is written, and then one
+# more time for each choice of the values that its variables can have (docs/20-config-generator.md,
+# "Calls with a variable").
 
-    def __init__(self, commands, cwd, record):
+# A variable that has no value, for the operator of an expansion such as ${x:-text}.
+UNSET = object()
+# The most values of all variables of a call, and the most given readings of it.
+MAX_VALUES = 1000
+# The most steps of the given readings of a call: one for each command, for each reading of the options of a
+# program and for each STEP_SIZE characters. A quoted text that a program runs counts TEXT_STEPS times, because the
+# guard reads it again.
+MAX_WORK = 11000
+STEP_SIZE = 50
+TEXT_STEPS = 3
+# The start of an expansion of a variable: $x, ${x} or ${x with an operator behind it. An argument of the shell and $! can
+# have no value, so they count with an operator: the text behind it is in the call.
+EXPANSION = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*|(?:\d+|[@*!])(?=:?[-=+?]))(?:\}|(:?[-=+?])))", re.A)
+# What the look for the } of an expansion reads as one: an escape, a quoted text, the start of another one, and a }.
+INSIDE = re.compile(r"\\.|'[^']*'|\"(?:\\.|[^\"\\])*\"|\$\{|\}", re.S)
+
+
+class Work:
+    """done is the number of steps that the given readings of the call took."""
+
+    done = 0
+
+
+def too_many_values():
+    return unreadable("its variables can have too many values")
+
+
+def spend(steps):
+    """Count steps, and refuse the call past the limit."""
+    Work.done += steps
+    if Work.done > MAX_WORK:
+        raise too_many_values()
+
+
+# One text stands in many readings of a call.
+@functools.lru_cache(maxsize=None)
+def expansions(text):
+    """Return each expansion of a variable in text: its start, its end, the name, the operator and the text behind
+    it. It is the one reader of an expansion for a given reading. A changed value, such as ${x%y}, is none."""
+    found, at = [], 0
+    while match := EXPANSION.search(text, at):
+        at, name, operator = match.end(), match[1] or match[2], match[3] or ""
+        depth, end = 1 if operator else 0, at
+        while depth:
+            token = INSIDE.search(text, end)
+            if not token:
+                break
+            end = token.end()
+            depth += {"${": 1, "}": -1}.get(token[0], 0)
+        else:
+            found.append((match.start(), end, name, operator, text[at:end - 1]))
+            at = end
+    return found
+
+
+def whole_expansion(text):
+    """Return the name, the operator and the text behind it of the expansion that text is, as a list of one, or an
+    empty list."""
+    text = text.replace(CONTINUED, "")
+    return [found[2:] for found in expansions(text)[:1] if found[:2] == (0, len(text))]
+
+
+def behind_parts(text):
+    """Return the read_parts of text. A text that the guard cannot read is one part that is not known."""
+    return read_parts(text) or ([(text, UNKNOWN)], [0])
+
+
+def at_home(parts, at):
+    """Report whether bash reads the part of parts at the place at as the home folder: a ~ with no quotes at the
+    start of a word or of a value, also of one that a brace makes."""
+    before = [kind for text, kind in parts[:at] if text or kind == "\0"][-1:]
+    after = "".join(text for text, _ in parts[at + 1:at + 2])[:1]
+    return parts[at] == ("~", "~") and before in ([], ["{"], [","], ["="]) and after in ("", "/", "}", ",")
+
+
+def used_names(parts, texts, home):
+    """Return each variable that parts use, with whether an operator asks if it has a value. With texts, it reads a
+    quoted text too: a program can run it. With home, a ~ uses HOME."""
+    found = set()
+    for at, (text, kind) in enumerate(parts):
+        if kind == UNKNOWN or texts and kind == "\0":
+            for name, operator, behind in whole_expansion(text) if kind == UNKNOWN else [e[2:] for e in expansions(text)]:
+                found.add((name, operator not in ("", "?", ":?")))
+                if behind and operator[-1] != "?":
+                    found |= used_names(behind_parts(behind)[0], False, True)
+        elif home and at_home(parts, at):
+            found.add(("HOME", False))
+    return found
+
+
+def choices(used, values):
+    """Yield each choice of a value for the variables of used, as used_names gives them. values has the values of each
+    variable, and None for one that is not known. A variable with no value in the choice stays as it is written."""
+    options = {}
+    for name in sorted({name for name, _ in used}):
+        found = values.get(name, [])
+        if (name, True) in used:
+            found = (found or [None]) + [UNSET]
+        if any(value is not None for value in found):
+            options[name] = found
+    if math.prod(map(len, options.values())) > MAX_VALUES:
+        raise too_many_values()
+    for chosen in itertools.product(*options.values()):
+        yield dict(zip(options, chosen))
+
+
+def give_parts(parts, splits, choice, outside=True):
+    """Return parts with the values of choice in place, as triples of a text, its kind and whether bash splits it at a
+    blank. splits holds the places of the expansions outside quotes. With outside false, parts stand in double quotes."""
+    found = []
+    for at, (text, kind) in enumerate(parts):
+        if kind == UNKNOWN:
+            free = outside and at in splits
+            given = value_of(text, choice, free)
+            found += [(text, kind, free)] if given is None else given
+        elif outside and "HOME" in choice and at_home(parts, at):
+            found += [(char, "\0", False) for char in choice["HOME"] or text]
+        elif text or kind == "\0":
+            found.append((text, kind if outside else "\0", False))
+    return found
+
+
+def value_of(text, choice, outside):
+    """Return the parts that the expansion text gives with the values of choice, as give_parts does, or None when they
+    are not known."""
+    for name, operator, behind in whole_expansion(text):
+        value = choice.get(name)
+        empty = value is UNSET or value == "" and operator[:1] == ":"
+        if operator[-1:] == "+":
+            behind, value = ("", UNSET) if empty else (behind, UNSET)
+        elif operator[-1:] in ("", "?") or not empty:
+            if value is None or empty:
+                return None
+            return [(char, UNKNOWN if char == UNKNOWN else "\0", outside) for char in value]
+        parts, splits = behind_parts(behind)
+        # bash splits the text behind an operator too, but reads no brace in it.
+        return [(part, "\0" if kind in "{}," else kind, split or outside and kind not in ("\0", UNKNOWN))
+                for part, kind, split in give_parts(parts, splits, choice, outside)]
+    return None
+
+
+def give_text(text, choice):
+    """Return the quoted text with the values of choice in place."""
+    found, last = [], 0
+    for start, end, *_ in expansions(text):
+        given = value_of(text[start:end], choice, True)
+        if given is not None:
+            found += [text[last:start]] + [part for part, _, _ in given]
+            last = end
+    return "".join(found) + text[last:]
+
+
+def split_parts(parts):
+    """Return the lists of parts that bash makes of parts: it splits a value outside quotes at each blank."""
+    found = [[]]
+    for text, kind, split in parts:
+        if split and kind != UNKNOWN and text.isspace():
+            found.append([])
+        else:
+            found[-1].append((text, kind, split))
+    return [part for part in found if part]
+
+
+def give(word, choice, names, splits=True):
+    """Return the words that bash makes of word with the values of choice, or word itself when it uses none of them. names
+    has the variables that it uses. Each word stays built. A value with a part that is not known is not used when the
+    reading as written knows the whole text, as for a file in the folder of a mktemp."""
+    choice = {name: choice[name] for name in names if name in choice and not (
+        isinstance(choice[name], str) and UNKNOWN in choice[name] and UNKNOWN not in word.texts.get(name, UNKNOWN))}
+    if not choice:
+        return [word]
+    parts, found = give_parts(word.parts, word.splits, choice), []
+    for made in split_parts(parts) if splits else [parts]:
+        value, bare = "".join(text for text, _, _ in made), "".join(kind for _, kind, _ in made)
+        given = Word(value, bare.replace(UNKNOWN, "\0"), UNKNOWN in bare, word.quoted, [part[:2] for part in made],
+                     word.texts, [at for at, part in enumerate(made) if part[1] == UNKNOWN and part[2]], word.raw)
+        given.open, given.built = given.built, True
+        given.known, given.whole, given.choice = word.known, word.whole, choice
+        found.append(given)
+    return found
+
+
+class Source:
+    """One place of a call that gives the variable name a value. adds is true for +=. listed is true for a word in which
+    bash expands the braces, and divided for one that it splits too, in the list of a loop."""
+
+    def __init__(self, name, parts, splits, adds=False, listed=False, divided=False):
+        self.name, self.parts, self.splits, self.adds = name, parts, splits, adds
+        self.listed, self.divided = listed, divided
+        self.used = used_names(parts, False, True)
+        self.names = {name for name, _ in self.used} | ({name} if adds else set())
+
+    def texts(self, values):
+        """Return the texts that the place gives with values, and None for one that is not known."""
+        found = []
+        for choice in choices(self.used, values):
+            parts = give_parts(self.parts, self.splits, choice)
+            for made in split_parts(parts) if self.divided else [parts]:
+                chars = [(char, kind not in ("\0", UNKNOWN))
+                         for text, kind, _ in made for char in (text if kind != UNKNOWN else UNKNOWN)]
+                for word in brace_words(chars) if self.listed else [chars]:
+                    text = "".join(char for char, _ in word)
+                    spend(len(text) // STEP_SIZE)
+                    found.append(None if GLOB.search(text) else text)
+        return found
+
+
+def sources(commands):
+    """Yield each Source of commands, in the order of the call."""
+    for command in commands:
+        for name, text in command.sets:
+            yield Source(name, *behind_parts(text))
+        if command.loop:
+            for word in command.written[1:]:
+                yield Source(command.loop, word.parts, word.splits, False, True, True)
+        named = [w for words, _ in unwrap(command.written) if words and name_of(words[0]) in SETTERS for w in words[1:]]
+        for word in command.assigned + named:
+            match = ASSIGNMENT_WORD.match(word.value)
+            if match and match[2]:
+                yield Source(match[1], [(match[2], UNKNOWN)], ())
+            elif match:
+                value = option_word(word, match.end())
+                yield Source(match[1], value.parts, value.splits, bool(match[3]), word not in command.assigned)
+
+
+def variable_values(commands, start):
+    """Return the values that each variable can have at a place of commands, with None for one that is not known. start has
+    the values before the call. Each variable comes behind the ones that its values need. The places of variables that need
+    each other, as in x+=y, count one time in the order of the call, first those that need none of these variables."""
+    places, found = {}, {name: list(values) for name, values in start.items()}
+    for number, source in enumerate(sources(commands)):
+        places.setdefault(source.name, []).append((number, source))
+    if len(places) > MAX_VALUES:
+        raise too_many_values()
+    needs = {name: {n for _, source in group for n in source.names if n in places} for name, group in places.items()}
+    groups = {}
+    for name in places:
+        reached, left = {name}, [name]
+        while left:
+            more = needs[left.pop()] - reached
+            reached |= more
+            left += more
+        groups.setdefault(frozenset(reached), []).append(name)
+    # A variable reaches more names than each one that it needs.
+    for _, names in sorted(groups.items(), key=lambda group: len(group[0])):
+        group = [place for name in names for place in places[name]]
+        for number, source in sorted(group, key=lambda place: (not place[1].names.isdisjoint(names), place[0])):
+            values = found.setdefault(source.name, [])
+            texts = source.texts(found)
+            if source.adds:
+                first = [""] if source.name not in start and number == places[source.name][0][0] else []
+                texts = [(UNKNOWN if a is None else a) + (UNKNOWN if b is None else b) for a in first + values for b in texts]
+            for text in texts:
+                text = None if text and not text.strip(UNKNOWN) else text
+                if text not in values:
+                    values.append(text)
+            if sum(len(found.get(name, ())) for name in places) > MAX_VALUES:
+                raise too_many_values()
+    return found
+
+
+def words_of(command):
+    """Return each word of command, as the call has it."""
+    return command.written + command.assigned + [word for _, word in command.redirects]
+
+
+def given_command(command, written, choice, names):
+    """Return command with the values of choice in its words, which are those of written. names has the variables that
+    each word uses, by its id."""
+    given = copy.copy(command)
+    given.words = []
+    for at, word in enumerate(written):
+        words = give(word, choice, names[id(word)])
+        if at and words == [word]:
+            words = [] if command.loop else split_words(word)
+        given.words += words
+    given.assigned = [part for word in command.assigned for part in give(word, choice, names[id(word)], False)]
+    given.redirects = [(op, made) for op, word in command.redirects for made in give(word, choice, names[id(word)], False)]
+    words = given.words + given.assigned + [word for _, word in given.redirects]
+    spend(1 + sum(len(word.value) for word in words) // STEP_SIZE)
+    return given
+
+
+def given_readings(commands, start, values, again=False):
+    """Yield commands with the values of their variables in place, one time for each choice of values, the variable_values
+    of commands and start. A call that uses no known value has no given reading, but one with again."""
+    sets_home = values.get("HOME") != start.get("HOME")
+    used = {id(word): used_names(word.parts, holds_text(word), sets_home)
+            for command in commands for word in words_of(command)}
+    names = {word: {name for name, _ in found} for word, found in used.items()}
+    # The reading as written has the words of a loop that use no variable, and a list can be long.
+    written = {id(command): command.written[:1] + [w for w in command.written[1:] if names[id(w)] or not command.loop]
+               for command in commands}
+    for choice in choices(set().union(*used.values()), values):
+        if not choice:
+            if again:
+                yield commands
+            return
+        given = {id(command): given_command(command, written[id(command)], choice, names) for command in commands}
+        for command in given.values():
+            command.readers = [given.get(id(reader), reader) for reader in command.readers]
+        yield list(given.values())
+
+
+# The end of the refusal of a given reading.
+FROM_VALUE = ("A variable of the call gives this. Put the variable in double quotes, and give each other value a name of its own, "
+              "or write the text out")
+
+
+def check_values(call, start):
+    """Judge each given reading of call. start is as in variable_values."""
+    values = variable_values(call.commands, start)
+    for reading in given_readings(call.commands, start, values, call.runs_texts):
+        Call(reading, call.cwd, call.record, values).check()
+        spend(0)
+
+
+class Call:
+    """One Bash or Monitor call, and what its rules read. values has the values of its variables in a given reading, and
+    is None in the reading as written. runs_texts is true when git runs a text of the call: its given readings count only
+    in a given reading of the call, so that a refusal as written keeps its rule."""
+
+    def __init__(self, commands, cwd, record, values=None):
         self.commands, self.cwd, self.record = commands, cwd, record
+        self.values, self.runs_texts = values, False
         self.top = [c for c in commands if not c.scope]
         self.readings = {id(c): unwrap(c.words) for c in commands}
         self.cd_scopes = [c.scope for c in commands if c.scope and self.cd_words(c)]
@@ -3257,9 +3623,7 @@ def check_git_texts(call, git, args):
             found[tuple(w.value for w in text) if isinstance(text, list) else text.value] = name, text
     for name, text in found.values():
         if isinstance(text, list):
-            command = Command((0,))
-            command.words = text
-            commands = [command]
+            commands = [Command((0,), text)]
         else:
             commands = parse(text.value, text.texts, (0,))
         for command in commands:
@@ -3267,7 +3631,11 @@ def check_git_texts(call, git, args):
             command.fed = command.fed or name == "filter-branch"
             command.filed = command.filed or id(git) in call.filed
             command.strays = command.strays or any(c.strays for c in call.commands)
-        Call(commands, repository_top(call.cwd) or call.cwd, None).check()
+        inner = Call(commands, repository_top(call.cwd) or call.cwd, None)
+        inner.check()
+        call.runs_texts = True
+        if call.values is not None:
+            check_values(inner, call.values)
 
 
 def check_git(name, args, folder):
@@ -3372,6 +3740,12 @@ def check_call(tool, data, command):
         record = None
     call = Call(parse(command), cwd, record)
     call.check()
+    Work.done = 0
+    start = {name: [os.environ[name]] for name in CONFIGS if os.environ.get(name)}
+    try:
+        check_values(call, dict(start, HOME=[home()]))
+    except Refusal as refusal:
+        raise Refusal(refusal.rule, "%s. %s" % (refusal, FROM_VALUE))
     background = data["tool_input"].get("run_in_background")
     if not keeps or tool != "Bash" or background:
         return

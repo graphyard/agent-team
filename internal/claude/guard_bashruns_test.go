@@ -149,10 +149,18 @@ func (b *bashFixture) run(t *testing.T, forms []string) [][]ran {
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			t.Fatal(err)
 		}
-		for _, call := range strings.Split(string(data), "=call=\x00")[1:] {
-			words := strings.Split(strings.TrimSuffix(call, "\x00"), "\x00")
-			found[i] = append(found[i], ran{folder: words[0], toFile: words[1] == "file", words: words[2:]})
-		}
+		found[i] = ranPrograms(data)
+	}
+	return found
+}
+
+// ranPrograms returns the programs in data, which recorder.sh wrote.
+func ranPrograms(data []byte) []ran {
+	calls := strings.Split(string(data), "=call=\x00")[1:]
+	found := make([]ran, 0, len(calls))
+	for _, call := range calls {
+		words := strings.Split(strings.TrimSuffix(call, "\x00"), "\x00")
+		found = append(found, ran{folder: words[0], toFile: words[1] == "file", words: words[2:]})
 	}
 	return found
 }

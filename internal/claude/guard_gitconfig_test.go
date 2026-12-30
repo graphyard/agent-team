@@ -330,7 +330,7 @@ func TestGuardGitConfigAgreesWithGit(t *testing.T) {
 	// The member has no git class, so no other rule reads the forms of git.
 	decisions := template.decisions(t, newGuardHook(t, newGuardFixture(t), memberSolo), forms)
 	last := len(forms) - 1
-	want := agreement{forms: 137, effects: 89, listed: 40}
+	want := agreement{forms: 133, effects: 85, listed: 36}
 	wrong := compareEffects(want, ruleGitCfg, forms[:last], effects[:last], decisions[:last], listed)
 	for i, form := range forms[:last] {
 		if !effects[i] && decisions[i] != pass {

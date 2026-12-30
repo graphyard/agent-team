@@ -33,3 +33,4 @@ Implementation plans are in [plans/](plans/):
 - [Archive and clean up a finished task with one command](plans/2026-12-24-task-cleanup-plan.md)
 - [Help, a first step, and errors that say what to do next](plans/2026-12-24-cli-first-steps-plan.md)
 - [Three small rules of the guard](plans/2026-12-25-guard-rules-plan.md)
+- [The values of variables in the guard](plans/2026-12-29-guard-variables-plan.md)

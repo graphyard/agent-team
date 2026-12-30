@@ -1025,7 +1025,7 @@ func TestGuardGitNotCovered(t *testing.T) {
 	t.Parallel()
 	g := newGitTop(t)
 	guard := layoutGuard(t, g.top, memberDev)
-	compared := testutil.CountCases(t, 17)
+	compared := testutil.CountCases(t, 10)
 	for _, form := range notCovered(t, ruleGitShared) {
 		made := g.clone(t, filepath.Join(t.TempDir(), "top"))
 		writeFile(t, filepath.Join(made.own(), "f.txt"), "2\n")

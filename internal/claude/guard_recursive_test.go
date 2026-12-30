@@ -339,8 +339,8 @@ func TestGuardPlainRemovalAgreesWithBash(t *testing.T) {
 		}
 	}
 	got := removalCount{len(forms), countOf(lost, true), len(forms) - countOf(decisions, pass)}
-	if want := (removalCount{runs: 2166, lost: 723, refused: 1446}); got != want || skipped != 155 {
-		t.Errorf("compared %+v, %d with an assignment that bash skips, want %+v and 155", got, skipped, want)
+	if want := (removalCount{runs: 2166, lost: 723, refused: 1451}); got != want || skipped != 154 {
+		t.Errorf("compared %+v, %d with an assignment that bash skips, want %+v and 154", got, skipped, want)
 	}
 }
 
@@ -455,7 +455,7 @@ func TestGuardRecursiveNotCovered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compared := testutil.CountCases(t, 4)
+	compared := testutil.CountCases(t, 3)
 	for _, form := range notCovered(t, ruleDestructive) {
 		top := filepath.Join(t.TempDir(), "top")
 		makeRecursiveLayout(t, top)

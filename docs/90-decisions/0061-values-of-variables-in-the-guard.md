@@ -1,0 +1,51 @@
+# ADR 0061: The guard also judges a call with the values of its variables
+
+- Status: Accepted
+- Date: 2026-12-29
+- Amends: [ADR 0044](0044-guard-hook-and-member-boundary.md) (a path or an option that a
+  variable builds is in scope when the call shows its value)
+
+## Decision
+
+The guard judges each call as it is written, and then one more time for each choice of the
+values that its variables can have. A refusal in one of these readings refuses the call. The
+[design of the guard](../20-config-generator.md#the-guard-and-the-member-boundary) has the forms
+under "Calls with a variable".
+
+- **The reading as written stays, and comes first.** It keeps its rule and its reason. So a
+  value can add a refusal, and never takes one away.
+- **A possible value and a sure value.** Each value that a place of the call gives counts for
+  each rule, also when bash can skip the place. Only a sure value lets a recursive `rm`
+  pass ([ADR 0055](0055-own-places-and-shared-git-state.md)).
+- **An empty value counts for each rule.** An exception for one rule is a gap that the next call finds.
+- **Past a limit, the call is refused**: 1000 values, 1000 readings, or 11,000 steps.
+- **The lists are closed.** The owner decided on 2026-12-29 that the page lists the ways to set and
+  to use a variable, and that a test is the contract. The lead confirmed the ways that stay out. Each one has its line
+  and its reason under "Values that the guard does not know".
+
+## Rejected alternatives
+
+- **Teach each rule to read a value at each place.** The guard has 35 places where a rule reads a word. The next
+  option is the next gap.
+- **Replace the reading as written.** Then `p=/tmp/x/a; read p; rm -f "$p"` passes, because the
+  reading with values does not know that `read` can change the value.
+- **Judge each command alone with its values.** It gives fewer readings, but a `cd`, `GIT_DIR` and a pipe join commands,
+  and the rules read them from the whole call.
+- **Read a value as sure when the call shows it.** An option from a variable then makes a careful rule trust the path from
+  another variable.
+- **Let a call past a limit pass, or stop at the first 1000 readings.** Ten `+=` then hide each path, or the decision depends on the
+  order of the values.
+- **A limit on the characters alone.** 100 short commands then take 3.2 seconds of a processor.
+- **64 readings.** It refuses 4 past calls of normal work. The past call with the most has 256.
+
+## Rationale
+
+The task before this one found five forms of one kind of gap, one after the other. Each fix taught
+one rule one more place. One change in front of the rules gives each form the same decision for each
+rule: in the trial, 374,574 pairs of a call with the text and with a variable had no pair where only the
+text is refused.
+
+The cost is normal work that is refused. An empty value with no quotes takes its word away, so
+`cat $files` can wait for its input. And each value counts at each place, so a variable that names two files in turn
+can meet a rule for the wrong one. The refusal names the variable as the cause, and the way out. In 9,244 past
+calls, the only new refusals are 7 reads of a task file through a variable.

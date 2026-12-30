@@ -45,9 +45,9 @@ Three properties of a word in a given reading keep a careful rule careful, and n
 
 - `built` stays true for a word that a variable built. So `broad`, `check_recursive`, `gh_reads` and each other rule that
   refuses a built word still does. Without it, `o=-R; chmod $o 755 "$D"` would pass where `chmod -R 755 "$D"` is refused.
-- In a sure word (`known`), a variable whose value has an unknown part stays as it is written, and only this variable. An
+- A value with an unknown part is not used when the reading as written knows the whole text (`texts`), and only for this variable. An
   example is `"$E"` in `D=$(mktemp -d); E="${D:?}/a"; rm -r -- "$E"`: the reading as written knows more than "unknown text,
-  then `/a`". Each other variable of the same word gets its value: in `trap "rm -r -- '$E'; tee $p; ls" EXIT`, the
+  then `/a`". The same holds for `rm -f "$E"`, which is no sure word. Each other variable of the same word gets its value: in `trap "rm -r -- '$E'; tee $p; ls" EXIT`, the
   guard reads `$p`. The first trial kept the whole word, and lost `$p` with no message.
 - `open` (new) says that the guard does not have the whole text of the word. The rules that skip a word that they cannot
   read ask for `open` and not for `built`: `check_write` and `check_file_writer`. In the reading as written, the two are
@@ -61,7 +61,7 @@ part of a word. So a word and a quoted text have the same reader, and no other n
 - `give` puts the values into a word, and splits it at a blank as bash does;
 - `give_text` puts the values into the quoted text that another program runs (`text_commands`), also in single quotes, because `trap`
   runs its text in the same shell, and `flock` gets an exported variable;
-- `word_uses` lists the names that a word uses, for `given_readings` and for the values that need other values.
+- `used_names` lists the names that a word uses, for `given_readings` and for the values that need other values.
 
 The reader works on the parts of a word and not on its joined text: `"$q"w` uses `q` and not `qw`. The random calls found this.
 Section 3 has the forms. A text behind an operator, as in `${n:-<text>}`, goes through the same code, so it can hold a variable, a quote or a `~`.
@@ -74,7 +74,8 @@ A variable that has a text behind its operator can also be unset in one more rea
 `sources` (new) collects each place of the call that gives a variable a value: the rows of section 3 that set one. Then
 `variable_values` reads them, each variable behind the ones that its values need. So the place in the call does not matter: a
 function that stands in front of an assignment gets the value too. The start values are `HOME` and the two config
-variables from the environment of the guard, and each value that the call sets for them counts as well.
+variables from the environment of the guard, and each value that the call sets for them counts as well. `${n:=<text>}` sets
+`n` at each place of the call, also in a `case`, a `[[ ]]`, an array and backquotes.
 
 A variable that needs its own value, as in `p+=x` and `p=${p}x`, has no such order, and neither do two variables that need
 each other. Their places are read one time, in the order of the call, first those that need no value of the group. So
@@ -87,7 +88,7 @@ stays as it is written. When a variable has such a value and a known one, both c
 
 | Limit | What it counts | Past it |
 |---|---|---|
-| `MAX_VALUES` = 1000 | the values of all variables of one call, and its given readings | refused as `parse`: "its variables can have too many values" |
+| `MAX_VALUES` = 1000 | the values that the places of a call give its variables, and its given readings. The start values do not count | refused as `parse`: "its variables can have too many values" |
 | `MAX_WORK` = 11,000 | the steps of all given readings of a call: one for each command, one for each reading of its options, and one for each 50 characters of its words. A quoted text counts three times, because the guard reads it again | the same |
 | `TIME_LIMIT` = 10 seconds (`internal/claude/hookcommon.py`) | the whole call, as today | the guard ends, and the call is refused |
 
@@ -148,8 +149,8 @@ reads, and that stays. The first column is the name that the seeds of N1 use.
 
 These functions read a word and are no place of a rule:
 
-- the new code in front of the rules: `read_parts`, `word_uses`, `reads_home`, `give`, `give_text`, `word_values`, `sources`
-  and `given_readings`. It gives the words of a reading, and refuses only past a limit;
+- the new code in front of the rules: `read_parts`, `expansions`, `used_names`, `value_of`, `give_parts`, `give`, `give_text`, `sources`,
+  `variable_values`, `given_command` and `given_readings`. It gives the words of a reading, and refuses only past a limit;
 - the parser and the words: `__init__`, `keyword`, `join`, `written`, `redirect`, `check_index`, `add`, `word`, `braces`,
   `backquote`, `array`, `loop_head`, `condition` and `writes_file`. They read the call before a variable has a value. So a redirection into
   `$f` counts as a file also when the value is `/dev/null`, as today;
@@ -171,7 +172,7 @@ with no variable, when it does not know a row, and when a "no" has no line in se
 | Row | Form | Covered | Reason |
 |---|---|---|---|
 | `plain` | `$n` and `${n}`, also in double quotes and in a quoted text | yes | The value stands in the call |
-| `default` | `${n:-<text>}` and `${n-<text>}` | yes | The text is one more value of this word |
+| `default` | `${n:-<text>}` and `${n-<text>}`, also with `1`, `@`, `*` or `!` as the name, which no place of the call sets | yes | The text is one more value of this word |
 | `assigns` | `${n:=<text>}` and `${n=<text>}` | yes | The text is one more value of `n`, at each place |
 | `error` | `${n:?<text>}` and `${n?<text>}` | yes | Rule 1 of the core tells members to write it. With `:`, only a value that is not empty counts |
 | `other` | `${n:+<text>}` and `${n+<text>}` | yes | The text, or nothing |
@@ -188,7 +189,7 @@ with no variable, when it does not know a row, and when a "no" has no line in se
 | `changed` | `${n#x}`, `${n%x}`, `${n/x/y}`, `${n^}`, `${n,}`, `${n:1:2}`, `${#n}`, `${n@Q}` | no | Each one is one more rule of bash to copy |
 | `indirect` | `${!n}`, `${!n*}`, `${!n[@]}`, and `declare -n` | no | The value names a variable |
 | `array` | `n=(...)`, `n[0]=x`, `${n[0]}` | no | The parser keeps no words of an array |
-| `positional` | `$1`, `$@`, `$#`, with `set --`, `shift` or the arguments of a function | no | The guard does not follow a call of a function |
+| `positional` | `$1`, `$@`, `$#` with no text behind an operator, with `set --`, `shift` or the arguments of a function | no | The guard does not follow a call of a function |
 | `shell` | a variable that bash sets: `$PWD`, `$_`, `$?`, `$RANDOM` | no | The text is not in the call |
 | `program` | `read`, `mapfile`, `printf -v`, `getopts`, `let`, `((...))`, `wait -p`, `coproc`, `$(...)` | no | Only bash or another program knows the value |
 | `unset` | `$n` that the call never sets, or that `unset` takes away | no | A variable of the environment can have any text, and the call does not say which one is empty |
@@ -284,14 +285,14 @@ given reading says both in one sentence. The lead decided that the empty value c
 
 | ID | Test | Proves | Must fail on |
 |---|---|---|---|
-| N1 | `TestGuardVariablePairs` (new): the pairs of section 4 for each row of section 2, with each way and form, also in single quotes and beside a variable with an unknown part, and each option of the help files in one form. Each seed names its row and its kind. The test counts the pairs of each row and kind, and fails when one has none, when a seed has a rule that is not in its row, and when a rule of the guard script is in no row and is not `heredoc`, `recipient` or `run`. The harmless calls must pass | T1 | the guard of the start tip; `given_readings` that gives no reading; the option seeds of `force` removed; a sure word that stays whole; a guard that refuses each call with a variable |
+| N1 | `TestGuardVariablePairs` (new): the pairs of section 4 for each row of section 2, with each way and form, also in single quotes and beside a variable with an unknown part, and each option of the help files in one form. Each seed names its row and its kind. The test counts the pairs of each row and kind, and fails when one has none, when a seed has a rule that is not in its row, and when a rule of the guard script is in no row and is not `heredoc`, `recipient` or `run`. The harmless calls must pass. The sections `refused` of the seeds have calls with a form that no pair has, and each one must be refused | T1 | the guard of the start tip; `given_readings` that gives no reading; the option seeds of `force` removed; a sure word that stays whole; a guard that refuses each call with a variable |
 | N2 | `TestGuardGivenReadingOnlyAdds` (new): each call of N1, of the shell forms and of the page, also with a text that git runs, on the guard and on the guard with no given reading. A call that the second one refuses is refused by the first one with the same rule. It has no excuse, and it counts the refused calls | T2, R1, for later changes too | a guard that judges only the given readings, one that judges them first, and one that judges the given readings of a text of git in the reading as written |
 | N3 | `TestGuardValuesAgreeWithBash` (new): the random calls of section 4 with bash as the judge. An excuse needs a source with an unknown value for a variable of this word. The test counts the excused lists, each list that agrees, and each way that sets a value, against a least number. It is written before `variable_values` | R2 | `variable_values` without each of its sources, and with each source as "not known": `+=`, `export`, a loop, another variable, a default text, `:=`, `HOME`, an empty text, a later assignment. The control calls have an unknown value for a variable that no word uses, and a guard with a fault there: the excuse must not cover it |
 | N4 | `TestGuardVariableNames`: the new kinds of calls, ways and forms of the page, and `nameConditions` and `passingCalls` with the new decisions | T4 | the guard of the start tip |
-| N5 | `TestGuardVariableLimits` (new): the last call that passes and the first one that is refused, for many values, many commands, long words, many options and a quoted text. The steps are counted and not the time | R3 | each limit one lower and one higher, no limit, and each kind of step not counted |
+| N5 | `TestGuardVariableLimits` (new): the last call that passes and the first one that is refused, for many values, many readings, many commands, long words, many options and a quoted text. The steps are counted and not the time | R3 | each limit one lower and one higher, no limit, and each kind of step not counted |
 | N6 | `TestGuardValuesNotCovered` (new): each line of the new list of section 7 passes, and bash gives the word the text that the line says. Also the tests that run the lists "Not covered by" (`TestGuardGitNotCovered`, `TestGuardRemovalNotCovered`, `TestGuardRecursiveNotCovered`, `TestGuardSecretReadAgreesWithBash`, `TestGuardEnvironmentFormsAgreeWithBash`, `TestGuardGitConfigAgreesWithGit`, `TestGuardHC`, `TestGuardClaude`), with the lines that go. Each one counts the lines that it read | T4 | a line of today that stays on the page; a line that is refused |
 | N7 | `TestGuardProtected`, where two cases with a path from a variable change to `protected`, and `TestGuardProtectedFormsAgreeWithBash`, with each kind of file in a variable, also as `${n:?}` in single quotes | L3 | `open` in place of `built` taken back, in each of its places |
-| N8 | `TestGuardRecursiveRemoval` and `TestGuardRecursiveRemovalAgreesWithBash`, with no change. `TestGuardPlainRemovalAgreesWithBash`, `TestGuardEmptyValueNamesTheFolder` and `TestGuardBuiltinsAgreeWithBash` get new counts, and each call behind a new count is read before the count changes | R3 | a given reading that puts a value with an unknown part into a sure word |
+| N8 | `TestGuardRecursiveRemoval` and `TestGuardRecursiveRemovalAgreesWithBash`, with no change. `TestGuardPlainRemovalAgreesWithBash`, `TestGuardEmptyValueNamesTheFolder` and `TestGuardBuiltinsAgreeWithBash` get new counts, and each call behind a new count is read before the count changes | R3 | a given reading that uses a value with an unknown part where the reading as written knows the text |
 | N9 | `TestGuardValueReason` (new): the refusal of a given reading names the variable as the cause and the way out, one time, for `no-input`, `shell`, `environment`, `protected` and a text that git runs. A call that is refused as written, and one with no variable, does not have the sentence | L8 | the sentence missing, two times, or in a refusal of the reading as written |
 
 N2 compares the guard with itself, so it holds for each later change. For this one change, the report also gives a run of
@@ -302,7 +303,7 @@ the run of the two guards finds for this change; N3, a value that only a program
 
 **Mutants.** One for each condition and call of the new code: each source of a value, each operator of an expansion, each limit and each kind of step,
 the order of the readings, `built` and `open` of a given word, the split at a blank, a word that is empty and has no quotes, a variable with
-an unknown part in a sure word, the values in assignments, in redirections and in quoted texts, the order in which the variables are read,
+an unknown part where the reading as written knows the text, the values in assignments, in redirections and in quoted texts, the order in which the variables are read,
 the start values of a text that git runs, and the sentence of the reason. Each one runs with all tests of the package, with the time limit of the brief.
 
 ## 6. The files
@@ -426,7 +427,7 @@ In short:
 | Judge the given readings of a text that git runs only in the given phase | Then "its rule and its reason stay" is true for each call, and N2 needs no excuse. An excuse needs a control, and can hide a fault | Judge them in the reading as written, and excuse such a call in N2: `git submodule foreach 'm=-r; grep $m x ~/.claude'; hc ls` then changes from `hc` to `secret-read` |
 | One reader for a word and a quoted text | The first trial had two, and the second one did not know `"${D:?}"` | A second regular expression for a quoted text: the next form is missing in one of the two |
 | Read the variables in the order of their needs | A function in front of an assignment gets the value with no second pass | Read the commands in their order: it misses the function. Read them two times: each `+=` doubles its values |
-| Leave only the variable with the unknown part as it is written | A sure word can hold a second variable | Leave the word: the value of the second variable is lost with no message |
+| Leave only the variable with the unknown part as it is written, when the reading as written knows its text | A word can hold a second variable. `D=$(mktemp -d); E="$D/x"; rm -f "$E"` is normal work, and the reading as written knows that the file is in a new folder | Leave the word: the value of the second variable is lost with no message. Do it only in a sure word: the `rm -f` is refused then |
 | Do not count names in `set_texts` differently | Only the sure value uses it, and there the careful answer is right | Drop the count: a removal then trusts a value that `read p` can replace |
 | `built` stays true in a given reading, and `open` is new | Section 1.2: an option from a variable must not make a careful rule read the path from another variable as sure | Clear `built`: the call with the option in a variable passes where the text is refused |
 | Whole calls and not single commands | A `cd`, `GIT_DIR` and a pipe join the commands. The rules read them from the call | One reading for each command: fewer readings, but each rule that looks at the call needs the choice of the other commands. No past call needs it |

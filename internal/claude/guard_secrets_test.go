@@ -117,8 +117,15 @@ func batchDecisions(t *testing.T, g guardHook, inputs []string, extraEnv ...stri
 // of the guard: the text in backquotes that starts each line of its list.
 func notCovered(t *testing.T, rule string) []string {
 	t.Helper()
+	return listedForms(t, "**Not covered by `"+rule+"`**")
+}
+
+// listedForms returns the text in backquotes that starts each line of the list of the docs
+// behind start.
+func listedForms(t *testing.T, start string) []string {
+	t.Helper()
 	var forms []string
-	list := testutil.PagePart(t, designPage, "**Not covered by `"+rule+"`**", "\n\n**")
+	list := testutil.PagePart(t, designPage, start, "\n\n**")
 	for line := range strings.SplitSeq(list, "\n") {
 		if form, ok := strings.CutPrefix(line, "- `"); ok {
 			form, _, ok = strings.Cut(form, "`")
@@ -679,7 +686,7 @@ func TestGuardSecretReadAgreesWithBash(t *testing.T) {
 	decisions, plainDecisions := f.decisions(t, append(forms, listed...)), f.decisions(t, plain)
 	plainLeaks, effects := f.leaks(t, plain), f.leaks(t, forms)
 	effects = append(effects, f.leaks(t, listed)...)
-	want := agreement{forms: 1392, effects: 1281, listed: 20}
+	want := agreement{forms: 1390, effects: 1279, listed: 18}
 	wrong := compareEffects(want, ruleSecret, append(forms, listed...), effects, decisions, listed)
 	compared := testutil.CountCases(t, 269)
 	for i, leaked := range plainLeaks {
