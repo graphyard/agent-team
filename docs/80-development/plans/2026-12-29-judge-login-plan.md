@@ -55,6 +55,10 @@ Then a member with the judge has an end of its own. This plan does not copy it: 
 [`internal/session/testdata/golden/core-only/machines/local/developer/launch`](../../../internal/session/testdata/golden/core-only/machines/local/developer/launch)
 has it, from the line `agent_team_claude=$(command -v claude)` to the `exec`. A test writes and compares this file.
 
+The script turns the judge off when it finds no token, no usable path of `claude` or no usable path of `agent-team`. The
+member then starts by the name `claude`, as today, with no service and no stand-in. The points and the rows below are about a
+member with the judge on, but where they name another case.
+
 - **The real `claude`.** The script finds its path before it changes the `PATH`. The member and the service get this
   path, and not the stand-in.
 - **A wrapper.** When this `claude` looks for the next one on the `PATH`, it finds the stand-in. The stand-in sees the token,
@@ -78,7 +82,7 @@ only with the `sh` of Linux (`dash`). `TestLaunchJudge` runs the end that the bu
 | A file `claude` that is no program stands first on the `PATH` | starts with the next one | on, with the next one. The shell passes over the file. |
 | `claude` is a wrapper that starts the next `claude` | starts with the next one | on |
 | Behind such a wrapper, a program `claude` that cannot run stands before the real one | starts with the real one, and the terminal shows a line about the other one | on |
-| The first program `claude` of the `PATH` cannot run | does not start, also with a second one that can run. The terminal shows the error. `agent-team start` refuses such a `claude` first. | none |
+| The first program `claude` of the `PATH` cannot run | does not start, also with a second one that can run. The terminal shows the error. With the judge off, `env` passes over one whose interpreter is gone, with no message, and starts the next one. `agent-team start` refuses such a `claude` first. | none |
 | A wrapper that removes the token or cleans the environment | does not start. The message names the way out. | none |
 | A wrapper that takes the second `claude` of the `PATH` | does not start. The wrapper starts itself again and does not end. | none |
 | Such a wrapper, and there is no next `claude` | fails, as today, with a message that names the way out | none |
@@ -328,7 +332,7 @@ and it needs no rule of its own for this command.
 | A5 | `TestServeEnds`: each end of section 6, idle and in a call, counted. It knows the service, the call and the member by their PIDs, and the group of the call by its number, and never by a word of a command line. After a killed service, the group is gone and the member runs. | a service that does not look at its parent, and a call with no pipe, whose group must stay | `make test` |
 | A6 | `TestServeLimits`, `TestServeCounts` and `TestServiceAnswers`: each row of section 7. The first two compare their error texts with the pattern of the plugin. | each limit removed | `make test` |
 | T4, A7 | `TestStartLiftsPause`: a pause, a pause whose reason was cut before the words on the login, a link, a linked folder, a folder, a large file, no JSON, a list, no number in `at`, no file, counted, each with its message | a lift that looks for `Not logged in`, and a lift with no look at the form | `make test` |
-| A1 | `TestLaunchJudge`: 48 cases, counted, in `sh` and `bash`, with faults of `claude`, `AGENT_TEAM_PROGRAM`, the token and the log from the table of section 2. The member starts with its arguments, or a wrapper fails with its message. It has no first `claude` that cannot run, which `TestStartFailsAtEachStep` has for `start`, and no wrapper that takes the second `claude`. | a script that uses the name `claude` after the change of the `PATH` | `make test` |
+| A1 | `TestLaunchJudge`: 48 cases, counted, in `sh` and `bash`, with faults of `claude`, `AGENT_TEAM_PROGRAM`, the token and the log from the table of section 2. The member starts with its arguments, or a wrapper fails with its message, or there is no `claude` to run. It has no wrapper that takes the second `claude`. `TestLaunchFirstClaude`: 16 cases, counted: a first `claude` that cannot run, is empty or is a text, before one that works, with the judge on and off. `TestStartFailsAtEachStep` has one that cannot run for `start`. | a script that uses the name `claude` after the change of the `PATH` | `make test` |
 | A8 | `TestNoJudgeWithoutTool`: a persona with `core_tools: {tokeneconomizer: false}` | a build that adds the stand-in for each member | `make test` |
 | T5 | the golden files, `TestHelpText` with the two commands, and `make mdlint` | an old golden file | `make test` |
 
@@ -410,9 +414,9 @@ means that the service still runs.
 
 | Commit | Files |
 |---|---|
-| 1. The commands | the new package `internal/judge/` (service, stand-in, lift, with their tests), `cmd/agent-team/commands.go` and `cmd/agent-team/help.go` with `cmd/agent-team/judge_test.go`, `cmd/agent-team/help_test.go`, `cmd/agent-team/taskcleanup_test.go` and `cmd/agent-team/testdata/`, `CLAUDE.md` (package map), `docs/90-decisions/0062-a-login-for-the-judge.md` with its row in `docs/90-decisions/README.md` and the notes in `docs/90-decisions/0002-core-tools.md` and `docs/90-decisions/0053-start-and-stop.md`, `docs/20-config-generator.md` (section 10) |
-| 2. The members use them | `internal/session/launch.go`, `internal/session/session.go` and `internal/session/open.go` (a member names its TokenEconomizer state) with `internal/session/judge_test.go`, `internal/session/launch_test.go`, `internal/session/export_test.go`, `internal/session/testdata/judge/` and the golden files, `internal/teamcore/start.go`, `internal/teamcore/variables.go` and `internal/teamcore/host.go` with `internal/teamcore/judge_internal_test.go`, `internal/teamcore/start_internal_test.go` and `internal/teamcore/contract_internal_test.go`, `internal/project/project.go` and `internal/resolve/capability.go` with `internal/resolve/capability_test.go` (`pass_env` refuses `AGENT_TEAM_PROGRAM`, and an `env` each `AGENT_TEAM_*`), `cmd/agent-team/main_test.go`, `cmd/agent-team/teamcommands_test.go`, `.gitignore` (git must not ignore the golden `judge/bin/`), `internal/sourcescheck/`, `docs/25-tool-sources.md`, `.coverage-baseline.json`, the docs below, and `B-274` to `done/` with `docs/80-development/40-backlog.md` from `make index` |
-| 3. The later commits | `internal/claude/hook.go` with `internal/claude/guard_herdr_test.go` (the guard refuses `agent-team judge`), `docs/80-development/backlog/B-007.md` (the reserved names), `docs/80-development/backlog/B-254.md` and `docs/80-development/backlog/B-286.md` (points that stay open), and more changes in the files of the two rows above |
+| 1. The commands | the new package `internal/judge/` (service, stand-in, lift, with their tests), `.coverage-baseline.json`, `cmd/agent-team/commands.go` and `cmd/agent-team/help.go` with `cmd/agent-team/judge_test.go`, `cmd/agent-team/help_test.go`, `cmd/agent-team/taskcleanup_test.go` and `cmd/agent-team/testdata/`, `CLAUDE.md` (package map), `docs/90-decisions/0062-a-login-for-the-judge.md` with its row in `docs/90-decisions/README.md` and the notes in `docs/90-decisions/0002-core-tools.md` and `docs/90-decisions/0053-start-and-stop.md`, `docs/20-config-generator.md` (section 10) |
+| 2. The members use them | `internal/session/launch.go`, `internal/session/session.go` and `internal/session/open.go` (a member names its TokenEconomizer state) with `internal/session/judge_test.go`, `internal/session/launch_test.go`, `internal/session/export_test.go`, `internal/session/testdata/judge/` and the golden files, `internal/teamcore/start.go` and `internal/teamcore/variables.go` with `internal/teamcore/judge_internal_test.go`, `internal/teamcore/start_internal_test.go` and `internal/teamcore/contract_internal_test.go`, `internal/project/project.go` and `internal/resolve/capability.go` with `internal/resolve/capability_test.go` (`pass_env` refuses `AGENT_TEAM_PROGRAM`, and an `env` each `AGENT_TEAM_*`), `cmd/agent-team/teamcommands_test.go`, `.gitignore` (git must not ignore the golden `judge/bin/`), `internal/sourcescheck/`, `docs/25-tool-sources.md`, `.coverage-baseline.json`, `internal/judge/`, `CLAUDE.md`, the docs below, and `B-274` to `done/` with `docs/80-development/40-backlog.md` from `make index` |
+| 3. The later commits | `internal/claude/hook.go` with `internal/claude/guard_herdr_test.go` and the golden `guard.py` files (the guard refuses `agent-team judge`), `internal/teamcore/host.go` (one name for the variable of the token), `cmd/agent-team/main_test.go` (`validate` refuses the reserved names), `docs/80-development/backlog/B-007.md` (the reserved names), `docs/80-development/backlog/B-254.md` and `docs/80-development/backlog/B-286.md` (points that stay open), and more changes in the files of the two rows above |
 
 These places change with commit 2, and no search of the table below finds them:
 
@@ -423,8 +427,9 @@ These places change with commit 2, and no search of the table below finds them:
 | The package comment of `internal/session/session.go` | It names the folder `judge/`. |
 | `docs/07-user-guide.md`, "Stop the team" | It says to stop the older session of a team before the start of a new one, and why. |
 
-The golden files change with `AGENT_TEAM_UPDATE_GOLDEN=1 go test ./internal/session/`: each `launch`, its hash in
-`manifest.json`, and one new `judge/bin/claude` for each member. An older session has no judge and still starts.
+The golden files change with `AGENT_TEAM_UPDATE_GOLDEN=1 go test ./internal/session/`: each `launch`, one new
+`judge/bin/claude` for each member and, in commit 3, each of the 9 `guard.py`, with their hashes in `manifest.json`. An older
+session has no judge and still starts.
 
 **The sentences that change.** The searches are those of the brief, without `testdata`, research, plans and closed items. The line
 numbers here and in the table of places above are those of the start tip `3cba2856`.
