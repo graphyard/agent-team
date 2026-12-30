@@ -636,11 +636,11 @@ func valueShapes() []valueShape {
 			}
 			return call.String()
 		}, 8},
-		{"values that grow", func(n int) string { return "p=; " + strings.Repeat("p+=x; ", n) + "cat -- a$p" }, 102},
+		{"values that grow", func(n int) string { return "p=; " + strings.Repeat("p+=x; ", n) + "cat -- a$p" }, 101},
 		{"many readings", func(n int) string {
 			return "for b in" + strings.Repeat(" {1,2,3,4,5}", 5) + "; do " + valueLoop(n, 1, "echo $a $b") + "; done"
 		}, 200},
-		{"many commands", func(n int) string { return valueLoop(40, n, "cat $a") }, 137},
+		{"many commands", func(n int) string { return valueLoop(40, n, "cat $a") }, 133},
 		{"long words", func(n int) string { return valueLoop(40, n, "echo "+strings.Repeat("x", 4000)+" $a") }, 3},
 		{"many options", func(n int) string { return valueLoop(40, n, "cp -A -B -C -D -E $a b") }, 6},
 		{"a quoted text", func(n int) string {
@@ -648,7 +648,37 @@ func valueShapes() []valueShape {
 		}, 428},
 		{"a text that git runs", func(n int) string {
 			return "for a in 1 2 3; do git submodule foreach '" + valueLoop(n, 1, "cp $a $b") + "'; done"
-		}, 676},
+		}, 655},
+		// The files of a glob that stays are read one time, so only the values count.
+		{"a glob that stays", func(n int) string { return valueLoop(n, 1, "grep -l $a many/*/*") }, 1000},
+		{"a glob that changes", func(n int) string {
+			return valueLoop(n, 1, "wc -l many/*/$a* many/*/x$a* many/*/y$a*")
+		}, 400},
+		{"a glob of folders with a name", func(n int) string {
+			return valueLoop(n, 1, "wc -l many/*/$a many/*/x$a")
+		}, 936},
+		{"many folders", func(n int) string {
+			return valueLoop(n, 1, "tar "+strings.Repeat("-C a ", 30)+"-cf x "+strings.Repeat("b ", 200)+"$a")
+		}, 403},
+		{"many cd", func(n int) string {
+			return "(" + strings.Repeat("cd d; ", 40) + valueLoop(n, 1, "cat "+strings.Repeat("x ", 500)+"$a") + ")"
+		}, 144},
+		{"many parts of a word", func(n int) string {
+			return valueLoop(n, 1, "cat $a"+strings.Repeat(":x", 1000))
+		}, 215},
+		{"many -exec", func(n int) string {
+			return valueLoop(n, 1, "find d "+strings.Repeat("-exec echo {} + ", 60)+"-name $a")
+		}, 137},
+		{"many wrappers", func(n int) string {
+			return valueLoop(n, 1, strings.Repeat("sudo -A ", 8)+"echo a b c d $a")
+		}, 38},
+		{"many commands behind many cd", func(n int) string {
+			return "(" + strings.Repeat("cd d; ", 100) + valueLoop(n, 100, "echo $a") + ")"
+		}, 30},
+		{"copies of folders with a HEAD", func(n int) string {
+			return valueLoop(n, 1, "cp -r -t many/* many/*; echo $a")
+		}, 158},
+		{"a HOME of the call", func(n int) string { return "HOME=/x; " + valueLoop(n, 1, "cat $a") }, 998},
 	}
 }
 
@@ -658,8 +688,15 @@ func valueShapes() []valueShape {
 func TestGuardVariableLimits(t *testing.T) {
 	t.Parallel()
 	f := newValuesFixture(t)
+	for i := range 30 {
+		mkdirs(t, f.expand(fmt.Sprintf("{own}/many/%d", i)))
+		writeFile(t, f.expand(fmt.Sprintf("{own}/many/%d/HEAD", i)), "x\n")
+	}
+	for i := range 900 {
+		writeFile(t, f.expand(fmt.Sprintf("{own}/many/%d/%d", i/30, i)), "x\n")
+	}
 	shapes := valueShapes()
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 20)
 	for _, shape := range shapes {
 		t.Run(shape.name, func(t *testing.T) {
 			t.Parallel()
@@ -680,6 +717,18 @@ func TestGuardVariableLimits(t *testing.T) {
 					shape.last, got, low)
 			}
 		})
+	}
+}
+
+// TestGuardUnknownValueHasNoReading checks that a variable whose values are all unknown gives
+// no reading: a call with more commands than the limit of the steps passes then.
+func TestGuardUnknownValueHasNoReading(t *testing.T) {
+	t.Parallel()
+	f := newValuesFixture(t)
+	commands := strings.Repeat(": $p; ", 11001)
+	got := f.reasons(t, []string{"p=$(date); " + commands, "p=$(date); p=x; " + commands})
+	if got[0] != "" || !strings.HasPrefix(got[1], "parse: ") {
+		t.Errorf("the reasons are %q, want none, and parse when one value is known", got)
 	}
 }
 

@@ -398,17 +398,21 @@ func TestGuardProtectsGitFiles(t *testing.T) {
 	g := newGuardHook(t, f, memberDev)
 	plain, linked, dotfiles := t.TempDir(), t.TempDir(), t.TempDir()
 	mkdirs(t, filepath.Join(plain, ".config", "git"), filepath.Join(linked, ".config"), filepath.Join(dotfiles, "git"))
-	for link, target := range map[string]string{".gitconfig": "gitconfig", ".config/git": "git"} {
-		err := os.Symlink(filepath.Join(dotfiles, target), filepath.Join(linked, link))
+	for link, target := range map[string]string{
+		".gitconfig": dotfiles + "/gitconfig", ".config/git": dotfiles + "/git", "conf": f.root + "/.git/config",
+	} {
+		err := os.Symlink(target, filepath.Join(linked, link))
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
+	mkdirs(t, filepath.Join(plain, "bare"))
+	writeFile(t, filepath.Join(plain, "bare", "HEAD"), "x\n")
 	home := []string{
 		"echo x >> ~/.gitconfig", "tee -a ~/.gitconfig", "cp x ~/.gitconfig", "echo x > ~/.config/git/config",
 		"echo x > ~/.config/git/ignore",
 	}
-	compared := testutil.CountCases(t, 33)
+	compared := testutil.CountCases(t, 35)
 	check := func(home, want string, commands ...string) {
 		inputs := make([]string, len(commands))
 		for i, command := range commands {
@@ -427,7 +431,10 @@ func TestGuardProtectsGitFiles(t *testing.T) {
 	}
 	check(plain, ruleProtected, home...)
 	check(linked, ruleProtected, home...)
-	check(linked, ruleProtected, "echo x > "+dotfiles+"/gitconfig", "echo x > "+dotfiles+"/git/config")
+	check(linked, ruleProtected,
+		"echo x > "+dotfiles+"/gitconfig", "echo x > "+dotfiles+"/git/config", "sort -o ~/conf x")
+	// The source is a bare repository, and the target has a .git and no HEAD.
+	check(plain, pass, "cp -r ~/bare/. {repo}/")
 	check(plain, ruleProtected,
 		"echo x > {repo}/.git/config", "echo x >> {repo}/.git/hooks/pre-commit", "cp x {repo}/.git/hooks/",
 		"cp x {repo}/.git/hooks/pre-push", "tee {repo}/.git/config", "mv x {repo}/.git/config",

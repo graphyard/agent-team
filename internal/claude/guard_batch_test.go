@@ -25,7 +25,8 @@ import (
 // and the hook runs one call in one process.
 //
 // A call must not see another one, so each call starts with the state that a
-// new process has: the record of a lone cd is dropped, the standard input and
+// new process has: the record of a lone cd is dropped, the results that the script
+// keeps for one call are forgotten, the standard input and
 // the standard output are new, and the time limit starts again. The signal of
 // the limit raises an error here, so that one call that does not end fails its
 // case and not the others. Any error of main, also SystemExit, is the error of
@@ -55,12 +56,15 @@ def note_join(*parts):
 
 join = os.path.join
 listed, built = [], []
+caches = [value for value in vars(guard).values() if hasattr(value, "cache_clear")]
 os.path.join = note_join
 sys.addaudithook(note_list)
 signal.signal(signal.SIGALRM, too_slow)
 results = []
 for text in inputs:
     guard.drop(guard.record_path())
+    for kept in caches:
+        kept.cache_clear()
     listed.clear()
     built.clear()
     sys.stdin, out, error = io.StringIO(text), io.StringIO(), ""

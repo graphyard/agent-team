@@ -854,7 +854,31 @@ def parse(text, texts=None, scope=()):
 
 # Folders.
 
-# One call names the same folders many times, and nothing moves while the guard judges it.
+class Work:
+    """done is the number of steps that the given readings of the call took, and given is true
+    while the guard judges them."""
+
+    done, given = 0, False
+
+
+# The parts of a step (see MAX_WORK): a word, a path that a rule judges for the first time, a folder that a glob reads
+# and a name in it, a file that a glob gave, and a path in a folder that a rule looks up again.
+WORD, NEW_PATH, FOLDER, NAME, FILE, PAIR = 1 / 64, 1 / 8, 1 / 8, 1 / 256, 1 / 32, 1 / 128
+
+
+def once(rule):
+    """Keep the answer of rule for each path. Nothing moves while the guard judges a call, and its readings
+    name the same paths again. A new path counts as work."""
+    @functools.lru_cache(maxsize=None)
+    @functools.wraps(rule)
+    def answer(*path):
+        Work.done += NEW_PATH
+        return rule(*path)
+
+    return answer
+
+
+# One call names the same folders many times.
 @functools.lru_cache(maxsize=None)
 def real(path):
     return os.path.realpath(path) if path else ""
@@ -955,6 +979,7 @@ def throwaway(folder):
                                 for path in (real(folder), shared))
 
 
+@once
 def own_place(path):
     """Report whether this member can remove the entry at the real path. The work
     root and the project decide first, because they can be below a temporary
@@ -1032,6 +1057,7 @@ def limit_folders():
     return [real(folder) for folder in folders + [os.path.join(STATE, "claude")] * bool(STATE)]
 
 
+@once
 def protected(path):
     """Report whether no member can change the file at the absolute path."""
     path = real(path)
@@ -1048,6 +1074,7 @@ def protected(path):
     return folder == real(STATE) and logs
 
 
+@once
 def holds_protected(path):
     """Report whether the entry at the real path is a protected file, or a folder
     that holds one."""
@@ -1166,8 +1193,30 @@ def files(pattern):
     word of a long quoted text can take longer than the time limit."""
     if not has_glob(pattern):
         return [unquoted(pattern)]
+    found = glob_files(pattern)
+    Work.done += len(found) * FILE
+    return found
+
+
+@functools.lru_cache(maxsize=None)
+def names_in(folder):
+    """Return the number of names in folder."""
+    try:
+        return len(os.listdir(folder))
+    except OSError:
+        return 0
+
+
+@functools.lru_cache(maxsize=None)
+def glob_files(pattern):
+    """Return the files that the glob pattern names. In a given reading, it counts each folder that the glob
+    reads, with its names: a glob that names no file can read many."""
     import glob  # Only a pattern needs it.
 
+    if Work.given:
+        folder, name = os.path.split(pattern)
+        for path in files(folder):
+            Work.done += FOLDER + (names_in(path) * NAME if has_glob(name) else 0)
     return glob.glob(pattern)
 
 
@@ -1576,6 +1625,7 @@ def is_secret(path):
     return is_environ(path) or is_environ(target) or os.path.basename(target) == LOGIN and os.path.exists(target)
 
 
+@once
 def can_be_secret(path):
     """Report whether the pattern path can name a secret. In a folder that the
     guard does not know, the name decides, when it does not start with a text
@@ -1590,6 +1640,7 @@ def can_be_secret(path):
     return not ANY_NAME.search(name) and any(is_secret(file) for file in files(path))
 
 
+@once
 def holds_secret(path):
     """Report whether a folder that the pattern path names holds a secret, at
     any depth."""
@@ -1654,17 +1705,22 @@ def check_secret_read(name, args, folders):
     check_secret_words(args, folders)
 
 
+def any_path(rule, words, folders, read=named_paths):
+    """Report whether rule holds for a path that words name in one of folders. read gives the paths of a word."""
+    texts = {text for word in words for text in read(word)}
+    Work.done += len(texts) * len(folders) * PAIR
+    return any(rule(os.path.join(folder, text)) for text in texts for folder in folders)
+
+
 def check_secret_words(words, folders):
-    texts = {text for word in words for text in named_paths(word)}
-    if any(can_be_secret(os.path.join(folder, text)) for text in texts for folder in folders):
+    if any_path(can_be_secret, words, folders):
         raise secret_refusal()
 
 
 def check_secret_folders(words, folders):
     """Refuse a read of each file below the folders that words name. No word is
     the folder of the shell."""
-    if any(holds_secret(os.path.join(folder, text)) for text in [t for w in words for t in split_patterns(w)] or ["."]
-           for folder in folders):
+    if any_path(holds_secret, words or [plain_word(".")], folders, split_patterns):
         raise secret_refusal()
 
 
@@ -1778,6 +1834,7 @@ def filed_commands(commands):
     return found
 
 
+@once
 def is_repository(path):
     """Report whether the pattern path names a repository that exists: a folder
     with a .git, a bare repository, or a .git."""
@@ -1848,15 +1905,19 @@ def text_commands(word):
     return [[plain_word(w) for w in part] for part in parts if part]
 
 
+@once
+def names_git_setting(path):
+    """Report whether the pattern path names the git config or a hook."""
+    users = user_git_files()
+    found = [os.path.normpath(path)] if UNKNOWN in path else [p for f in files(path) for p in (f, real(f))]
+    return any(is_git_setting(p, users) for p in found)
+
+
 def check_git_words(words, folders):
     """Refuse a program that does not only read, when words name the git config
     or a hook."""
-    users = user_git_files()
-    for text in {text for word in words for text in named_paths(word)}:
-        for path in [os.path.join(folder, text) for folder in folders]:
-            found = [os.path.normpath(path)] if UNKNOWN in path else [p for f in files(path) for p in (f, real(f))]
-            if any(is_git_setting(p, users) for p in found):
-                refuse_protected()
+    if any_path(names_git_setting, words, folders):
+        refuse_protected()
 
 
 def git_dirs(words):
@@ -1911,6 +1972,12 @@ def check_git_commands(words, args, folder, dirs, behind_git=False):
                               "a script file and run it")
 
 
+@once
+def repository_marks(folder):
+    """Return the names in folder that a repository has."""
+    return {mark for mark in (".git", "HEAD") if os.path.exists(os.path.join(folder, mark))}
+
+
 def check_folder_copy(name, args, folder):
     """Refuse a cp or rsync of a folder with a .git, or of a .git, over or into a
     repository that exists. A path that the guard does not know is not checked."""
@@ -1918,12 +1985,13 @@ def check_folder_copy(name, args, folder):
         return {f for path in paths_in(folder, words) if UNKNOWN not in path for f in files(path)}
 
     for into, exact, destinations, sources in copies(name, args):
-        for target, source in itertools.product(known(destinations), known(sources)):
+        targets, marked = known(destinations), [source for source in known(sources) if repository_marks(source)]
+        Work.done += len(targets) * len(marked) * FILE
+        for target, source in itertools.product(targets, marked):
             contents = exact or name == "rsync" and source.endswith("/")
             if into or not contents and os.path.isdir(target):
                 target = os.path.join(target, os.path.basename(source.rstrip("/")))
-            if any(os.path.exists(os.path.join(source, mark)) and os.path.exists(os.path.join(target, mark))
-                   for mark in (".git", "HEAD")):
+            if repository_marks(source) & repository_marks(target):
                 refuse_protected()
 
 
@@ -2746,6 +2814,20 @@ def unknown_part_allowed(path, name):
             and (name in FILE_REMOVERS or own_place(entry(path.replace(UNKNOWN, "")))))
 
 
+@once
+def removal_limit(path, follows):
+    """Return the rule that refuses a removal of the pattern path, or ""."""
+    # A glob can also name a file that is not there yet.
+    fixed = unquoted(os.path.join(os.path.dirname(path), "x"))
+    for file in files(path) + ([fixed] if has_glob(path) else []):
+        for target in taken(file, follows):
+            if holds_protected(target):
+                return "protected"
+            if not own_place(target):
+                return "removal"
+    return ""
+
+
 def check_removal(name, words, folder):
     """Refuse the program name, in folder, when it takes away a path of words that
     is a protected file or in no own place."""
@@ -2755,15 +2837,12 @@ def check_removal(name, words, folder):
             if not unknown_part_allowed(path, name):
                 raise removal_refusal("the guard cannot know the path '%s'" % shown(word))
             continue
-        # A glob can also name a file that is not there yet.
-        fixed = unquoted(os.path.join(os.path.dirname(path), "x"))
-        for file in files(path) + ([fixed] if has_glob(path) else []):
-            for target in taken(file, name in FOLLOWERS):
-                if holds_protected(target):
-                    refuse_protected()
-                if not own_place(target):
-                    raise removal_refusal("'%s' is not a place where %s removes files" % (
-                        shown(word), "the lead" if GIT_CLASS == COORDINATOR else "this member"))
+        limit = removal_limit(path, name in FOLLOWERS)
+        if limit == "protected":
+            refuse_protected()
+        if limit:
+            raise removal_refusal("'%s' is not a place where %s removes files" % (
+                shown(word), "the lead" if GIT_CLASS == COORDINATOR else "this member"))
 
 
 def check_sed(args):
@@ -2841,9 +2920,7 @@ def check_task_read(command, files, cwd):
         path = absolute(word, cwd)
         paths = [path]
         if word.built and re.search(r"[*?\[]", word.value):
-            import glob  # Only a glob needs it.
-
-            paths = glob.glob(path)
+            paths = glob_files(path)
         if any(task_file(p) for p in paths):
             raise Refusal("task-read", "Read task files with the Read tool, one file per call.")
 
@@ -2866,8 +2943,9 @@ def check_cat(command, args):
 UNSET = object()
 # The most values of all variables of a call, and the most given readings of it.
 MAX_VALUES = 1000
-# The most steps of the given readings of a call: one for each command, for each reading of the options of a
-# program and for each STEP_SIZE characters. A quoted text that a program runs counts TEXT_STEPS times, because the
+# The most steps of the given readings of a call: one for each program, also behind a wrapper or -exec, for each reading
+# of the options of a program and for each STEP_SIZE characters, and parts of one for the words, and for the
+# paths that the rules judge (see WORD). A quoted text that a program runs counts TEXT_STEPS times, because the
 # guard reads it again.
 MAX_WORK = 11000
 STEP_SIZE = 50
@@ -2877,12 +2955,6 @@ TEXT_STEPS = 3
 EXPANSION = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*|(?:\d+|[@*!])(?=:?[-=+?]))(?:\}|(:?[-=+?])))", re.A)
 # What the look for the } of an expansion reads as one: an escape, a quoted text, the start of another one, and a }.
 INSIDE = re.compile(r"\\.|'[^']*'|\"(?:\\.|[^\"\\])*\"|\$\{|\}", re.S)
-
-
-class Work:
-    """done is the number of steps that the given readings of the call took."""
-
-    done = 0
 
 
 def too_many_values():
@@ -3149,7 +3221,7 @@ def given_command(command, written, choice, names):
     given.assigned = [part for word in command.assigned for part in give(word, choice, names[id(word)], False)]
     given.redirects = [(op, made) for op, word in command.redirects for made in give(word, choice, names[id(word)], False)]
     words = given.words + given.assigned + [word for _, word in given.redirects]
-    spend(1 + sum(len(word.value) for word in words) // STEP_SIZE)
+    spend(len(words) * WORD + sum(len(word.value) for word in words) // STEP_SIZE)
     return given
 
 
@@ -3215,8 +3287,8 @@ class Call:
             self.numbers[id(command)] = number
             if self.cd_words(command):
                 self.cds.setdefault(command.scope, []).append((number, self.cd_words(command)))
-        # The folders of each command (see folders).
-        self.places = {}
+        # The folders of each command (see folders and cd_folders).
+        self.places, self.cd_places = {}, {}
         self.xargs = any("xargs" in wrappers for c in commands for _, wrappers in self.readings[id(c)])
 
     @functools.cached_property
@@ -3247,11 +3319,14 @@ class Call:
     def cd_folders(self, command):
         """Return the patterns of the folders where command can run: the folder of
         the shell, and each one that a cd before it in the same subshell names."""
-        found = [literal(self.cwd)]
-        for words in self.cds_before(command):
-            found += [os.path.join(found[-1], text) for word in words[1:] for text in patterns(word)
-                      if not text.startswith("-")]
-        return found
+        if id(command) not in self.cd_places:
+            found = [literal(self.cwd)]
+            for words in self.cds_before(command):
+                found += [os.path.join(found[-1], text) for word in words[1:] for text in patterns(word)
+                          if not text.startswith("-")]
+            Work.done += len(found) * PAIR
+            self.cd_places[id(command)] = found
+        return self.cd_places[id(command)]
 
     def write_folders(self, command):
         """Return the folders of cd_folders that a text or the files of the system
@@ -3289,6 +3364,7 @@ class Call:
             raise Refusal("environment", "do not write the whole environment of the session into a file: it can hold a "
                           "secret. Name the variables, as in `printenv HOME PATH > <file>`. For the names alone, use "
                           "`compgen -e > <file>`")
+        Work.done += 1
         if not words:
             return
         if words[0].built:
@@ -3817,9 +3893,10 @@ def check_call(tool, data, command):
     if record and record.get("target") == real(cwd):
         drop(record_path())
         record = None
+    Work.given = False
     call = Call(parse(command), cwd, record)
     call.check()
-    Work.done = 0
+    Work.done, Work.given = 0, True
     start = {name: [os.environ[name]] for name in CONFIGS if os.environ.get(name)}
     try:
         check_values(call, dict(start, HOME=[home()]))

@@ -18,7 +18,12 @@ under "Calls with a variable".
   each rule, also when bash can skip the place. Only a sure value lets a recursive `rm`
   pass ([ADR 0055](0055-own-places-and-shared-git-state.md)).
 - **An empty value counts for each rule.** An exception for one rule is a gap that the next call finds.
-- **Past a limit, the call is refused**: 1000 values, 1000 readings, or 11,000 steps.
+- **Past a limit, the call is refused**: 1000 values, 1000 readings, or 11,000 steps. The hook ends a call after 10 seconds with no
+  reason, so the steps keep the time that the values add below 2 seconds. A step counts each kind of work that a reading
+  repeats, with a weight for its time, and no clock, so that a call has the same decision on a slow machine. The
+  [plan](../80-development/plans/2026-12-29-guard-variables-plan.md#15-the-limits) has the numbers.
+- **The answer for a path and the files of a glob are kept until the call ends.** A count alone refuses normal work, such as a
+  loop of 40 words with a `grep` in many files.
 - **The lists are closed.** The owner decided on 2026-12-29 that the page lists the ways to set and
   to use a variable, and that a test is the contract. The lead confirmed the ways that stay out. Each one has its line
   and its reason under "Values that the guard does not know".

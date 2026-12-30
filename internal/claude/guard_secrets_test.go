@@ -282,11 +282,11 @@ func TestGuardListsNoFolderForQuotedGlob(t *testing.T) {
 		{guardBash, `head "a?b"`, 0},
 		{guardBash, `head a\*b`, 0},
 		{guardBash, "head '[a]b'", 0},
-		// The words of the command, and then the folders of the search.
-		{guardBash, "grep -r x a*b", 2},
+		// The guard keeps the files of the words for the folders of the search.
+		{guardBash, "grep -r x a*b", 1},
 		{guardBash, "grep -r x 'a*b'", 0},
-		// The words of the command, and then the files of the cat.
-		{guardBash, "cat a*b", 2},
+		// The guard keeps the files of the words for the files of the cat.
+		{guardBash, "cat a*b", 1},
 		{guardBash, "cat 'a*b'", 0},
 		{guardBash, "cat < 'a*b'", 0},
 		// The tool takes its path as it is.

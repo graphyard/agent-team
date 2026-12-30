@@ -2455,10 +2455,12 @@ line here, because a call with it needs the worktree of another task: `TestGuard
 - `task-read` `C=<task>/briefs/brief-developer.md`: `cat $C`, `cat <$C`, `sed -n 1p $C`
 
 **Limits on the values.** The guard refuses a call as `parse` when its variables have more than
-1000 values, or when the call has more than 1000 readings with values or more than 11,000 steps. A step is a command, a reading of the options of
-a command, or 50 characters of its words, and a quoted text counts three times. Values multiply: 10 variables with two
-values each give 1024 readings. Such a call passes for no reason that a reader sees, so it does not pass
-(`TestGuardVariableLimits`).
+1000 values, or when the call has more than 1000 readings with values or more than 11,000 steps. A step is a program, also behind a wrapper
+or `-exec`, a reading of its options, or 50 characters of its words, and a quoted text counts three times. Each word, each path that a rule
+judges, and each folder and file of a glob is a part of a step. The guard keeps the answer for a path and the files of a glob until the call ends. So
+`for w in <120 words>; do grep -l "$w" /usr/share/*/*/*; done` passes: only its first reading looks at the files. Values multiply:
+10 variables with two values each give 1024 readings. Such a call passes for no reason that a reader sees, so it does not pass
+(`TestGuardVariableLimits`). [ADR 0061](90-decisions/0061-values-of-variables-in-the-guard.md) has the reason for the steps.
 
 **Normal work that is refused.** The refusal of a reading with values says that a variable gives it, and names the way
 out (`TestGuardValueReason`). There are two causes:
@@ -3237,7 +3239,8 @@ limits of the guard:
 A call of the guard used 50 ms of CPU time for a short command, 52 ms for a
 command of 1400 characters, 47 ms for one with braces and globs, and 52 ms for one with a loop and three
 variables (100 runs each, Linux, Python 3.14, load 16 on 24 CPUs). Python starts and compiles the script at each call.
-The values of the variables add at most 2 seconds to the longest call that passes.
+The values of the variables add at most 2 seconds of CPU time to a call that passes: the limit of the steps is set for this
+(**Limits on the values**).
 
 ### 9.2 `launch`
 
