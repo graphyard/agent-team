@@ -13,7 +13,7 @@ this call with the program `claude`. Claude Code removes the token of the member
 call had no login, and the plugin wrote a pause and turned its model calls off.
 
 - **A service with the token.** The launch script of a member with TokenEconomizer starts `agent-team judge serve` before
-  it becomes `claude`. The service has the token and makes the call. Hooks, Bash commands and MCP servers get no token.
+  it becomes `claude`. The service has the token and makes the call. It gives no token to a hook, a Bash command or an MCP server.
 - **A stand-in with none.** The script puts the folder `judge/bin` of the member first on the `PATH`. Its program `claude`
   runs `agent-team judge ask`, which passes the text of the hook to the service. The script finds the real `claude` before
   this change, and the member and the service run that one.

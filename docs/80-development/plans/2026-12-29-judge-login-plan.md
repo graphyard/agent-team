@@ -201,7 +201,8 @@ The call reads no settings, but no run shows that nothing else in its folder has
 | The launch shell, which becomes `claude` | yes | yes |
 | The service | not there | yes, for the life of the member |
 | The model call | not there with a token | yes, for one call |
-| A hook, the stand-in, a Bash command, an MCP server | no | no |
+| A hook, the stand-in of a hook, a Bash command | no | no |
+| An MCP server | no run shows it ([B-245](../backlog/B-245.md)) | the same as today |
 
 The new holders are processes of the same user, as `claude` of the member is today. A program of the user can read the
 environment of all of them, and the guard refuses that in a direct call. So T3 holds: the number of the processes grows,
