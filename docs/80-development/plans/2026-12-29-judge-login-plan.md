@@ -338,38 +338,66 @@ PID or by the number of the group, and then checks that none is left.
 for `claude` and the change of the `PATH`, the check of `--parent`, the kill of the group, the unlink rule of the socket,
 each limit, each condition of the lift, and each word of the fixed form.
 
-**The live run of the user** (T1), after the code. This block did not run, also not with the fake `claude`, because it needs
-`hc` and the new `start`:
+**The live run** (T1), after the code. The coordinator runs it, in a small project of its own with a team of its own. Its
+first command stops a team, so in this project it would stop the team that works. This block did not run, also not with the
+fake `claude`, because it needs `hc` and the new `start`.
+
+The project has a pause file of an older session, `.agent-team/state/<team>/tokeneconomizer/hosts/claude/sidecall.json`, with
+`{"at": 1798174860.0, "reason": "Not logged in"}`. It also has a script that fails each time with the same line, and this
+line has the word `FAILED`.
 
 ```sh
 # 1. The older session of the team ends first: it would write the pause again.
 agent-team stop
-# 2. The project needs 5 green turns before. This file has them in "resolved_turns".
-cat .agent-team/state/<team>/tokeneconomizer/repos/*/claude/envelope.json
-# 3. Start the new session.
+# 2. Start the new session. It prints that it lifted the pause.
 agent-team start "$(agent-team build)"
-# 4. Ask one member: "Run the same failing test 20 times, each time in a call of its own, with no change between them. Then
-#    run sleep 60, and then the test one more time." All of this is one turn.
-# 5. The condition for each check below: this prints a line that ends with "answer".
-grep 'answer$' .agent-team/sessions/<id>/machines/local/<member>/judge/log
+# 3. Give one member 5 short tasks that end well, each one a turn of its own. Then count them in "resolved_turns".
+cat .agent-team/state/<team>/tokeneconomizer/repos/*/claude/envelope.json
+# 4. Ask this member: "Run the same failing script 30 times, each time in a call of its own, with no change between them.
+#    Then run sleep 60, and then the script one more time." All of this is one turn.
+# 5. The condition for step 6 and for the screen of the member:
+grep ': answer$' .agent-team/sessions/<id>/machines/local/<member>/judge/log
 # 6. Only then:
 ls .agent-team/state/<team>/tokeneconomizer/hosts/claude/
 ```
 
-With no line in step 5, the judge made no call, and nothing below is shown. With the line, the real `claude` worked with only
-the variables of section 4. The folder of step 6 has no `sidecall.json`. The member shows no warning about a login, and none
-about the installation of Claude Code.
+| Check | A pass | No pass |
+|---|---|---|
+| Step 3, the list `resolved_turns` | 5 numbers or more | Fewer numbers, or no file. Give more short tasks first. |
+| Step 5, the log | One line or more. The service writes `: answer` at the end only for a good call. | No line. A line of the log that ends with `claude gave no answer` is a failed call. With no line of a call at all, nobody asked the judge. In both cases, step 6 shows nothing. |
+| Step 6, the folder | The list has no `sidecall.json` | The list has it. An error that the folder is not there means a wrong path, because the old pause was in it. |
+| The screen of the member | No warning about a login, and none about the installation of Claude Code | One of these warnings |
 
-The numbers come from the plugin. `rules.py:41` has `"gate_min_turns": 18`, and `rules.py:87` gives no judge while
-`state.turns < thr["gate_min_turns"]`. `envelope.py:122` lowers this number only for a project with short turns:
-`_clamp(0.6 * p90t, 6, base["gate_min_turns"])`. `rules.py:30` has `"envelope_min_samples": 5`, and `controller.py:409` gives
-no judge while `envelope is None`. The verdict comes to the member at a later call, because the job runs in the background.
+With a line in step 5, the real `claude` worked with only the variables of section 4.
 
-*Tried on:* the state folder of this team, by the plan review with the real gate of the plugin (`gate.py`). Result: the
-judge starts at failing call 18, and with no green turn it never starts. So 20 calls are enough.
+The numbers come from the plugin at commit `747b8016`:
 
-Then the user ends the process `judge serve` of this member with `kill -9` and its PID. The member goes on, and
-`ps -o pid,ppid,stat,args --ppid <PID of the member>` shows if a dead entry (`Z`) stays.
+- **When the judge starts.** `rules.py:41` has `"gate_min_turns": 18`, and `rules.py:21` has `"min_turns": 20`.
+  `envelope.py:122-123` lowers both for a project with short turns, to 6 and 8 at the least. `controller.py:445` takes the
+  larger of the two. So with the default level of the guard, the judge starts at failing call 20 at the latest, and 30 calls
+  leave some room.
+- **The 5 short tasks.** `rules.py:30` has `"envelope_min_samples": 5`, and `controller.py:409` gives no judge while
+  `envelope is None`.
+- **The word `FAILED`.** The plugin counts a failed call only when its output matches `ERR_RE` (`state.py:20`). The word
+  `FAILED` matches. A line such as `FAIL test_total: expected 4` does not, and then the judge never starts.
+- **The last call.** The verdict comes to the member at a later call, because the job runs in the background.
+
+*Tried on:* the learned state of this team (500 green turns) and made-up states, with the real gate of the plugin. The probe
+of the plan review (`gate.py`) used only `gate_min_turns`, and not the rule of `controller.py:445`. So its result, failing
+call 18, was too low. The same probe with this rule gives:
+
+| State | `FAILED test_total: …` | `FAIL test_total: …` |
+|---|---|---|
+| This team | call 20 | never |
+| 5 green turns of one call | call 8 | never |
+| 4 green turns | never | never |
+
+No probe used the hooks of a real member.
+
+Then the coordinator ends the process `judge serve` of this member with `kill -9` and its PID, and gives the member one more
+short task. It is a pass when the member answers. `ps -o pid,ppid,stat,args --ppid <PID of the member>` then shows if a dead
+entry stays: a row with the state `Z`, or no row of the service. Both are a pass. A row of `judge serve` with another state
+means that the service still runs.
 
 ## 11. Files and commits
 
@@ -487,7 +515,7 @@ pause file and no `errors.log`.
 | Each count is computed | The counts of section 7 come from `count_judge.py`. The 3 hits of the first search come from `scripts/same-kind.sh`. The trial printed the 16 refused forms, the checks of each group and the 105 bytes. A `grep -c` on its output gives 63 passed and 4 failed, together 67. `wc -c` gives the 145 bytes. |
 | Each changed file and its dependents are listed | Section 11, with the four searches of the brief. The mode of `judge/` changes `internal/session/session.go`, which is in the list. |
 | "New" and "empty" have a rule | Section 1 has the exclusive `mkdir`, and `TestCallFolderIsNew` an entry that is there before the call. |
-| Each manual step was compared with real data | The live run of section 10, with the state folder of this team. The trial had 5 made-up green turns of 10 calls, which a real project does not have. |
+| Each manual step was compared with real data | The numbers of the live run of section 10, with the state folder of this team. The trial had 5 made-up green turns of 10 calls, which a real project does not have. |
 | A result is not called more than it is | Each section names the group that ran, and what no run shows. Section 12 has what is open. |
 
 Where each point of the brief is: A1 in section 2, A2 in 3, A3 in 4, A4 in 5, A5 in 6, A6 in 7, A7 in 8, A8 in 1, and A9 in
