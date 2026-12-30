@@ -51,32 +51,9 @@ the launch script of today, no `judge/` folder and no service (A8). The change a
 ## 2. The launch script
 
 The first part stays as it is, up to the loop that puts `-u <name>` into the arguments for each variable to remove.
-Then a member with the judge has this end:
-
-```sh
-agent_team_claude=$(command -v claude)
-agent_team_off=
-case $agent_team_claude in
-*=* | [!/]*) agent_team_off='the path of claude is not usable' ;;
-esac
-[ -f "$agent_team_claude" ] && [ -x "$agent_team_claude" ] || agent_team_off='there is no claude to run'
-case ${AGENT_TEAM_PROGRAM-} in
-*=* | [!/]* | '') agent_team_off='AGENT_TEAM_PROGRAM has no usable path' ;;
-esac
-[ -n "${CLAUDE_CODE_OAUTH_TOKEN-}" ] || agent_team_off='there is no token'
-[ -z "$agent_team_off" ] && [ ! -x "$AGENT_TEAM_PROGRAM" ] && agent_team_off="$AGENT_TEAM_PROGRAM is not there"
-if [ -n "$agent_team_off" ]; then
-  echo "the judge is off: $agent_team_off" >>'<judge>/log'
-  agent_team_claude=claude
-else
-  /usr/bin/env "$@" "$AGENT_TEAM_PROGRAM" judge serve --parent "$$" --claude "$agent_team_claude" '<judge>' \
-    </dev/null >>'<judge>/log' 2>&1 &
-  PATH='<judge>/bin':$PATH
-  AGENT_TEAM_CLAUDE_TRIED=$agent_team_claude
-  export PATH AGENT_TEAM_CLAUDE_TRIED
-fi
-exec /usr/bin/env "$@" "$agent_team_claude" <arguments>
-```
+Then a member with the judge has an end of its own. This plan does not copy it: the golden file
+[`internal/session/testdata/golden/core-only/machines/local/developer/launch`](../../../internal/session/testdata/golden/core-only/machines/local/developer/launch)
+has it, from the line `agent_team_claude=$(command -v claude)` to the `exec`. A test writes and compares this file.
 
 - **The real `claude`.** The script finds its path before it changes the `PATH`. The member and the service get this
   path, and not the stand-in.
@@ -92,7 +69,7 @@ exec /usr/bin/env "$@" "$agent_team_claude" <arguments>
   the parent of the service is the member.
 
 The groups `judge` and `launch` ran an older form of this script, with an `exec` of its own for a member with no judge, and
-only with the `sh` of Linux (`dash`). `TestLaunchJudge` runs the form above, also in `bash`, which is the `sh` of macOS
+only with the `sh` of Linux (`dash`). `TestLaunchJudge` runs the end that the build writes, also in `bash`, which is the `sh` of macOS
 (*from memory*).
 
 | Fault | The member | The judge |
@@ -101,10 +78,11 @@ only with the `sh` of Linux (`dash`). `TestLaunchJudge` runs the form above, als
 | A file `claude` that is no program stands first on the `PATH` | starts with the next one | on, with the next one. The shell passes over the file. |
 | `claude` is a wrapper that starts the next `claude` | starts with the next one | on |
 | Behind such a wrapper, a program `claude` that cannot run stands before the real one | starts with the real one, and the terminal shows a line about the other one | on |
+| The first program `claude` of the `PATH` cannot run | does not start, also with a second one that can run. The terminal shows the error. `agent-team start` refuses such a `claude` first. | none |
 | A wrapper that removes the token or cleans the environment | does not start. The message names the way out. | none |
 | A wrapper that takes the second `claude` of the `PATH` | does not start. The wrapper starts itself again and does not end. | none |
 | Such a wrapper, and there is no next `claude` | fails, as today, with a message that names the way out | none |
-| There is no token | starts, with no stand-in | off. The log has the reason. |
+| There is no token, or it has only blanks | starts, with no stand-in | off. The log has the reason. |
 | `AGENT_TEAM_PROGRAM` is missing: an older `start` | starts as today | the same |
 | `agent-team` moved, or is gone | starts as today | the same |
 | `agent-team` has another version with no command `judge serve` | starts, with the stand-in | off. The log has the usage error. |
@@ -283,7 +261,7 @@ A new start of a member sets its count to zero. This limits a mistake, and is no
 
 **The texts of errors.** The plugin writes a pause when a text matches `To authenticate|/login\b|\b[Nn]ot (?:logged|signed) in`.
 The service never passes on the text of a failed call. It gives `Not logged in` only when the real `claude` said so, and
-`claude gave no answer` for each other failure. A test compares each error text with this pattern.
+`claude gave no answer` for each other failure. `TestServeLimits` and `TestServeCounts` compare the texts that they give with this pattern.
 
 ## 8. The old pause
 
@@ -338,7 +316,7 @@ and it needs no rule of its own for this command.
 | Criterion | Test | The case that it must fail on | Target |
 |---|---|---|---|
 | T2 | `TestJudgeWithRealHook` in `internal/sourcescheck`: a real `PostToolUseFailure` hook starts the job of the plugin, with a fake `claude`. The verdict is stored. | the launch script of today, which gives the pause | `make sources-check` |
-| T1, A2 | `TestAskForms`: the fixed form passes, and 16 other forms are refused, counted | a form with one word more or less | `make test` |
+| T1, A2 | `TestAskForms`: 35 other forms are refused, counted. `TestServeCall`: the fixed form passes. | a form with one word more or less | `make test` |
 | T3, A3 | `TestServeCall`: arguments, folder, config folder, input and names of the variables of the real call | a service that passes on an argument or its whole environment | `make test` |
 | T3, V1-1 | `TestCallFolderIsNew`: entries that are there before the call, in the old place `call/` and in the folder with the name of the call. The first has no effect, and the second refuses the call. A start of the service removes the folders of an older one, and a link but not its target. Counted. | a service that accepts a folder that is there, as the trial did | `make test` |
 | T3 | `TestTextIsPlain`: 15 texts, counted | a service that passes the text on with no change | `make test` |
@@ -348,11 +326,11 @@ and it needs no rule of its own for this command.
 | A4 | `TestServeModes`: the exact mode of `socket` (`0600`), the folder of the call and its `config/` (`0700`) and its `mcp.json` (`0600`), during a call, and the umask of `claude` (`077`) | a service with only the umask, whose socket has `0700` | `make test` |
 | A4 | `TestJudgeFolderMode` in `internal/session`: the exact mode of `judge/` (`0700`) and `bin/claude` (`0755`) after a build | a build that makes `judge/` with the mode of the other folders, `0750` | `make test` |
 | A5 | `TestServeEnds`: each end of section 6, idle and in a call, counted. It knows the service, the call and the member by their PIDs, and the group of the call by its number, and never by a word of a command line. After a killed service, the group is gone and the member runs. | a service that does not look at its parent, and a call with no pipe, whose group must stay | `make test` |
-| A6 | `TestServeLimits`: each row of section 7, and each error text against the pattern of the plugin | each limit removed | `make test` |
+| A6 | `TestServeLimits`, `TestServeCounts` and `TestServiceAnswers`: each row of section 7. The first two compare their error texts with the pattern of the plugin. | each limit removed | `make test` |
 | T4, A7 | `TestStartLiftsPause`: a pause, a pause whose reason was cut before the words on the login, a link, a linked folder, a folder, a large file, no JSON, a list, no number in `at`, no file, counted, each with its message | a lift that looks for `Not logged in`, and a lift with no look at the form | `make test` |
-| A1 | `TestLaunchJudge`: the member starts in each row of the table of section 2, in `sh` and `bash`, with its arguments | a script that uses the name `claude` after the change of the `PATH` | `make test` |
+| A1 | `TestLaunchJudge`: 48 cases, counted, in `sh` and `bash`, with faults of `claude`, `AGENT_TEAM_PROGRAM`, the token and the log from the table of section 2. The member starts with its arguments, or a wrapper fails with its message. It has no first `claude` that cannot run, which `TestStartFailsAtEachStep` has for `start`, and no wrapper that takes the second `claude`. | a script that uses the name `claude` after the change of the `PATH` | `make test` |
 | A8 | `TestNoJudgeWithoutTool`: a persona with `core_tools: {tokeneconomizer: false}` | a build that adds the stand-in for each member | `make test` |
-| T5 | the golden files, `TestHelp` cases for the two commands, and `make mdlint` | an old golden file | `make test` |
+| T5 | the golden files, `TestHelpText` with the two commands, and `make mdlint` | an old golden file | `make test` |
 
 The fake `claude` of the tests is a program of the test, as in `internal/session/testdata`. No test runs the real one.
 The fixed form is one constant in `internal/judge`. `make sources-check` compares it with the plugin at its tested version
@@ -432,8 +410,9 @@ means that the service still runs.
 
 | Commit | Files |
 |---|---|
-| 1. The commands | the new package `internal/judge` (service, stand-in, lift), `cmd/agent-team/commands.go` and `help.go` with their tests, `CLAUDE.md` (package map), ADR 0062 with its index row and the notes in ADR 0002 and ADR 0053, `docs/20-config-generator.md` (section 10) |
-| 2. The members use them | `internal/session/launch.go`, `session.go` and `open.go` (a member names its TokenEconomizer state), `internal/teamcore/start.go` and `variables.go`, `internal/project/project.go` and `internal/resolve/capability.go` (`pass_env` refuses `AGENT_TEAM_PROGRAM`, and an `env` each `AGENT_TEAM_*`), the tests, the golden files, `.gitignore` (git must not ignore the golden `judge/bin/`), `internal/sourcescheck`, the docs below, and `B-274` to `done/` with `make index` |
+| 1. The commands | the new package `internal/judge/` (service, stand-in, lift, with their tests), `cmd/agent-team/commands.go` and `cmd/agent-team/help.go` with `cmd/agent-team/judge_test.go`, `cmd/agent-team/help_test.go`, `cmd/agent-team/taskcleanup_test.go` and `cmd/agent-team/testdata/`, `CLAUDE.md` (package map), `docs/90-decisions/0062-a-login-for-the-judge.md` with its row in `docs/90-decisions/README.md` and the notes in `docs/90-decisions/0002-core-tools.md` and `docs/90-decisions/0053-start-and-stop.md`, `docs/20-config-generator.md` (section 10) |
+| 2. The members use them | `internal/session/launch.go`, `internal/session/session.go` and `internal/session/open.go` (a member names its TokenEconomizer state) with `internal/session/judge_test.go`, `internal/session/launch_test.go`, `internal/session/export_test.go`, `internal/session/testdata/judge/` and the golden files, `internal/teamcore/start.go`, `internal/teamcore/variables.go` and `internal/teamcore/host.go` with `internal/teamcore/judge_internal_test.go`, `internal/teamcore/start_internal_test.go` and `internal/teamcore/contract_internal_test.go`, `internal/project/project.go` and `internal/resolve/capability.go` with `internal/resolve/capability_test.go` (`pass_env` refuses `AGENT_TEAM_PROGRAM`, and an `env` each `AGENT_TEAM_*`), `cmd/agent-team/main_test.go`, `cmd/agent-team/teamcommands_test.go`, `.gitignore` (git must not ignore the golden `judge/bin/`), `internal/sourcescheck/`, `docs/25-tool-sources.md`, `.coverage-baseline.json`, the docs below, and `B-274` to `done/` with `docs/80-development/40-backlog.md` from `make index` |
+| 3. The later commits | `internal/claude/hook.go` with `internal/claude/guard_herdr_test.go` (the guard refuses `agent-team judge`), `docs/80-development/backlog/B-007.md` (the reserved names), `docs/80-development/backlog/B-254.md` and `docs/80-development/backlog/B-286.md` (points that stay open), and more changes in the files of the two rows above |
 
 These places change with commit 2, and no search of the table below finds them:
 
@@ -447,7 +426,8 @@ These places change with commit 2, and no search of the table below finds them:
 The golden files change with `AGENT_TEAM_UPDATE_GOLDEN=1 go test ./internal/session/`: each `launch`, its hash in
 `manifest.json`, and one new `judge/bin/claude` for each member. An older session has no judge and still starts.
 
-**The sentences that change.** The searches are those of the brief, without `testdata`, research, plans and closed items.
+**The sentences that change.** The searches are those of the brief, without `testdata`, research, plans and closed items. The line
+numbers here and in the table of places above are those of the start tip `3cba2856`.
 
 | Search | Change | Keep, with the reason |
 |---|---|---|
