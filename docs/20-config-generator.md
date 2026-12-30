@@ -3212,8 +3212,9 @@ The end of the launch script does this:
 
 The script turns the judge off when it finds no token, no usable path of `claude` or no usable path of `agent-team`. It then
 leaves out steps 2 and 3, writes the reason to the log, and gives `env` the name `claude` and not a path. So the member starts
-as one with no judge, and there is no stand-in. The rest of this section is about a member with the judge on, but where it
-names another case.
+as one with no judge, and there is no stand-in. In each other case the judge is on: the script starts the service, or
+tries to, also when the service then gives no answer. The rest of this section is about a member with the judge on, but where
+it names another case.
 
 The `claude` of a user can be a wrapper that looks for the next `claude` on the `PATH`. It then finds the stand-in. A hook
 and a Bash command of a member have no token, so a stand-in that has one does not run for a hook. It becomes the next `claude`
@@ -3239,8 +3240,8 @@ The member starts in each case of this table that has a real `claude`:
 | Such a wrapper, and there is no next `claude` | fails, as without the judge, with a message that names the way out | none |
 | No token | starts, with no stand-in | off. The log has the reason. |
 | `AGENT_TEAM_PROGRAM` is not set, has no usable path, or names no program | starts, with no stand-in | off. The log has the reason. |
-| That `agent-team` has no command `judge serve`, or the service cannot listen, or it ends | starts, with the stand-in | off. The log has the reason, and the stand-in fails with a message. |
-| Nobody can write the log | starts | off. The terminal shows the error of the shell. |
+| That `agent-team` has no command `judge serve`, or the service cannot listen, or it ends | starts, with the stand-in | no answer. The log has the reason, and the stand-in fails with a message. |
+| Nobody can write the log | starts | no answer. The terminal shows the error of the shell. |
 
 The table leaves out three kinds of wrapper, with which the member does not start when the judge is on. The way out for each
 one is to put the folder of the real `claude` first on the `PATH`. For the first two, the message says so:

@@ -56,8 +56,9 @@ Then a member with the judge has an end of its own. This plan does not copy it: 
 has it, from the line `agent_team_claude=$(command -v claude)` to the `exec`. A test writes and compares this file.
 
 The script turns the judge off when it finds no token, no usable path of `claude` or no usable path of `agent-team`. The
-member then starts by the name `claude`, as today, with no service and no stand-in. The points and the rows below are about a
-member with the judge on, but where they name another case.
+member then starts by the name `claude`, as today, with no service and no stand-in. In each other case the judge is
+on, also when the service gives no answer. The points and the rows below are about a member with the judge on, but where they
+name another case.
 
 - **The real `claude`.** The script finds its path before it changes the `PATH`. The member and the service get this
   path, and not the stand-in.
@@ -89,14 +90,16 @@ only with the `sh` of Linux (`dash`). `TestLaunchJudge` runs the end that the bu
 | There is no token, or it has only blanks | starts, with no stand-in | off. The log has the reason. |
 | `AGENT_TEAM_PROGRAM` is missing: an older `start` | starts as today | the same |
 | `agent-team` moved, or is gone | starts as today | the same |
-| `agent-team` has another version with no command `judge serve` | starts, with the stand-in | off. The log has the usage error. |
+| `agent-team` has another version with no command `judge serve` | starts, with the stand-in | no answer. The log has the usage error. |
 | `agent-team` has another version with this command | starts, with the stand-in | on. The command line is the contract between the versions. |
-| The service cannot listen, or ends | starts, with the stand-in | off. The log has the reason. The stand-in fails with a message that writes no pause. |
-| Nobody can write the log | starts | off. The terminal shows the error of the shell. |
+| The service cannot listen, or ends | starts, with the stand-in | no answer. The log has the reason. The stand-in fails with a message that writes no pause. |
+| Nobody can write the log | starts | no answer. The terminal shows the error of the shell. |
 
 Shown in the group `launch`: a path with `=` for each program, no `AGENT_TEAM_PROGRAM`, a relative one, one that is gone, one
 with no command `judge`, the file that is no program, the closed folder and no `claude` at all. The group `limits` showed the
-missing token. Not shown: another version that has the command, and a service that cannot listen (*inference*).
+missing token. A later run, with the real `agent-team` and a fake `claude`, had a service that cannot listen, because nobody can
+write in its folder. The member started with the stand-in, the log had the reason, and the stand-in failed with its message.
+Not shown: another version that has the command (*inference*).
 
 **The order of the `PATH` in the Bash tool.** It does not matter. A hook gets the environment of the `claude` process and
 reads no profile (*inference*, with the probe of the user from 2026-12-26). In a Bash command, the guard refuses each
@@ -286,8 +289,9 @@ file with no JSON object stay, and the group `judge` showed a verdict after a li
 and its place in `start`.
 
 **An older session of the same team that still runs** shares the state folder. Its judge has no login, so its next call
-writes the pause again, and the judge of the new session is off too (*inference* from the code of the plugin). The next `start` lifts it. The service does not lift
-it again, because the two sessions would then make failed calls in turn. The user guide says: stop the older session first.
+writes the pause again, and the plugin then makes no call in the new session (*inference* from the code of the plugin). The next
+`start` lifts it. The service does not lift it again, because the two sessions would then make failed calls in turn. The user
+guide says: stop the older session first.
 
 ## 9. The commands
 
@@ -427,9 +431,10 @@ These places change with commit 2, and no search of the table below finds them:
 | The package comment of `internal/session/session.go` | It names the folder `judge/`. |
 | `docs/07-user-guide.md`, "Stop the team" | It says to stop the older session of a team before the start of a new one, and why. |
 
-The golden files change with `AGENT_TEAM_UPDATE_GOLDEN=1 go test ./internal/session/`: each `launch`, one new
-`judge/bin/claude` for each member and, in commit 3, each of the 9 `guard.py`, with their hashes in `manifest.json`. An older
-session has no judge and still starts.
+The golden files change with `AGENT_TEAM_UPDATE_GOLDEN=1 go test ./internal/session/`: for each member with the
+judge, its `launch` and one new `judge/bin/claude`, and in commit 3 each of the 9 `guard.py`. In `manifest.json`, only the
+lines for the new `judge/bin/claude` are new, because the golden file hides each hash. An older session has no judge and
+still starts.
 
 **The sentences that change.** The searches are those of the brief, without `testdata`, research, plans and closed items. The line
 numbers here and in the table of places above are those of the start tip `3cba2856`.
