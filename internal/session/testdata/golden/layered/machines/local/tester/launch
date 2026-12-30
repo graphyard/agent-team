@@ -31,7 +31,10 @@ esac
 case ${AGENT_TEAM_PROGRAM-} in
 *=* | [!/]* | '') agent_team_off='AGENT_TEAM_PROGRAM has no usable path' ;;
 esac
-[ -n "${CLAUDE_CODE_OAUTH_TOKEN-}" ] || agent_team_off='there is no token'
+case ${CLAUDE_CODE_OAUTH_TOKEN-} in
+*[![:space:]]*) ;;
+*) agent_team_off='there is no token' ;;
+esac
 [ -z "$agent_team_off" ] && [ ! -x "$AGENT_TEAM_PROGRAM" ] && agent_team_off="$AGENT_TEAM_PROGRAM is not there"
 if [ -n "$agent_team_off" ]; then
   echo "the judge is off: $agent_team_off" >>'$ROOT/.agent-team/sessions/golden/machines/local/tester/judge'/log

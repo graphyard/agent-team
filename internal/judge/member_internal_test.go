@@ -85,6 +85,7 @@ func fixed() []string {
 type member struct {
 	t              *testing.T
 	dir, home, tmp string
+	token          string // token is the value of TokenVar.
 	limits         limits
 	cmd            *exec.Cmd
 	groups         []int // groups are the groups of the calls.
@@ -97,7 +98,7 @@ func newMember(t *testing.T, sub string) *member {
 	base := t.TempDir()
 	m := &member{
 		t: t, dir: filepath.Join(base, sub), home: filepath.Join(base, "home"), tmp: filepath.Join(base, "tmp"),
-		limits: defaultLimits(),
+		token: marked, limits: defaultLimits(),
 	}
 	for _, d := range []string{m.dir, m.home, m.tmp} {
 		m.check(os.MkdirAll(d, testPerm))
@@ -118,7 +119,7 @@ func (m *member) environ() []string {
 	return []string{
 		"PATH=/usr/bin:/bin", "HOME=" + m.home, "TMPDIR=" + m.tmp, "LANG=C", "LC_ALL=C", "TERM=dumb",
 		"HTTPS_PROXY=http://127.0.0.1:9", "GH_TOKEN=other", "CLAUDE_CONFIG_DIR=/of/the/session",
-		TokenVar + "=" + marked,
+		TokenVar + "=" + m.token,
 		"GOCOVERDIR=" + coverDir(),
 		varLimits + "=" + fmt.Sprintf(limitForm, l.text, l.answer, l.read, l.call, l.ask, l.hourly),
 	}

@@ -159,7 +159,10 @@ esac
 case ${` + ProgramVar + `-} in
 *=* | [!/]* | '') agent_team_off='` + ProgramVar + ` has no usable path' ;;
 esac
-[ -n "${` + judge.TokenVar + `-}" ] || agent_team_off='there is no token'
+case ${` + judge.TokenVar + `-} in
+*[![:space:]]*) ;;
+*) agent_team_off='there is no token' ;;
+esac
 [ -z "$agent_team_off" ] && [ ! -x "$` + ProgramVar + `" ] && agent_team_off="$` + ProgramVar + ` is not there"
 if [ -n "$agent_team_off" ]; then
   echo "the judge is off: $agent_team_off" >>%[1]s/log

@@ -66,7 +66,7 @@ func askWithin(o *AskOptions, l limits) error {
 	switch {
 	case slices.Equal(o.Args, []string{"--version"}):
 		return version(o)
-	case value(o.Environ, TokenVar) != "":
+	case token(o.Environ) != "":
 		return next(o)
 	case slices.Equal(o.Args, []string{"--help"}):
 		return put(stdout, "This claude only passes on the model call of TokenEconomizer, with these flags:\n"+

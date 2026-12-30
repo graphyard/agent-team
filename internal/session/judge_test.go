@@ -90,6 +90,7 @@ func judgeCases(t *testing.T) map[string]judgeCase {
 		"no log":              {usual, program, own, served, ""},
 		"no log, no program":  {usual, "", own, programOff, ""},
 		noToken:               {usual, program, own, judgeOff + "there is no token\n", ""},
+		blankToken:            {usual, program, own, judgeOff + "there is no token\n", ""},
 	}
 	wrap := filepath.Join(stub, "wrap")
 	for name, left := range map[string]string{"exec": usual, "child": usual, "skip": wrap + "/skip:" + usual} {
@@ -104,9 +105,10 @@ func judgeCases(t *testing.T) map[string]judgeCase {
 
 // The cases in which more than the rows of judgeCases differs.
 const (
-	noToken = "no token"
-	inChild = "wrapper, child"
-	noNext  = "wrapper, no next claude"
+	noToken    = "no token"
+	blankToken = "a blank token"
+	inChild    = "wrapper, child"
+	noNext     = "wrapper, no next claude"
 	// oldList is a start from a member, which has a list of its own.
 	oldList = "wrapper, with an old list"
 )
@@ -118,7 +120,7 @@ const (
 // its child.
 func TestLaunchJudge(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 38)
+	compared := testutil.CountCases(t, 40)
 	cases := judgeCases(t)
 	for _, shell := range []string{"sh", "bash"} {
 		for name, c := range cases {
@@ -215,7 +217,11 @@ func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 // The member waits for the file wait; "" is none.
 func (c *judgeCase) environ(name, wait string) []string {
 	env := []string{"PATH=" + c.path, "ASK=" + os.Args[0], "WAIT=" + wait}
-	if name != noToken {
+	switch name {
+	case noToken:
+	case blankToken:
+		env = append(env, judge.TokenVar+"= \t\r\n")
+	default:
 		env = append(env, aToken)
 	}
 	if c.program != "" {

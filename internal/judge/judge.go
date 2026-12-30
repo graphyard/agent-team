@@ -124,6 +124,9 @@ func callEnv(env []string) []string {
 	})
 }
 
+// token returns the token in env, or "" when TokenVar has only blanks.
+func token(env []string) string { return strings.Trim(value(env, TokenVar), " \t\n\v\f\r") }
+
 // value returns the last value of the variable name in env, or "".
 func value(env []string, name string) string {
 	found := ""

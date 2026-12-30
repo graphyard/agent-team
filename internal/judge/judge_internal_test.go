@@ -260,12 +260,14 @@ func realPath(t *testing.T, path string) string {
 func TestTextIsPlain(t *testing.T) {
 	t.Parallel()
 	const noWord = "the text does not start with a word"
-	compared := testutil.CountCases(t, 13)
+	compared := testutil.CountCases(t, 15)
 	for text, want := range map[string]string{
 		"@x is first":        "(at)x is first",
 		"in the @x middle":   "in the (at)x middle",
 		"on a line\n@x":      "on a line\n(at)x",
 		"two @@x":            "two (at)(at)x",
+		"wide \uff20x":       "wide (at)x",
+		"small \ufe6bx":      "small (at)x",
 		"a /x, !y, #z, &v":   "a /x, !y, #z, &v",
 		" You are, \u00fc\n": " You are, \u00fc\n",
 		"/x":                 "",
@@ -298,8 +300,11 @@ func TestTextIsPlain(t *testing.T) {
 // the error for no answer, and the log does not have the token.
 func TestAnswerHasNoToken(t *testing.T) {
 	t.Parallel()
-	const noAnswer = "agent-team: claude gave no answer\n"
-	compared := testutil.CountCases(t, 7)
+	const (
+		noAnswer   = "agent-team: claude gave no answer\n"
+		withBlanks = "with blanks"
+	)
+	compared := testutil.CountCases(t, 8)
 	for name, c := range map[string]struct {
 		keys   string // keys are the keys of the answer after the first one.
 		passes bool
@@ -311,11 +316,15 @@ func TestAnswerHasNoToken(t *testing.T) {
 		"two times":   {`"result":"yes","usage":{"a":"` + marked + `","a":1}`, false},
 		"another key": {`"result":"yes","session_id":"` + marked + `"`, true},
 		"a part":      {`"result":"` + marked[1:] + `"`, true},
+		withBlanks:    {`"result":"` + marked + `"`, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
 			m := newMember(t, judgeDir)
+			if name == withBlanks {
+				m.token = " \t" + marked + "\r\n"
+			}
 			m.check(os.WriteFile(filepath.Join(m.home, "answer"), []byte(`{"type":"result",`+c.keys+`}`), testFile))
 			m.start()
 			got, log := m.ask(aText, fixed()...), m.read(m.dir, "log")
@@ -711,6 +720,7 @@ func TestServeRefuses(t *testing.T) {
 	}{
 		{&ServeOptions{Dir: "/d", Claude: "/c"}, none},
 		{&ServeOptions{Dir: "/d", Claude: "/c", Environ: []string{TokenVar + "="}}, none},
+		{&ServeOptions{Dir: "/d", Claude: "/c", Environ: []string{TokenVar + "= \t\r\n"}}, none},
 		{&ServeOptions{Dir: "d", Claude: "/c", Environ: token}, relative},
 		{&ServeOptions{Dir: "/d", Claude: "c", Environ: token}, relative},
 	} {

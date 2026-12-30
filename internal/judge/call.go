@@ -106,7 +106,7 @@ func (s *service) call(ctx context.Context, text []byte) ([]byte, error) {
 		return nil, context.Cause(ctx) //nolint:wrapcheck // It is errTime or the end of the member.
 	}
 	answer, err := result(&out, errOut.kept, err)
-	if err == nil && has(answer, value(s.env, TokenVar)) {
+	if err == nil && has(answer, token(s.env)) {
 		s.sayf("an answer was refused")
 		return nil, errNoAnswer
 	}
@@ -116,7 +116,9 @@ func (s *service) call(ctx context.Context, text []byte) ([]byte, error) {
 // plain returns text in a form that claude reads as plain text, or an error when
 // text does not start with a word. Each text of the plugin starts with one.
 func plain(text []byte) ([]byte, error) {
-	text = bytes.ReplaceAll(text, []byte("@"), []byte("(at)"))
+	for _, sign := range []string{"@", "\uff20", "\ufe6b"} {
+		text = bytes.ReplaceAll(text, []byte(sign), []byte("(at)"))
+	}
 	first, _ := utf8.DecodeRune(bytes.TrimSpace(text))
 	if first != '(' && !unicode.IsLetter(first) {
 		return nil, fmt.Errorf("%w does not start with a word", errText)

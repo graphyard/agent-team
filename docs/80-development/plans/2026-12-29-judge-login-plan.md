@@ -325,8 +325,8 @@ and it needs no rule of its own for this command.
 | T1, A2 | `TestAskForms`: the fixed form passes, and 16 other forms are refused, counted | a form with one word more or less | `make test` |
 | T3, A3 | `TestServeCall`: arguments, folder, config folder, input and names of the variables of the real call | a service that passes on an argument or its whole environment | `make test` |
 | T3, V1-1 | `TestCallFolderIsNew`: entries that are there before the call, in the old place `call/` and in the folder with the name of the call. The first has no effect, and the second refuses the call. A start of the service removes the folders of an older one, and a link but not its target. Counted. | a service that accepts a folder that is there, as the trial did | `make test` |
-| T3 | `TestTextIsPlain`: 13 texts, counted | a service that passes the text on with no change | `make test` |
-| T3 | `TestAnswerHasNoToken`: 7 answers, counted | a service that passes on an answer that has the token | `make test` |
+| T3 | `TestTextIsPlain`: 15 texts, counted | a service that passes the text on with no change | `make test` |
+| T3 | `TestAnswerHasNoToken`: 8 answers, counted | a service that passes on an answer that has the token | `make test` |
 | T3 | `TestTokenNowhere`: a made-up token is in no file, argument, log or answer | a log line with the environment | `make test` |
 | A4 | `TestServeLongPath`: a judge folder whose socket has an absolute path of 145 bytes or more gives an answer | in the same folder, a listen on the absolute path of the socket, which must fail | `make test` |
 | A4 | `TestServeModes`: the exact mode of `socket` (`0600`), the folder of the call and its `config/` (`0700`) and its `mcp.json` (`0600`), during a call, and the umask of `claude` (`077`) | a service with only the umask, whose socket has `0700` | `make test` |
