@@ -3246,6 +3246,11 @@ folder of the real `claude` first on the `PATH`. For the first two, the message 
 - A wrapper that does not take the first other `claude` on the `PATH`, for example one that takes the second of the list. With
   the stand-in in the list, that is the wrapper itself. It starts itself again and again with no message, and does not end.
 
+The member does not start either when the first program `claude` of the `PATH` cannot run, for example because its interpreter
+is gone. The launch script gives `env` the path of that one, so no second `claude` starts in its place, and the terminal shows
+the error. A first `claude` that is a text with no `#!` line runs by `/bin/sh`, and an empty one ends at once with no message.
+`agent-team start` refuses each of these before it starts a member, because its `claude --version` gives no version.
+
 A token of only blanks is no token for the launch script, the stand-in and the service. The three must agree: else a member
 whose `claude` is a wrapper gets a stand-in that refuses its start.
 

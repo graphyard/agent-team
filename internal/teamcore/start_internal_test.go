@@ -1990,7 +1990,8 @@ func TestStartFailsAtEachStep(t *testing.T) {
 		"2, the core runs": {func(tm *team) {
 			tm.addCore(7, roleServe, coreName, tm.configHome())
 		}, "runs already", hasLock},
-		"3, the config": {func(tm *team) { tm.fake.answer = answers("claude", "", "x", 1) }, callVersion, hasLock},
+		"3, a broken claude": {(*team).brokenClaude, callVersion, hasLock},
+		"3, the config":      {func(tm *team) { tm.fake.answer = answers("claude", "", "x", 1) }, callVersion, hasLock},
 		"3, the record": {
 			func(tm *team) { tm.check(os.MkdirAll(filepath.Join(tm.dir, "run.json", "x"), 0o750)) },
 			"run.json", hasRecord,
@@ -2014,7 +2015,7 @@ func TestStartFailsAtEachStep(t *testing.T) {
 			}
 		}, "1 of 2 members", hasRecord + " core 2"},
 	}
-	compared := testutil.CountCases(t, 9)
+	compared := testutil.CountCases(t, 10)
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -2029,6 +2030,23 @@ func TestStartFailsAtEachStep(t *testing.T) {
 				t.Errorf("a core runs: %v, but stderr is\n%s", core, &tm.err)
 			}
 		})
+	}
+}
+
+// brokenClaude puts a claude whose interpreter is gone before the one that can run on
+// the PATH. A run of the first one is a real one.
+func (tm *team) brokenClaude() {
+	tm.t.Helper()
+	dir := tm.t.TempDir()
+	broken := filepath.Join(dir, progClaude)
+	tm.check(os.WriteFile(broken, []byte("#!/gone\n"), 0o700)) //nolint:gosec // G306: a program
+	path := dir + string(filepath.ListSeparator) + value(tm.host.Environ, varPath)
+	tm.host.Environ = append(slices.Clone(tm.host.Environ), entry(varPath, path))
+	tm.host.run = func(ctx context.Context, p *program) (int, error) {
+		if p.path == broken {
+			return runProgram(ctx, p)
+		}
+		return tm.fake.run(ctx, p)
 	}
 }
 
