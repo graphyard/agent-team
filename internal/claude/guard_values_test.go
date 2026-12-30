@@ -502,8 +502,11 @@ func TestGuardVariablePairs(t *testing.T) {
 	rules := f.decisionsOf(t, len(seeds), func(i int) (variableSeed, string) { return seeds[i], seeds[i].call })
 	sections := map[string]int{}
 	pairs := checkedPairs(t, seeds, rules, sections)
-	at := func(i int) (variableSeed, string) { return pairs[i].seed, pairs[i].call }
-	for i, got := range f.decisionsOf(t, len(pairs), at) {
+	decided := inParts(t, "pairs", pairs, func(t *testing.T, pairs []variablePair) []string {
+		t.Helper()
+		return f.decisionsOf(t, len(pairs), func(i int) (variableSeed, string) { return pairs[i].seed, pairs[i].call })
+	})
+	for i, got := range decided {
 		pair := &pairs[i]
 		if pair.kind == pair.seed.kind {
 			sections[pair.seed.section()]++
@@ -521,6 +524,13 @@ func TestGuardVariablePairs(t *testing.T) {
 	if len(pairs) != 41171 {
 		t.Errorf("compared %d pairs, want 41171", len(pairs))
 	}
+	checkWrittenCalls(t, f)
+}
+
+// checkWrittenCalls checks that the harmless calls pass, and that the guard refuses each call of the sections
+// "refused" of guard-variable-seeds.txt.
+func checkWrittenCalls(t *testing.T, f *valuesFixture) {
+	t.Helper()
 	compared := testutil.CountCases(t, 38+10)
 	harmless := harmlessCalls(t)
 	decisions := f.decide(t, f.guards[memberDev], "{own}", harmless)

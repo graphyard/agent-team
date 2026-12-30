@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/testutil"
@@ -235,8 +236,8 @@ type stepResult struct {
 
 // TestGuardStepsCountEachLoop finds a loop of the guard that a value of a variable repeats and that no step counts. It
 // has no clock: it counts the function calls of Python that one more value adds, for each step that it adds. Its
-// shapes are each program that the guard has a rule for with each of stepKinds. It does not find a loop that
-// calls no function, or a loop over something that no kind has.
+// shapes are each program that the guard has a rule for with each of stepKinds, and the checks are over all of them. It
+// does not find a loop that calls no function, or a loop over something that no kind has.
 func TestGuardStepsCountEachLoop(t *testing.T) {
 	t.Parallel()
 	f := newValuesFixture(t)
@@ -250,15 +251,21 @@ func TestGuardStepsCountEachLoop(t *testing.T) {
 	for _, s := range shapes {
 		commands = append(commands, s.command(f, kinds))
 	}
-	var found struct {
-		Names  []string     `json:"names"`
-		Shapes []stepResult `json:"shapes"`
-	}
-	input := map[string]any{"folder": f.expand("{own}"), "commands": commands}
-	askGuard(t, f.guards[memberDev], stepsProgram, input, &found)
-	checkPrograms(t, found.Names, shapes, without)
+	var names atomic.Pointer[[]string] // Each part gives the same names.
+	results := inParts(t, "shapes", commands, func(t *testing.T, commands []stepCommand) []stepResult {
+		t.Helper()
+		var found struct {
+			Names  []string     `json:"names"`
+			Shapes []stepResult `json:"shapes"`
+		}
+		input := map[string]any{"folder": f.expand("{own}"), "commands": commands}
+		askGuard(t, f.guards[memberDev], stepsProgram, input, &found)
+		names.Store(&found.Names)
+		return found.Shapes
+	})
+	checkPrograms(t, *names.Load(), shapes, without)
 	refusals, compared, most := stepRefusals(t), testutil.CountCases(t, 4497), 0.0
-	for i, got := range found.Shapes {
+	for i, got := range results {
 		rule := "pass"
 		if at := slices.IndexFunc(refusals, func(r stepRefusal) bool { return r.has(shapes[i]) }); at >= 0 {
 			rule = refusals[at].rule

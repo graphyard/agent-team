@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -101,6 +102,37 @@ func askGuard(t *testing.T, g guardHook, program string, input, found any) {
 	if err != nil {
 		t.Fatalf("answer %q: %v", out, err)
 	}
+}
+
+// inParts gives ask the items in 4 parallel subtests, and returns the answers in the order of items. Each subtest has
+// every fourth item, so that slow items that stand together do not make one part long. A part with a missing answer
+// ends the test.
+func inParts[T, R any](t *testing.T, name string, items []T, ask func(t *testing.T, items []T) []R) []R {
+	t.Helper()
+	const parts = 4
+	found := make([]R, len(items))
+	done := t.Run(name, func(t *testing.T) {
+		for part := range parts {
+			t.Run(strconv.Itoa(part), func(t *testing.T) {
+				t.Parallel()
+				var own []T
+				for i := part; i < len(items); i += parts {
+					own = append(own, items[i])
+				}
+				answers := ask(t, own)
+				if len(answers) != len(own) {
+					t.Fatalf("%d answers, want %d", len(answers), len(own))
+				}
+				for i, answer := range answers {
+					found[part+i*parts] = answer
+				}
+			})
+		}
+	})
+	if !done {
+		t.FailNow()
+	}
+	return found
 }
 
 // words returns, for each wrapper, the words that start a command that it

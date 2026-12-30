@@ -347,14 +347,15 @@ func (c *valueCount) add(call string, given []recWords, args []string) {
 	}
 }
 
-// compareValues compares the given readings of g for calls with bash.
-func compareValues(t *testing.T, g guardHook, calls []string) valueCount {
+// compareValues compares the given readings of g for calls with bash. name is the name of its subtest.
+func compareValues(t *testing.T, name string, g guardHook, calls []string) valueCount {
 	t.Helper()
-	var given [][]recWords
-	askGuard(t, g, readingsProgram, calls, &given)
-	if len(given) != len(calls) {
-		t.Fatalf("the guard read %d calls, want %d", len(given), len(calls))
-	}
+	given := inParts(t, name, calls, func(t *testing.T, calls []string) [][]recWords {
+		t.Helper()
+		var given [][]recWords
+		askGuard(t, g, readingsProgram, calls, &given)
+		return given
+	})
 	var count valueCount
 	for i, lists := range recWordsOfBash(t, calls) {
 		if given[i] == nil {
@@ -388,7 +389,7 @@ func TestGuardValuesAgreeWithBash(t *testing.T) {
 	t.Parallel()
 	g := layoutGuard(t, t.TempDir(), memberDev)
 	calls := valueCalls(newValueMaker(randomSeed, "%n=$(echo k)"), 1500, "")
-	count := compareValues(t, g, calls)
+	count := compareValues(t, "calls", g, calls)
 	t.Logf("%+v", count)
 	if count.wrong > 0 || count.agrees < 1500 || count.unknown < 50 ||
 		count.unknown > 200 || count.passes > 15 || count.over > 300 {
@@ -402,13 +403,13 @@ func TestGuardValuesAgreeWithBash(t *testing.T) {
 		}
 	}
 	control := valueCalls(newValueMaker(randomSeed), 500, "u=$(echo k); ")
-	count = compareValues(t, g, control)
+	count = compareValues(t, "control", g, control)
 	t.Logf("control: %+v", count)
 	if count.wrong > 0 || count.unknown > 0 || count.agrees < 500 {
 		t.Errorf("the control calls have %+v, want no wrong and no unknown list", count)
 	}
 	bad := changedGuard(t, g, "found.append(None if GLOB.search(text) else text)", "found.append(None)")
-	count = compareValues(t, bad, control)
+	count = compareValues(t, "no value known", bad, control)
 	if count.wrong < 100 || count.unknown > 0 {
 		t.Errorf("a guard that knows no value has %+v on the control calls, want wrong lists with no excuse", count)
 	}
