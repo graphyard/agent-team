@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -99,5 +100,20 @@ func TestAskFails(t *testing.T) {
 		if err == nil || err.Error() != c.want {
 			t.Errorf("Ask(%+v) = %v, want %q", c.o, err, c.want)
 		}
+	}
+	bad := Ask(&AskOptions{Args: []string{helpCall}})
+	if bad != nil {
+		t.Errorf("--help with no output: %v", bad)
+	}
+}
+
+// TestWithReplaces checks that a variable is in the environment one time. A program
+// that gets it two times can read the old value.
+func TestWithReplaces(t *testing.T) {
+	t.Parallel()
+	env := []string{"A=1", "AB=2", "A=3"}
+	got := with(env, "A", []string{"/x", "/y"})
+	if !slices.Equal(got, []string{"AB=2", "A=/x:/y"}) || env[0] != "A=1" {
+		t.Errorf("%q from %q", got, env)
 	}
 }

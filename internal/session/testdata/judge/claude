@@ -1,8 +1,8 @@
 #!/bin/sh
 # The program claude of TestLaunchJudge. It prints its PID and that of its parent,
-# its path, the PATH, a variable that no member gets, and each argument. It first waits until the file
-# WAIT has a text, so that the service still has its parent when it looks. Then it
-# makes the file started.
+# its path, the PATH, a variable that no member gets, and each argument. It first waits
+# until the file WAIT has a text, so that the service still has its parent when it
+# looks. Then it makes the file started.
 n=0
 while [ -n "$WAIT" ] && [ ! -s "$WAIT" ] && [ "$n" -lt 500 ]; do
 	sleep 0.02

@@ -81,6 +81,7 @@ func judgeCases(t *testing.T) map[string]judgeCase {
 		"claude, with =":      {odd + usualPath, program, filepath.Join(odd, "claude"), claudeOff, ""},
 		"claude, relative":    {"rel" + usualPath, program, "rel/claude", claudeOff, ""},
 		"claude, none":        {"/usr/bin:/bin", program, "", judgeOff + "there is no claude to run\n", ""},
+		"claude, only a file": {blocked + usualPath, program, "", judgeOff + "there is no claude to run\n", ""},
 		"program, none":       {usual, "", own, programOff, ""},
 		"program, relative":   {usual, programVar + "rel/agent-team", own, programOff, ""},
 		"program, with =":     {usual, programVar + odd + "/agent-team", own, programOff, ""},
@@ -96,6 +97,7 @@ func judgeCases(t *testing.T) map[string]judgeCase {
 		log := strings.Replace(served, "CLAUDE", dir+"/claude", 1)
 		cases["wrapper, "+name] = judgeCase{dir + ":" + usual, program, own, log, left}
 	}
+	cases[oldList] = cases["wrapper, skip"]
 	cases[noNext] = judgeCase{wrap + "/exec" + usualPath, program, "", "", ""}
 	return cases
 }
@@ -105,6 +107,8 @@ const (
 	noToken = "no token"
 	inChild = "wrapper, child"
 	noNext  = "wrapper, no next claude"
+	// oldList is a start from a member, which has a list of its own.
+	oldList = "wrapper, with an old list"
 )
 
 // TestLaunchJudge runs the launch script of a member with a judge, in each row of
@@ -114,7 +118,7 @@ const (
 // its child.
 func TestLaunchJudge(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 34)
+	compared := testutil.CountCases(t, 38)
 	cases := judgeCases(t)
 	for _, shell := range []string{"sh", "bash"} {
 		for name, c := range cases {
@@ -162,20 +166,14 @@ func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 		t.Fatal(err)
 	}
 	log := filepath.Join(folder, "log")
-	env := []string{"PATH=" + c.path, "ASK=" + os.Args[0]}
-	if name != noToken {
-		env = append(env, aToken)
-	}
-	if c.program != "" {
-		env = append(env, c.program)
-	}
 	_, gone := os.Stat(folder)
-	if gone == nil {
-		env = append(env, "WAIT="+log)
-	}
 	cmd := exec.CommandContext(t.Context(), shell, "-c", string(script)) //nolint:gosec // a script of the test.
 	cmd.Dir = filepath.Dir(folder)
-	cmd.Env = slices.Concat(env, []string{"SSH_AUTH_SOCK=/dropped", session.MemberEnv(env, nil)})
+	wait := log
+	if gone != nil {
+		wait = ""
+	}
+	cmd.Env = c.environ(name, wait)
 	var got, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &got, &errOut
 	err = toEnd(t, cmd)
@@ -195,6 +193,10 @@ func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 	if rest != want || (err == nil) != (c.claude != "") {
 		t.Errorf("the member: %v, printed\n%q\nwant\n%q", err, rest, want)
 	}
+	runs := strings.Count(c.path, "/wrap/")
+	if n := strings.Count(errOut.String(), "the wrapper runs\n"); n != runs {
+		t.Errorf("the wrapper runs %d times, want %d", n, runs)
+	}
 	shown := ""
 	switch {
 	case name == noNext:
@@ -207,6 +209,23 @@ func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 	if !strings.Contains(errOut.String(), shown) {
 		t.Errorf("the terminal shows %q, want an error with %s", &errOut, shown)
 	}
+}
+
+// environ returns the environment of the launch script in the case c with its name.
+// The member waits for the file wait; "" is none.
+func (c *judgeCase) environ(name, wait string) []string {
+	env := []string{"PATH=" + c.path, "ASK=" + os.Args[0], "WAIT=" + wait}
+	if name != noToken {
+		env = append(env, aToken)
+	}
+	if c.program != "" {
+		env = append(env, c.program)
+	}
+	env = append(env, "SSH_AUTH_SOCK=/dropped", session.MemberEnv(env, nil))
+	if name == oldList {
+		env = append(env, judge.TriedVar+"=/of/the/caller")
+	}
+	return env
 }
 
 // compareLog compares the log in folder with that of c for the member pid.

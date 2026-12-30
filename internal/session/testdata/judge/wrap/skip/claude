@@ -1,5 +1,6 @@
 #!/bin/sh
 # A claude that leaves the PATH as it is and passes over only its own file.
+echo 'the wrapper runs' >&2
 IFS=:
 for dir in $PATH; do
 	[ -x "$dir/claude" ] || continue
