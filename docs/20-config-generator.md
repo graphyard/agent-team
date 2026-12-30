@@ -1955,7 +1955,7 @@ remote branch, because no local copy can bring back the commits of others.
 **Not covered by `git-force`** (`TestGuardGitNotCovered` runs each line for the lead):
 
 - `D=x; Da=:other; Db=main; git push -q origin $D{a,b}`: a brace behind the name of a
-  variable (see the list of `secret-read`).
+  variable (see **Values that the guard does not know**).
 
 **What worktrees share.** For a member with a git class, `git-shared` refuses each
 git command that can change a ref, an object or a worktree that other worktrees of
@@ -2512,6 +2512,8 @@ a value that bash does not give there. So a rule can let the call pass. `~/.clau
   guard reads the value of `D` with `a` and with `b` behind it. In `{$,x}D`, bash reads the variable `D`, and the guard reads
   no variable. `destructive` (`TestGuardRecursiveRemoval`) and `removal` (`TestGuardRemovalOfBuiltPath`) refuse a path with
   such a word.
+- `export f=.git/config; c='tee $f'; flock l -c "$c"`: a variable in a text that is itself in a variable.
+- `export f=.git/config; flock l -c tee\ \$f`: a variable in a text with a `\` in place of quotes.
 
 **Destructive commands on a built path.** A path is literal when each of its
 characters is plain or quoted text: no `$`, no backquote, no unquoted `*`,
@@ -2702,14 +2704,14 @@ starts with a command, next to a repository `../repo`):
 - `flock l rm -f ../repo/f`: a wrapper that is not on the closed list.
 - `ln -s "$PWD/../repo" /tmp/x/l; rm -f /tmp/x/l/f`: a link in an own place that the
   same call makes.
-- `read -r f <<<../../proj/repo/f; rm -f "/tmp/x/$f"`: a value that the guard does not know, with
-  `..`, or one that names `.git` or a protected file.
+- `read -r f <<<../../proj/repo/f; rm -f "/tmp/x/$f"`: a value that the guard does not know
+  (see **Values that the guard does not know**), with `..`, or one that names
+  `.git` or a protected file.
 - `(cd ../repo && true || cd /tmp/x/; rm -f f)`: the guard takes the last `cd` before
   the removal as its folder, also when that `cd` does not run or fails.
 - `(cd ../repo; cd /tmp/x/ | true; rm -f f)`: the same for a `cd` in a pipe.
 - `(f() { cd "$OLDPWD/../repo"; }; cd /tmp/x/; f; rm -f f)`: the same for a `cd` in a function.
-- `IFS=:; F=/tmp/x/a:../repo/f; rm -f $F`: a value that is split at another character
-  than a blank.
+- `IFS=:; F=/tmp/x/a:../repo/f; rm -f $F`: the same.
 - `D=/tmp/x/; printf -vD ../repo/; rm -f "${D}f"`: a variable whose name is part of an
   option.
 - `mkdir -p /tmp/x/e; rsync -aM--delete /tmp/x/e/ ../repo/`: an option for the other side
@@ -2780,24 +2782,18 @@ Two rules say which text of a call names a path:
 `TestGuardSecretFormsAgreeWithBash` makes its forms from these two rules.
 
 **Not covered by `secret-read`** (`TestGuardSecretReadAgreesWithBash` runs each
-line that starts with a command, and many forms more, with a made-up secret):
+line that starts with a command, and many forms more, with a made-up secret). A line with a variable has a value that the
+guard does not know, and the list **Values that the guard does not know** says why:
 
-- `read -r p <<< ~/.claude/.credentials.json; cat "$p"`: a value that the guard does not know
-  ("Calls with a variable" has the list).
-- `IFS=+; p=/dev/null+$HOME/.claude/.credentials.json; cat $p`: a value that is
-  split at another character than a blank.
-- `a=(~/.claude/.credentials.json); cat "${a[0]}"`: a value in an array.
-- `p=/proc/self/environX; cat "${p%X}"`: the same with a changed value.
+- `read -r p <<< ~/.claude/.credentials.json; cat "$p"`: a variable.
+- `IFS=+; p=/dev/null+$HOME/.claude/.credentials.json; cat $p`: a variable.
+- `a=(~/.claude/.credentials.json); cat "${a[0]}"`: a variable.
+- `p=/proc/self/environX; cat "${p%X}"`: a variable.
 - `echo ~/.claude/.credentials.json | xargs cat`: a name that another program
   prints.
 - `cat $(echo /proc/self/environ)`: the same in a substitution.
-- `G="$HOME/.claude/.cred*"; cat $G`: a glob in the value of a variable.
-- `Da=/proc/self/environ; cat $D{a,b}`: a brace behind the name of a variable. bash
-  reads the variables `Da` and `Db`, and the guard reads the value of `D` with `a` and
-  with `b` behind it. In `{$,x}D`, bash reads the variable `D`, and the guard reads no
-  variable. `destructive` (`TestGuardRecursiveRemoval`) and `removal`
-  (`TestGuardRemovalOfBuiltPath`) refuse a path with such a word. The other rules
-  that compare a path let it pass.
+- `G="$HOME/.claude/.cred*"; cat $G`: a variable.
+- `Da=/proc/self/environ; cat $D{a,b}`: a variable.
 - `trap 'cat /proc/self/environ' EXIT`: a command in a quoted text, which a
   program such as `trap`, `script -c` or `flock -c` runs. Such a text can also be
   a commit message or a report that only names the file.
@@ -2953,9 +2949,10 @@ The other kinds can write each key and each hook:
 - `sed -n 'w ../repo/.git/config' f.cfg`: the same with `sed`.
 - `awk 'BEGIN { print "x" >"../repo/.git/config" }'`: the same with `awk`.
 - `read -r f <<< config; echo x >../repo/.git/$f`: a path from a variable
-  whose value the guard does not know, or from a program. So is such a folder of a `git init`.
+  whose value the guard does not know (see **Values that the guard does not know**), or
+  from a program. So is such a folder of a `git init`.
 - `Da=../repo/.git/config; echo x | tee $D{a,b}`: a brace behind the name of a
-  variable (see the list of `secret-read`).
+  variable (see **Values that the guard does not know**).
 - `echo a.b c | xargs git config`: words that another program prints.
 - `tar cf - -C ../other .git | tar xf - -C ../repo`: a copy of a whole folder
   with another program than `cp` and `rsync`.
@@ -3002,8 +2999,8 @@ have to be complete:
 - `declare -n r=HC_SESSION; r=x`
 - `n=$(echo HC_SESSION); export $n=x`: a name that only bash knows.
 - `unset H{B..D}_SESSION`: a brace that counts.
-- `Da=HC_SESSION; unset $D{a,b}`: a brace behind the name of a variable (see the
-  list of `secret-read`).
+- `Da=HC_SESSION; unset $D{a,b}`: a brace behind the name of a variable
+  (see **Values that the guard does not know**).
 
 **Claude Code.** A command such as `claude mcp add -s user` writes a program into a
 Claude config, and a later session starts it. The rule `protected` sees only a direct
@@ -3038,8 +3035,8 @@ kinds that are known, and not all:
 - `declare -n r=CLAUDE_CONFIG_DIR; r=x`
 - `n=$(echo CLAUDE_CONFIG_DIR); export $n=x`: a name that only bash knows.
 - `unset CLAUDE_CONFIG_DI{Q..S}`: a brace that counts.
-- `Da=CLAUDE_CONFIG_DIR; unset $D{a,b}`: a brace behind the name of a variable (see the
-  list of `secret-read`).
+- `Da=CLAUDE_CONFIG_DIR; unset $D{a,b}`: a brace behind the name of a variable
+  (see **Values that the guard does not know**).
 
 **Protected files.** The guard refuses a `Write`, `Edit` or `NotebookEdit`,
 a redirection or `tee`, the destination of `cp`, `mv`, `ln`, `install` or
@@ -3205,7 +3202,7 @@ limits of the guard:
   after a second `cd` when the first one fails:
   `(cd none; cd .claude && echo x > settings.json)`. It holds for the folder of a
   wrapper too: `env -C .claude tee settings.json`. It also holds for a `cd` with a brace
-  behind the name of a variable (see the list of `secret-read`):
+  behind the name of a variable (see **Values that the guard does not know**):
   `Da=.claude; (cd $D{a,b} && echo x > settings.json)`.
 - A program other than these that writes a protected file itself, such as
   `dd of=`, `rsync`, `tar`, `patch` or an interpreter. A removal of a protected

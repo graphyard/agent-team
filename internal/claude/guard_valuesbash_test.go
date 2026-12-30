@@ -227,7 +227,7 @@ func TestGuardValuesNotCovered(t *testing.T) {
 	mkdirs(t, filepath.Join(own, ".claude"))
 	writeFile(t, filepath.Join(own, "-r"), "x\n")
 	writeFile(t, filepath.Join(home, ".claude", "set.sh"), "o=-r\n")
-	compared := testutil.CountCases(t, 30)
+	compared := testutil.CountCases(t, 32)
 	for _, form := range listedForms(t, "**Values that the guard does not know** (") {
 		t.Run(form, func(t *testing.T) {
 			t.Parallel()

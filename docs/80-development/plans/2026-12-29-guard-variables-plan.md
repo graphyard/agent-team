@@ -224,6 +224,7 @@ with no variable, when it does not know a row, and when a "no" has no line in se
 | `named` | a name of a variable from a variable: `declare $k=x`, `export $a` | no | The name is known only in a given reading, and the values come before it |
 | `passes` | a value that a loop or a function builds in more than one pass | no | A second pass doubles the values of each `+=` |
 | `inside` | a variable that a quoted text sets | no | `text_commands` splits the text at each blank and is no parser |
+| `nested` | a variable in a text that is itself in a variable, as in `c='tee $f'; flock l -c "$c"`, and one in a text with a `\` in place of quotes | no | The values go into a text one time |
 | `IFS` | a value that `IFS` splits at another character | no | The guard splits only at a blank |
 | `colon` | `~` behind a `:` in a value, `~user` and `~+` | no | `option_word` reads a `~` only at the start |
 | `late` | the text alone of a second `n+=`, when bash skipped the first value of `n` | no | It adds a value for each `+=` of normal work |
@@ -406,6 +407,7 @@ values, and the limits. The list stays closed, with the test as its contract (ow
 - **late**: `(o=x); o+=-r; grep $o`.
 - **twice**: `d=.claude; (cd "$d"; d=settings.json; tee "$d")`.
 - **typed**: `declare -l p=/PROC/SELF/ENVIRON; cat $p`.
+- **nested**: `export f=.git/config; c='tee $f'; flock l -c "$c"`, and `flock l -c tee\ \$f`.
 
 **The lists "Not covered by".** These lines go: one more time without `$` (9 lists), an option in a variable (7), two words of a
 copy and a quoted text (`git-config`), and for `hc` and for `claude` the empty value, the loop, two values, `export n=` and
