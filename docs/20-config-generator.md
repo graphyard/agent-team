@@ -3235,7 +3235,8 @@ With no token, the stand-in accepts the one model call of the plugin, `--help` a
 call. `--version` gives the version of the next `claude`, with a token too. The service runs `claude` with one fixed list of
 arguments, with no tools and no settings source. A Bash command of a member can also run the stand-in. It gets an answer to
 its own text, in the limits. The service changes the text so that `claude` reads it as plain text, and refuses an answer
-that has the token.
+that has the token. A call goes on when its caller is gone, for at most 150 seconds, and until then the next call gets
+`another call runs`.
 
 ### 9.3 herdr outputs
 

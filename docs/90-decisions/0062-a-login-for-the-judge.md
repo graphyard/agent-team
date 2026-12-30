@@ -42,6 +42,9 @@ call had no login, and the plugin wrote a pause and turned its model calls off.
   | The stand-in in all | 170 s | The same |
   | Calls at one time | 1 for each member | A job of the plugin makes its two calls one after the other |
   | Calls in one hour | 60 for each member | A real session had at most 23 jobs in an hour, with at most two calls each |
+  | The look at the parent | each 0.5 s | The process with the token ends soon after the member. Two looks in a second cost nearly no CPU time |
+  | The output after the end of `claude` | 2 s | Without it, a child of `claude` that holds the output keeps the call and the service for ever. With the time for the text and the call, it stays inside the time of the stand-in |
+  | The pause file that `start` removes | 64 KiB | A real one has about 300 bytes, so a larger file is not from the plugin |
 
 - **The texts of errors.** The plugin turns its calls off when a text says that there is no login. So the service gives
   `Not logged in` only when the real `claude` said so, and it never passes on the text of a failed call.
