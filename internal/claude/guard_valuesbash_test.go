@@ -402,6 +402,13 @@ func TestGuardValuesAgreeWithBash(t *testing.T) {
 			t.Errorf("the calls have %q %d times, want at least 90", way, found)
 		}
 	}
+	// A ~ is the home folder only at the start of a value, also when the part in front of it is empty.
+	count = compareValues(t, "home", g, []string{
+		`p=~/h; rec "$p"`, `p=""~/h; rec "$p"`, `p=''~/h; rec "$p"`, `p=a~/h; rec "$p"`, `p=a""~/h; rec "$p"`,
+	})
+	if count.agrees != 5 || count.wrong > 0 {
+		t.Errorf("%+v for the calls with a ~, want 5 lists that agree", count)
+	}
 	control := valueCalls(newValueMaker(randomSeed), 500, "u=$(echo k); ")
 	count = compareValues(t, "control", g, control)
 	t.Logf("control: %+v", count)
