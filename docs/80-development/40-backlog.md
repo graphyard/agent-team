@@ -100,6 +100,7 @@ None.
 | [B-300](backlog/B-300.md) | Read a variable together with the loop variable that gives its value | bug | open | product | Task 2026-12-29-guard-variables, finding V3-2 of the third verdict, and the decision of the owner of 2026-12-31 to keep the limits and to make the real fix a task of its own |
 | [B-301](backlog/B-301.md) | Refuse a brief whose output file its member may not write | bug | open | product | A defect report from another project that uses agent-team, passed on by the owner on 2026-12-31; the lead ran it again on `f6878bb47224a74de8c3d3d4afffbf0d2e4d24e9` |
 | [B-303](backlog/B-303.md) | Count the words that the guard reads again for each reading of the options | bug | open | product | Task 2026-12-29-guard-variables, finding V4-2 of the fourth verdict, 2026-12-31, which the lead deferred |
+| [B-307](backlog/B-307.md) | Name the space of a team in the herdr app after the project | feature | blocked | S2a1 | The owner, 2026-12-31, from the use of the app with the team of this repository; a second message of the owner on the same day (the approach) |
 | [B-308](backlog/B-308.md) | Let two tests of the judge pass with a long temporary folder | bug | open | tests | Report of the developer, task 2026-12-31-guard-test-folders, 2026-12-31 |
 | [B-309](backlog/B-309.md) | Close two weak points of the tests of the guard limits | bug | open | tests | Report of the developer and first review, task 2026-12-31-guard-test-folders, 2026-12-31 |
 
