@@ -122,6 +122,7 @@ None.
 | [B-105](backlog/B-105.md) | Add a live-probe command, agent-team probe, as a capability | feature | blocked | later | Lesson `I-87`; run record 2026-12-14-commit-check-script; owner decisions, 2026-12-14 and 2026-12-15; owner decision O3 of 2026-12-15 (run record 2026-12-15-docs-run-part-3 at commit `0ce57291`, section 4.1) |
 | [B-107](backlog/B-107.md) | Let agent-team explain in a worktree show the work folder of the team | bug | open | product | Lessons `I-32` and `I-60`; run record 2026-12-12-developer-report-name; owner decision, 2026-12-15 |
 | [B-108](backlog/B-108.md) | Push main to GitHub from a hook of the dogfood origin | feature | blocked | later | S2 design, question 5; owner decision 2026-12-15 |
+| [B-140](backlog/B-140.md) | Fix the path and the order of the keys in a schema error | bug | open | product | Task 2026-12-19-protocols, review finding R2-1, 2026-12-19; task 2026-12-31-text-module, `report-developer-2.md`, "A defect that was there before" (point 1), and `verdict-1-adversarial-reviewer.md`, "A defect from before the change" (point 2) |
 | [B-144](backlog/B-144.md) | Keep the machine awake while a team works, with one hold for each team | feature | planned | S2a1 | Owner decision 2026-12-19, with findings of the outside session on Claude Code 2.1.353 |
 | [B-157](backlog/B-157.md) | Find out if a project file can turn off cc-plugin-privacy or cc-plugin-flag-gate | safety | open | probe | Task 2026-12-19-tdd-skill, check L4, 2026-12-19 |
 | [B-214](backlog/B-214.md) | Small findings of the project layer | bug | open | tests | report-developer.md of the task 2026-12-22-process-changes, section "Fix round 7"; finding V4-1 of the task 2026-12-23-backport-g4b; report-process-steward.md of the task 2026-12-23-improve-step-6 (OQ10); finding V2-2 of the task 2026-12-23-design-reasons |
@@ -283,7 +284,6 @@ None.
 | [B-137](backlog/closed/B-137.md) | Check the limit of the review rounds in agent-team task check | obsolete | 2026-12-24 2026-12-24-improve-step-8: expired |
 | [B-138](backlog/closed/B-138.md) | Decide if the phrase test of ADR 0039 also reads the task file templates | obsolete | 2026-12-25 owner: no, the phrase test does not read the task file templates |
 | [B-139](backlog/closed/B-139.md) | Give the deny rules that the core personas repeat one home | merged | 2026-12-21 2026-12-21-governance: merged into B-124 |
-| [B-140](backlog/closed/B-140.md) | Fix the path in the schema error for a bad key name (propertyNames) | obsolete | 2026-12-24 2026-12-24-improve-step-8: expired |
 | [B-141](backlog/closed/B-141.md) | Let the fragment orphan check read the fragments in subfolders | obsolete | 2026-12-24 2026-12-24-improve-step-8: expired |
 | [B-145](backlog/closed/B-145.md) | Refuse a project file or folder that is a link to nothing | obsolete | 2026-12-24 2026-12-24-improve-step-8: expired |
 | [B-146](backlog/closed/B-146.md) | Decide if the build checks needs across two protocols | obsolete | 2026-12-25 owner: no, the build does not check needs across two protocols |
