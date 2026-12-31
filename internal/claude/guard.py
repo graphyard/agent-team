@@ -794,9 +794,10 @@ class Work:
 
 
 # The parts of a step (see MAX_WORK): a word, a path that a rule judges for the first time, a folder that a glob reads
-# and a name in it, a file that a glob gave, a path in a folder that a rule looks up again, a character of a text
-# that a brace gives, a character that a look for the end of a brace or of a bracket reads, also one of a part of
-# a word that can be a path, and a look for the folder of a user.
+# and a name in it, a file that a glob gave, a path in a folder that a rule looks up again, also a folder of a path or of
+# a new glob and a character of a place that gives a value, a character of a text that a brace gives, a character that a
+# look for the end of a brace or of a bracket reads, also one of a part of a word that can be a path and a value that a new
+# one is compared with, and a look for the folder of a user.
 WORD, NEW_PATH, FOLDER, NAME, FILE, PAIR, CHARACTER, LOOK, USER = (
     1 / 64, 1 / 8, 1 / 8, 1 / 256, 1 / 32, 1 / 128, 1 / 500, 1 / 3000, 1 / 2)
 
@@ -1154,11 +1155,12 @@ def names_in(folder):
 @functools.lru_cache(maxsize=None)
 def glob_files(pattern):
     """Return the files that the glob pattern names. In a given reading, it counts each folder that the glob
-    reads, with its names: a glob that names no file can read many. Python looks for the ] of each [ up to the end."""
+    reads, with its names: a glob that names no file can read many. Python looks for the ] of each [ up to the end, and at
+    each folder of the pattern."""
     import glob  # Only a pattern needs it.
 
     if Work.given:
-        Work.done += pattern.count("[") * len(pattern) * LOOK
+        Work.done += pattern.count("[") * len(pattern) * LOOK + pattern.count("/") * PAIR
         folder, name = os.path.split(pattern)
         for path in files(folder):
             Work.done += FOLDER + (names_in(path) * NAME if has_glob(name) else 0)
@@ -2967,9 +2969,11 @@ def behind_parts(text):
 def at_home(parts, at):
     """Report whether bash reads the part of parts at the place at as the home folder: a ~ with no quotes at the
     start of a word or of a value, also of one that a brace makes."""
-    before = [kind for text, kind in parts[:at] if text or kind == "\0"][-1:]
+    if parts[at] != ("~", "~"):
+        return False
+    before = next((parts[i][1] for i in range(at - 1, -1, -1) if parts[i][0] or parts[i][1] == "\0"), "")
     after = "".join(text for text, _ in parts[at + 1:at + 2])[:1]
-    return parts[at] == ("~", "~") and before in ([], ["{"], [","], ["="]) and after in ("", "/", "}", ",")
+    return before in ("", "{", ",", "=") and after in ("", "/", "}", ",")
 
 
 # A ~ that a shell reads as the home folder, in a text that it runs.
@@ -3012,7 +3016,7 @@ def choices(used, values):
 def give_parts(parts, splits, choice, outside=True):
     """Return parts with the values of choice in place, as triples of a text, its kind and whether bash splits it at a
     blank. splits holds the places of the expansions outside quotes. With outside false, parts stand in double quotes."""
-    found = []
+    found, splits = [], set(splits)
     for at, (text, kind) in enumerate(parts):
         if kind == UNKNOWN:
             free = outside and at in splits
@@ -3100,7 +3104,9 @@ class Source:
     def texts(self, values):
         """Return the texts that the place gives with values, and None for one that is not known."""
         found = []
+        size = sum(len(text) for text, _ in self.parts)
         for choice in choices(self.used, values):
+            spend(size * PAIR)
             parts = give_parts(self.parts, self.splits, choice)
             for made in split_parts(parts) if self.divided else [parts]:
                 chars = [(char, kind not in ("\0", UNKNOWN))
@@ -3148,6 +3154,7 @@ def variable_values(commands, start):
             reached |= more
             left += more
         groups.setdefault(frozenset(reached), []).append(name)
+    total = sum(len(found.get(name, ())) for name in places)
     # A variable reaches more names than each one that it needs.
     for _, names in sorted(groups.items(), key=lambda group: len(group[0])):
         group = [place for name in names for place in places[name]]
@@ -3156,13 +3163,16 @@ def variable_values(commands, start):
             texts = source.texts(found)
             if source.adds:
                 first = [""] if source.name not in start and number == places[source.name][0][0] else []
-                texts = [(UNKNOWN if a is None else a) + (UNKNOWN if b is None else b) for a in first + values for b in texts]
+                texts = ((UNKNOWN if a is None else a) + (UNKNOWN if b is None else b)
+                         for a, b in itertools.product(first + values, texts))
             for text in texts:
                 text = None if text and not text.strip(UNKNOWN) else text
+                spend(len(values) * LOOK)
                 if text not in values:
                     values.append(text)
-            if sum(len(found.get(name, ())) for name in places) > MAX_VALUES:
-                raise too_many_values()
+                    total += 1
+                if total > MAX_VALUES:
+                    raise too_many_values()
     return found
 
 

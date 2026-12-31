@@ -563,12 +563,18 @@ func changedGuard(t *testing.T, g guardHook, old, text string) guardHook {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if count := strings.Count(string(script), old); count != 1 {
+	g.script = filepath.Join(t.TempDir(), "guard.py")
+	writeScript(t, g.script, []byte(replaceOnce(t, string(script), old, text)))
+	return g
+}
+
+// replaceOnce returns script with the text old, which it must have one time, replaced by text.
+func replaceOnce(t *testing.T, script, old, text string) string {
+	t.Helper()
+	if count := strings.Count(script, old); count != 1 {
 		t.Fatalf("the guard script has the text %q %d times, want 1", old, count)
 	}
-	g.script = filepath.Join(t.TempDir(), "guard.py")
-	writeScript(t, g.script, []byte(strings.Replace(string(script), old, text, 1)))
-	return g
+	return strings.Replace(script, old, text, 1)
 }
 
 // givenStart is the line of the guard script that starts the given readings.
@@ -672,20 +678,20 @@ func valueShapes() []valueShape {
 		}, 387},
 		{"a text that git runs", func(n int) string {
 			return "for a in 1 2 3; do git submodule foreach '" + valueLoop(n, 1, "cp $a $b") + "'; done"
-		}, 655},
+		}, 639},
 		// The files of a glob that stays are read one time, so only the values count.
 		{"a glob that stays", func(n int) string { return valueLoop(n, 1, "grep -l $a many/*/*") }, 1000},
 		{"a glob that a cat reads", func(n int) string { return valueLoop(n, 1, "cat many/*/* $a") }, 1000},
-		{"a new glob that a cat reads", func(n int) string { return valueLoop(n, 1, "cat many/*/[!$a]*") }, 330},
+		{"a new glob that a cat reads", func(n int) string { return valueLoop(n, 1, "cat many/*/[!$a]*") }, 328},
 		{"a glob that changes", func(n int) string {
 			return valueLoop(n, 1, "wc -l many/*/$a* many/*/x$a* many/*/y$a*")
-		}, 400},
+		}, 395},
 		{"a glob of folders with a name", func(n int) string {
 			return valueLoop(n, 1, "wc -l many/*/$a many/*/x$a")
-		}, 936},
+		}, 908},
 		{"many folders", func(n int) string {
 			return valueLoop(n, 1, "tar "+strings.Repeat("-C a ", 30)+"-cf x "+strings.Repeat("b ", 200)+"$a")
-		}, 333},
+		}, 332},
 		{"many cd", func(n int) string {
 			return "(" + strings.Repeat("cd d; ", 40) + valueLoop(n, 1, "cat "+strings.Repeat("x ", 500)+"$a") + ")"
 		}, 144},
@@ -735,6 +741,38 @@ func valueShapes() []valueShape {
 	}
 }
 
+// addingLoops returns a loop of n words in a loop of n words, with two += in it.
+func addingLoops(n int) string {
+	return "for b in" + numbered(n, " b#") + "; do for c in" + numbered(n, " c#") +
+		"; do x+=$b$c; x+=$b$c.y; done; done"
+}
+
+// listShapes returns the shapes whose work is the list of the values, or the folders in the pattern of a glob.
+func listShapes() []valueShape {
+	loop := func(name string, n int) string {
+		return "for " + name + " in" + numbered(n, " "+name+"#") + "; do :; done; "
+	}
+	return []valueShape{
+		{"three loops in a text that git runs", func(n int) string {
+			loops := loop("b", 9) + loop("c", 9) + loop("d", 9)
+			uses := strings.Repeat("[[ ${x:=$b$c$d} ]]; ", n)
+			return valueLoop(5, 1, "git submodule foreach '"+loops+uses+"ls'; echo $a")
+		}, 5},
+		{"two loops with two +=", func(n int) string {
+			return addingLoops(n) + "; ls"
+		}, 5},
+		{"a += that gives no new value", func(n int) string {
+			return loop("x", 900) + strings.Repeat("x+=; ", n) + "ls"
+		}, 40},
+		{"many folders in the pattern of a glob", func(n int) string {
+			return valueLoop(500, 1, "cat $a"+strings.Repeat("/x*", n))
+		}, 54},
+		{"a value with many characters", func(n int) string {
+			return "p='" + strings.Repeat("x", 4000) + "'; " + strings.Repeat("q=$p; ", n) + "ls"
+		}, 67},
+	}
+}
+
 // TestGuardVariableLimits checks the last count of each shape that passes, and that one more
 // is refused with the reason of the limit. The guard counts steps and no time, so
 // the counts are the same on each machine.
@@ -742,8 +780,8 @@ func TestGuardVariableLimits(t *testing.T) {
 	t.Parallel()
 	f := newValuesFixture(t)
 	f.addMany(t, 30, 900, "")
-	shapes := valueShapes()
-	compared := testutil.CountCases(t, 32)
+	shapes := slices.Concat(valueShapes(), listShapes())
+	compared := testutil.CountCases(t, 37)
 	for _, shape := range shapes {
 		t.Run(shape.name, func(t *testing.T) {
 			t.Parallel()

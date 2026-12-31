@@ -110,6 +110,7 @@ func argumentKinds() map[string]countedKind {
 		"open brackets":         growing(200, 1000, inArg("$w%s", "[")),
 		"open classes":          growing(100, 400, inArg("$w%s]", "[[:a")),
 		"brackets":              growing(100, 400, inArg("$w%s", "[a]")),
+		"folders of a glob":     growing(25, 100, inArg("$w%s", "/x*")),
 		"a glob in a brace":     growing(25, 100, inArg("{own}/many/{%sx}/*", "#,")),
 		"words git":             growing(30, 120, inArg("%s", "git log ")),
 		"words git init":        growing(12, 48, inArg("%s", "git init {tmp}/n# ")),

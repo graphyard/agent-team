@@ -2457,19 +2457,24 @@ line here, because a call with it needs the worktree of another task: `TestGuard
 **Limits on the values.** The guard refuses a call as `parse` when its variables have more than
 1000 values, or when the call has more than 1000 readings with values or more than 11,000 steps. A step is a program, also behind a wrapper
 or `-exec`, a reading of its options, or 50 characters of its words, and a quoted text counts three times. Each word, also one that a brace
-gives, each path that a rule judges, each folder of a path, each folder and file of a glob, each `~name`, and each character that the guard reads again to find a path or the end of a brace or a bracket is a part of a step. The guard keeps the answer for a path and the files of a glob until the call ends. So
+gives, each path that a rule judges, each folder of a path, each folder and file of a glob, each `~name`, each character that the guard reads again to find a path or the end of a brace or a bracket, and the work to make
+the list of the values is a part of a step. The guard keeps the answer for a path and the files of a glob until the call ends. So
 `for w in <120 words>; do grep -l "$w" /usr/share/*/*/*; done` passes: only its first reading looks at the files. Values multiply:
 10 variables with two values each give 1024 readings. Such a call passes for no reason that a reader sees, so it does not pass
 (`TestGuardVariableLimits`). [ADR 0061](90-decisions/0061-values-of-variables-in-the-guard.md) has the reason for the steps.
 
 **Normal work that is refused.** The refusal of a reading with values says that a variable gives it, and names the way
-out (`TestGuardValueReason`). There are two causes:
+out (`TestGuardValueReason`). There are three causes:
 
 - **An empty value with no quotes takes its word away.** After `files=; for n in a b; do files="$files $n"; done`,
   `cat $files` can wait for its input (`no-input`), `bash $files` has no script file (`shell`), and
   `printenv $files >f` can print each variable (`environment`).
 - **Each value counts at each place.** `f=.claude/settings.json; cat $f; f=out; echo x >$f` is refused as `protected`,
   and `C=-r; rm $C <path>` as `destructive`, because the path of the `rm` is then not in the simple form.
+- **Two `+=` in two loops give too many values.** `for b in <10 words>; do for c in <10 words>; do x+=$b$c; x+=$b$c.y; done; done` is
+  refused as `parse`, and passes with 5 words in each loop. The guard reads each `+=` one time for each value of the loops, and
+  behind each value that `x` has then, so `x` can have more than 1000 values. None of the 11,702 past calls of the team has this form. One `+=` with both texts passes, as in
+  `x+=" $b$c $b$c.y"`.
 
 Put the variable in double quotes, and give each other value a name of its own. A read of a task file through a
 variable, as in `T=<task>; cat "$T/status.md"`, is refused as `task-read`, like the call with the path. Use the Read tool.
@@ -3236,9 +3241,8 @@ limits of the guard:
 A call of the guard used 50 ms of CPU time for a short command, 52 ms for a
 command of 1400 characters, 47 ms for one with braces and globs, and 52 ms for one with a loop and three
 variables (100 runs each, Linux, Python 3.14, load 16 on 24 CPUs). Python starts and compiles the script at each call.
-The limit of the steps is set so that the values of the variables add less than 2 seconds of CPU time to a call that passes
-(**Limits on the values**). The 2 seconds are the median of 30 runs of the call on this machine, with a load below 20. The
-slowest calls that we found add 1.0 to 1.6 seconds, as this median. One run can take more than 2 seconds.
+The values of the variables add 1.73 seconds of CPU time or less to each call that passes and that we found (**Limits on the
+values**). This is the median of 30 runs of the slowest one on this machine, with a load of 12 to 18. One run can take more than 2 seconds.
 
 ### 9.2 `launch`
 

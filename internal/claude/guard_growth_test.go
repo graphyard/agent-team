@@ -4,6 +4,7 @@
 package claude_test
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -15,12 +16,10 @@ import (
 // maxGrowth is the most times that the work for a step grows from the small count of a kind to the large one.
 const maxGrowth = 2.5
 
-// growthProgram prints, for each command of its input, its rule_of, the steps that the reading with the second value
-// adds, and the lines of Python that run for it, also in the library of Python. A line counts each time that a loop
-// comes back to it, so a loop that calls no function counts too. It uses no clock. "names" has each function of the
-// guard with a loop, and "ran" of a command has each function that ran for the first time in a loop that passes.
-const growthProgram = secondReading + `import ast
-lines, ran, names, loops = [0], set(), {}, set()
+// lineCounter defines begin and end, which start and stop a count of the lines of Python that run, also in the library
+// of Python. A line counts each time that a loop comes back to it, so a loop that calls no function counts too. The
+// count is in lines, and ran has each function that ran.
+const lineCounter = `lines, ran = [0], set()
 
 
 def count_line(frame, event, arg):
@@ -39,6 +38,13 @@ def begin():
 
 def end():
     sys.settrace(None)
+`
+
+// growthProgram prints, for each command of its input, its rule_of, the steps that the reading with the second value
+// adds, and the lines of lineCounter for it. It uses no clock. "names" has each function of the guard with a loop, and
+// "ran" of a command has each function that ran for the first time in a loop that passes.
+const growthProgram = secondReading + lineCounter + `import ast
+names, loops = {}, set()
 
 
 def read_names(node, name):
@@ -104,6 +110,18 @@ type growthResult struct {
 // forStep returns the lines for each step.
 func (r growthResult) forStep() float64 { return r.Lines / max(r.Steps, 1e-6) }
 
+// checkStepGrowth returns how many times the lines for each step grow from less to more. It reports more than limit.
+func checkStepGrowth(t *testing.T, name string, less, more growthResult, limit float64) float64 {
+	t.Helper()
+	growth := more.forStep() / less.forStep()
+	if growth > limit {
+		t.Errorf("%s: %.0f lines for a step with the small count and %.0f with the large one, "+
+			"so %.2f times as many, want at most %.1f: the work of a loop grows faster than its steps",
+			name, less.forStep(), more.forStep(), growth, limit)
+	}
+	return growth
+}
+
 // growingKinds returns kinds with their small and with their large count. It ends the test for a kind with no counts.
 func growingKinds(t *testing.T, kinds map[string]countedKind) [2]map[string]stepKind {
 	t.Helper()
@@ -156,7 +174,8 @@ func checkTurns(t *testing.T, loops []string, ran map[string]bool) {
 // TestGuardStepsGrowWithWork finds a loop of the guard whose work grows faster than its steps, such as a loop in a
 // loop that no step counts. For each kind of countedKinds, it compares the lines of Python that one more value runs,
 // for each step that it adds, for a small and for a large count of parts. Each kind has the programs of growthPrograms.
-// It does not find a loop inside a function that is written in C, or a loop over something that no kind has.
+// It does not find a loop inside a function that is written in C, or a loop over something that no kind has. The work
+// before the first given reading has its own test, TestGuardListGrowsWithWork.
 func TestGuardStepsGrowWithWork(t *testing.T) {
 	t.Parallel()
 	f := newValuesFixture(t)
@@ -165,7 +184,7 @@ func TestGuardStepsGrowWithWork(t *testing.T) {
 	delete(sections, "no program")
 	kinds := countedKinds()
 	sizes := growingKinds(t, kinds)
-	compared, most, ran, loops := testutil.CountCases(t, 1324), map[string]float64{}, map[string]bool{}, []string{}
+	compared, most, ran, loops := testutil.CountCases(t, 1341), map[string]float64{}, map[string]bool{}, []string{}
 	for member, programs := range growthPrograms() {
 		shapes := slices.DeleteFunc(stepShapes(sections, sizes[0]), func(s stepShape) bool {
 			return !slices.Contains(programs, s.program)
@@ -186,13 +205,8 @@ func TestGuardStepsGrowWithWork(t *testing.T) {
 				continue
 			}
 			compared()
-			growth, limit := more.forStep()/less.forStep(), max(maxGrowth, kinds[s.kind].limit)
+			growth := checkStepGrowth(t, fmt.Sprintf("%q", s), less, more, max(maxGrowth, kinds[s.kind].limit))
 			most[s.kind] = max(most[s.kind], growth)
-			if growth > limit {
-				t.Errorf("%q: %.0f lines for a step with the small count and %.0f with the large one, "+
-					"so %.2f times as many, want at most %.1f: the work of a loop grows faster than its steps",
-					s, less.forStep(), more.forStep(), growth, limit)
-			}
 		}
 	}
 	checkGrowth(t, kinds, most)
