@@ -366,7 +366,7 @@ func (f *valuesFixture) helpSeeds(t *testing.T) []variableSeed {
 
 func newValuesFixture(t *testing.T) *valuesFixture {
 	t.Helper()
-	top := filepath.Join(t.TempDir(), "top")
+	top := filepath.Join(fixedFolder(t), "top")
 	marks := variableLayout(t, top)
 	guard := func(member string) guardHook {
 		return newGuardHook(t, &guardFixture{
@@ -810,8 +810,8 @@ func listShapes() []valueShape {
 }
 
 // TestGuardVariableLimits checks the last count of each shape that passes, and that one more
-// is refused with the reason of the limit. The guard counts steps and no time, so
-// the counts are the same on each machine.
+// is refused with the reason of the limit. The guard counts steps and no time. The steps depend on the
+// length and the folders of a path, so the folders of the test are in a fixedFolder.
 func TestGuardVariableLimits(t *testing.T) {
 	t.Parallel()
 	f := newValuesFixture(t)

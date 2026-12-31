@@ -84,7 +84,8 @@ func readGuardLists(t *testing.T, g guardHook) guardLists {
 }
 
 // askGuard runs program, which starts with loadGuard, on the guard g with input as JSON, and
-// reads the JSON that it prints into found.
+// reads the JSON that it prints into found. The program gets a fixed HOME, which is not in a temporary
+// folder: the guard lets a call remove a file of a HOME that is in one.
 func askGuard(t *testing.T, g guardHook, program string, input, found any) {
 	t.Helper()
 	data, err := json.Marshal(input)
@@ -94,7 +95,7 @@ func askGuard(t *testing.T, g guardHook, program string, input, found any) {
 	//nolint:gosec // G204: python3 on the test hook
 	cmd := exec.CommandContext(t.Context(), python(t), "-I", "-c", program, g.script)
 	var stderr bytes.Buffer
-	cmd.Env, cmd.Stdin, cmd.Stderr = env(), bytes.NewReader(data), &stderr
+	cmd.Env, cmd.Stdin, cmd.Stderr = env("HOME=/nowhere/home"), bytes.NewReader(data), &stderr
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("ask the guard: %v\n%s", err, stderr.String())

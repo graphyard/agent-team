@@ -154,6 +154,25 @@ func writeShownFiles(t *testing.T, f *guardFixture) {
 	}
 }
 
+// fixedFolder returns a folder, which the caller makes, whose path has the same number of characters and of folders for
+// each TMPDIR. A test that counts the work of the guard needs it: a longer path is more work. The second name makes up
+// for the length of the random one.
+func fixedFolder(t *testing.T) string {
+	t.Helper()
+	//nolint:usetesting // t.TempDir is below TMPDIR, and the length of its name changes.
+	made, err := os.MkdirTemp("/tmp", "guard-")
+	if err != nil {
+		t.Fatalf("the test needs a folder in /tmp, so that each path has a fixed length: %v", err)
+	}
+	t.Cleanup(func() {
+		failed := os.RemoveAll(made)
+		if failed != nil {
+			t.Error(failed)
+		}
+	})
+	return filepath.Join(made, strings.Repeat("f", 40-len(made)))
+}
+
 func mkdirs(t *testing.T, dirs ...string) {
 	t.Helper()
 	for _, dir := range dirs {

@@ -2460,7 +2460,8 @@ line here, because a call with it needs the worktree of another task: `TestGuard
 1000 values, or when the call has more than 1000 readings with values or more than 11,000 steps. A step is a program, also behind a wrapper
 or `-exec`, a reading of its options, or 50 characters of its words, and a quoted text counts three times. Each word, also one that a brace
 gives, each path that a rule judges, each folder of a path, each folder and file of a glob, each `~name`, each character that the guard reads again to find a path or the end of a brace or a bracket, and the work to make
-the list of the values is a part of a step. The guard keeps the answer for a path and the files of a glob until the call ends. So
+the list of the values is a part of a step. The steps count the length and the folders of a path, so a call in a deep folder
+reaches the limit a little earlier. The guard keeps the answer for a path and the files of a glob until the call ends. So
 `for w in <120 words>; do grep -l "$w" /usr/share/*/*/*; done` passes: only its first reading looks at the files. Values multiply:
 10 variables with two values each give 1024 readings. Such a call passes for no reason that a reader sees, so it does not pass
 (`TestGuardVariableLimits`). [ADR 0061](90-decisions/0061-values-of-variables-in-the-guard.md) has the reason for the steps.

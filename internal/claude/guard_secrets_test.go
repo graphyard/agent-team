@@ -50,7 +50,7 @@ type secretFixture struct {
 func newSecretFixture(t *testing.T) *secretFixture {
 	t.Helper()
 	f := &secretFixture{
-		home: filepath.Join(t.TempDir(), "home"), links: t.TempDir(), folder: t.TempDir(),
+		home: filepath.Join(t.TempDir(), "home"), links: t.TempDir(), folder: fixedFolder(t),
 		guard: newGuardHook(t, newGuardFixture(t), memberDev),
 	}
 	config, old := filepath.Join(f.home, ".claude"), filepath.Join(f.links, "old")
