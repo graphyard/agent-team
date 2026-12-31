@@ -92,6 +92,8 @@ None.
 | [B-288](backlog/B-288.md) | Make the tests pass on macOS, and check the guard there | tooling | planned | tests | Run 52310391667 of `platforms.yml` on `834156cb`, and the analysis of its log by the lead; owner decision of 2026-12-28 (question 9 of the task 2026-12-28-improve-step-10): a task of its own, after `B-242`; report-developer-2.md of the task 2026-12-29-refuse-claude, "Found, not fixed"; run 52489287131 of `ci.yml`; `verdict-1-adversarial-reviewer.md` of the task 2026-12-29-test-time-limit, V1-2 |
 | [B-289](backlog/B-289.md) | Do not skip the live git tests of the guard for a change that they never tested | tooling | open | tooling | report-developer.md of the task 2026-12-28-checks-repair, "Follow-ups"; review-reviewer.md of the same task, R1-5; verdict-3-adversarial-reviewer.md of the same task, V3-1 (the page did not name case 1) |
 | [B-290](backlog/B-290.md) | Give a persona a key that lets its member run claude | feature | open | later | `B-242`; owner decision of 2026-12-29 (question 3 of the batch for `B-242`): the key is an item of its own |
+| [B-308](backlog/B-308.md) | Let two tests of the judge pass with a long temporary folder | bug | open | tests | Report of the developer, task 2026-12-31-guard-test-folders, 2026-12-31 |
+| [B-309](backlog/B-309.md) | Close two weak points of the tests of the guard limits | bug | open | tests | Report of the developer, task 2026-12-31-guard-test-folders, 2026-12-31 |
 
 ### P3
 
