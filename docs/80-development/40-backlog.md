@@ -102,7 +102,7 @@ None.
 | [B-303](backlog/B-303.md) | Count the words that the guard reads again for each reading of the options | bug | open | product | Task 2026-12-29-guard-variables, finding V4-2 of the fourth verdict, 2026-12-31, which the lead deferred |
 | [B-307](backlog/B-307.md) | Name the space of a team in the herdr app after the project | feature | blocked | S2a1 | The owner, 2026-12-31, from the use of the app with the team of this repository; a second message of the owner on the same day (the approach) |
 | [B-308](backlog/B-308.md) | Let two tests of the judge pass with a long temporary folder | bug | open | tests | Report of the developer, task 2026-12-31-guard-test-folders, 2026-12-31 |
-| [B-309](backlog/B-309.md) | Close two weak points of the tests of the guard limits | bug | open | tests | Report of the developer and first review, task 2026-12-31-guard-test-folders, 2026-12-31 |
+| [B-309](backlog/B-309.md) | Close two weak points of the tests of the guard limits | bug | open | tests | Report of the developer, first review and `verdict-1-adversarial-reviewer.md` (F9), task 2026-12-31-guard-test-folders, 2026-12-31 |
 | [B-310](backlog/B-310.md) | Give a refused git call in a scratch clone advice that works there | bug | open | product | Report of the task 2026-12-31-test-repairs of shellwarden, on `9540492f` and the build before it, approved as an item by the owner, 2026-12-31; lesson `L-20261224-56714a` |
 
 ### P3
