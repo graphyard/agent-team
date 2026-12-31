@@ -60,11 +60,12 @@ func protectedWrites() []string {
 }
 
 // variableWrites returns calls that write {p} through the variable v: the whole path, its
-// folder, and its name behind a cd.
+// folder, its name behind a cd, and the source of a copy with its name.
 func variableWrites() []string {
 	return []string{
 		`v={p}; echo x >"$v"`, `v={p}; echo v; echo x | tee "${v:?}"`, `v={p}; cp {src}/f $v`,
 		`v={d}; cp {src}/{n} "$v"/`, `v={n}; (cd {d} && echo x >"$v")`, `: ${v:={p}}; echo x >"$v"`,
+		`v={src}/{n}; cp "$v" {d}/`,
 	}
 }
 
@@ -234,10 +235,10 @@ func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 	decisions := commandDecisions(t, newGuardHook(t, f, memberSolo), f.worktree, p.expand, forms, p.env()...)
 	effects := writesProtected(t, forms)
 
-	if want := 1620; len(writes) != want {
+	if want := 1633; len(writes) != want {
 		t.Errorf("%d forms write, want %d", len(writes), want)
 	}
-	compared := testutil.CountCases(t, 2374)
+	compared := testutil.CountCases(t, 2390)
 	for i, form := range forms {
 		compared()
 		refused, want := i < len(writes), pass
