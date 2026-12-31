@@ -176,15 +176,15 @@ found three loops with no unit: the parts of a word, the folders of a path and t
 expression or a new rule needs the search again. It did not run again for the units of the list of the values.
 
 **The time of the slowest calls that we found.** It is what the values add to a call that passes, in seconds of a processor. Each number but the
-last two is the median of 30 runs on the machine of the team, with a load of 10 to 18:
+last one is the median of 30 runs on the machine of the team, with a load of 8 to 18:
 
 | Search | The slowest calls | Median |
 |---|---|---|
 | each shape of `TestGuardStepsGrowWithWork` at the last count that passes (`estimate6.py`) | `gh pr view` with 100 braces in braces and 332 values; `rm` with 600 words | 1.73; 1.68 |
 | 845 shapes of the reviewer (`d4_scan.py`, `d4_again.py`) | `xargs -a` with 60 braces in braces; `rsync` with 200 words `~/$w` | 1.54; 1.45 |
 | 24 calls with much work in one place (`time_call.py`) | `cat` with 50 or 200 times `=~` before the value | 1.64; 1.60 |
+| 8 texts that git runs, with many names (`reach_median.py`) | 100 names that each need 30 others, 5 values | 0.86 |
 | 25 lists of values in a text that git runs (`list_calls.py`, one run each) | 900 names, 900 places | 1.18 |
-| 6 texts that git runs, with names that need each other (`reach_median.py`, 5 runs each) | 100 names that each need 30 others, 5 values | 0.84 |
 
 This is no proof for the calls that nobody tried. One run of a call can take more than 2 seconds: the longest one took 8.82 seconds, in a series with a median of 1.46. The number of steps is the same in each run. The longest calls were slow before the change too: `env A=$a ls >f` 272
 times with 40 values takes 3.30 seconds on the start tip. No past call reaches a limit. The one with the most work has 7,484 steps.
