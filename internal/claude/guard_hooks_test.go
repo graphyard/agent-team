@@ -4,12 +4,14 @@
 package claude_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -89,6 +91,8 @@ type fault struct {
 	make func(t *testing.T, h refusingHook) *exec.Cmd
 	// status is the exit status of the run; 0 means that the hook denies.
 	status int
+	// late is true when the time limit ends the run. The guard then denies, whatever status is.
+	late bool
 }
 
 // brokenScript returns the run of h with a script that holds content in place
@@ -102,19 +106,26 @@ func brokenScript(t *testing.T, h refusingHook, content string) *exec.Cmd {
 	return shellCommand(t, strings.ReplaceAll(h.command, h.script, script), systemPath)
 }
 
-// slowScript returns the run of h with a time limit of 1 second in its script.
-func slowScript(t *testing.T, h refusingHook) *exec.Cmd {
+// limitedScript returns the script of h with a time limit of the given seconds.
+func limitedScript(t *testing.T, h refusingHook, seconds int) string {
 	t.Helper()
 	data, err := os.ReadFile(h.script)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return brokenScript(t, h, string(withTimeLimit(t, data, 1)))
+	return string(withTimeLimit(t, data, seconds))
+}
+
+// slowScript returns the run of h with a time limit of 1 second in its script.
+func slowScript(t *testing.T, h refusingHook) *exec.Cmd {
+	t.Helper()
+	return brokenScript(t, h, limitedScript(t, h, 1))
 }
 
 // TestTimeLimitOfHooks checks the time limit of each generated hook, because the
 // other tests run a copy with another limit. The limit must be below the timeout of
-// the settings entry, which does not stop the call.
+// the settings entry, which does not stop the call. So must the last end of the guard,
+// at most 5 seconds behind its time limit.
 func TestTimeLimitOfHooks(t *testing.T) {
 	t.Parallel()
 	out, err := guardMap(newGuardFixture(t), memberDev)
@@ -125,6 +136,24 @@ func TestTimeLimitOfHooks(t *testing.T) {
 		limits := timeLimit.FindAllSubmatch(script, -1)
 		if len(limits) != 1 || string(limits[0][1]) != strconv.Itoa(productLimit) {
 			t.Errorf("%s sets the time limits %q, want one of %d seconds", name, limits, productLimit)
+		}
+	}
+	last := regexp.MustCompile(`(?m)^LAST_END = TIME_LIMIT \+ ([1-5])$`).FindAllSubmatch(out.Guard, -1)
+	if len(last) != 1 {
+		t.Fatalf("the guard sets the last ends %q, want one of 1 to 5 seconds behind its time limit", last)
+	}
+	behind, err := strconv.Atoi(string(last[0][1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := readSettings(t, out.Settings).Hooks[eventPreTool]
+	if len(entries) != 2 {
+		t.Errorf("the settings have %d hooks, want 2", len(entries))
+	}
+	for _, entry := range entries {
+		if timeout, ok := entry.Hooks[0]["timeout"].(float64); !ok || float64(productLimit+behind) >= timeout {
+			t.Errorf("the hook for %s has the timeout %v, want more than %d seconds",
+				entry.Matcher, entry.Hooks[0]["timeout"], productLimit+behind)
 		}
 	}
 }
@@ -175,11 +204,11 @@ func faults() []fault {
 		{"missing script", func(t *testing.T, h refusingHook) *exec.Cmd {
 			t.Helper()
 			return brokenScript(t, h, "")
-		}, 2},
+		}, 2, false},
 		{"crashing script", func(t *testing.T, h refusingHook) *exec.Cmd {
 			t.Helper()
 			return brokenScript(t, h, "raise RuntimeError\n")
-		}, 2},
+		}, 2, false},
 		{"missing python3", func(t *testing.T, h refusingHook) *exec.Cmd {
 			t.Helper()
 			const python = "command -p python3 "
@@ -187,12 +216,12 @@ func faults() []fault {
 				t.Fatalf("command %q does not start with %q", h.command, python)
 			}
 			return shellCommand(t, strings.Replace(h.command, python, "command -p python3-missing ", 1), systemPath)
-		}, 2},
+		}, 2, false},
 		{"another python3 first on the PATH", func(t *testing.T, h refusingHook) *exec.Cmd {
 			t.Helper()
 			return shellCommand(t, h.command, fakePython(t)+":"+systemPath)
-		}, 0},
-		{"a script that runs past its time limit", slowScript, 2},
+		}, 0, false},
+		{"a script that runs past its time limit", slowScript, 2, true},
 	}
 }
 
@@ -234,12 +263,16 @@ func checkFault(t *testing.T, h refusingHook, fa fault, log string) {
 	t.Helper()
 	cmd := fa.make(t, h)
 	rule := h.rule
-	if fa.status == 0 {
+	switch {
+	case fa.late && h.rule == ruleDestructive:
+		rule = ruleParse
+		checkLateGuard(t, cmd, h.stdin)
+	case fa.status == 0:
 		if got := runHook(t, cmd, h.stdin); got["permissionDecision"] != deny {
 			t.Errorf("decision = %v, want deny", got)
 		}
-	} else {
-		rule = "run"
+	default:
+		rule = ruleRun
 		expectExit(t, cmd, h.stdin, fa.status)
 	}
 	if log == "" {
@@ -253,6 +286,19 @@ func checkFault(t *testing.T, h refusingHook, fa fault, log string) {
 	info, err := os.Stat(log)
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("log: %v, %v; want mode 0600", info, err)
+	}
+}
+
+// checkLateGuard runs cmd, a run of the guard that waits for the end of its input, and checks the refusal at its time
+// limit.
+func checkLateGuard(t *testing.T, cmd *exec.Cmd, stdin string) {
+	t.Helper()
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	expectExit(t, cmd, stdin, 0)
+	if got := hookOutput(t, stdin, stdout.Bytes()); got["permissionDecision"] != deny ||
+		!strings.HasPrefix(got["permissionDecisionReason"], tooLong) {
+		t.Errorf("decision = %v, want deny with %q", got, tooLong)
 	}
 }
 
@@ -278,8 +324,8 @@ func expectExit(t *testing.T, cmd *exec.Cmd, stdin string, status int) {
 		t.Logf("write the input: %v", err)
 	}
 	err = cmd.Wait()
-	exit, ok := errors.AsType[*exec.ExitError](err)
-	if !ok || exit.ExitCode() != status {
+	_, exited := errors.AsType[*exec.ExitError](err)
+	if err != nil && !exited || cmd.ProcessState.ExitCode() != status {
 		t.Errorf("command %q: err = %v, want exit status %d", cmd.Args, err, status)
 	}
 }

@@ -16,7 +16,7 @@ import time
 
 # The hook stops itself after this many seconds, before the timeout of its
 # settings entry, which does not block the call. The signal ends python3, so
-# the settings command exits 2.
+# the settings command exits 2. The guard refuses the call here instead (too_long).
 TIME_LIMIT = 10
 signal.signal(signal.SIGALRM, signal.SIG_DFL)
 signal.alarm(TIME_LIMIT)

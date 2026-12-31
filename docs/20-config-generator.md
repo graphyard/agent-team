@@ -2462,6 +2462,8 @@ the list of the values is a part of a step. The guard keeps the answer for a pat
 `for w in <120 words>; do grep -l "$w" /usr/share/*/*/*; done` passes: only its first reading looks at the files. Values multiply:
 10 variables with two values each give 1024 readings. Such a call passes for no reason that a reader sees, so it does not pass
 (`TestGuardVariableLimits`). [ADR 0061](90-decisions/0061-values-of-variables-in-the-guard.md) has the reason for the steps.
+The steps count the loops of the guard that we know, and three tests look for more. A call with a loop that we missed ends after
+10 seconds with a refusal that has a reason (**Fail closed**).
 
 **Normal work that is refused.** The refusal of a reading with values says that a variable gives it, and names the way
 out (`TestGuardValueReason`). There are three causes:
@@ -3114,9 +3116,16 @@ default `PATH` of the system, so another `python3` that is first on the `PATH`
 of the member does not run. On macOS, `/usr/bin/python3` needs the Command Line
 Tools (from memory). A hook that runs past its timeout does not block the call
 ([facts K14](10-research/20-orchestrator-facts.md#3-claude-code)), so each
-script ends itself after 10 seconds, which the command turns into exit status
-2, and the settings give each hook a timeout of 30 seconds. The command uses
-no `timeout` program, which macOS does not have without GNU coreutils (from
+script ends itself after 10 seconds, and the settings give each hook a timeout
+of 30 seconds. The guard then refuses the call with the rule `parse` and the
+reason "it takes too long to judge", also in the log
+(`TestGuardTooLongHasReason`). Python cannot do this inside one long call of a
+function that is written in C. For such a call, and when the guard cannot write
+its answer, it ends with no answer, at the latest 4 seconds later
+(`TestGuardEndsWithNoAnswer`). The `SendMessage` hook always ends with no
+answer after its 10 seconds. The command turns an end with no answer into exit
+status 2. The [plan](80-development/plans/2026-12-29-guard-variables-plan.md#16-the-end-after-10-seconds)
+has the reasons. The command uses no `timeout` program, which macOS does not have without GNU coreutils (from
 memory). The scripts use only the standard library and are written for Python
 3.9. The `SendMessage` hook has the same command form and the same log.
 
@@ -3242,7 +3251,8 @@ A call of the guard used 50 ms of CPU time for a short command, 52 ms for a
 command of 1400 characters, 47 ms for one with braces and globs, and 52 ms for one with a loop and three
 variables (100 runs each, Linux, Python 3.14, load 16 on 24 CPUs). Python starts and compiles the script at each call.
 The values of the variables add 1.73 seconds of CPU time or less to each call that passes and that we found (**Limits on the
-values**). This is the median of 30 runs of the slowest one on this machine, with a load of 12 to 18. One run can take more than 2 seconds.
+values**). This is the median of 30 runs of the slowest one on this machine, with a load of 12 to 18. One run can take more than 2 seconds. A call
+with a loop that no step counts can take longer, up to the 10 seconds of the guard (**Fail closed**).
 
 ### 9.2 `launch`
 

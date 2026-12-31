@@ -92,7 +92,7 @@ stays as it is written. When a variable has such a value and a known one, both c
 |---|---|---|
 | `MAX_VALUES` = 1000 | the values that the places of a call give its variables, and its given readings. The start values do not count | refused as `parse`: "its variables can have too many values" |
 | `MAX_WORK` = 11,000 | the steps of all given readings of a call: one for each program, also behind a wrapper or `-exec`, one for each reading of its options, and one for each 50 characters of its words. A quoted text counts three times, because the guard reads it again. A word, a word of a brace, a path, a folder and a file are parts of a step (below) | the same |
-| `TIME_LIMIT` = 10 seconds (`internal/claude/hookcommon.py`) | the whole call, as today | the guard ends, and the call is refused |
+| `TIME_LIMIT` = 10 seconds (`internal/claude/hookcommon.py`) | the whole call | refused as `parse`: "it takes too long to judge" (section 1.6) |
 
 The guard refuses past a limit, because a call that passes there passes for no reason that a reader sees. Values multiply,
 so a short call reaches a limit: 10 variables with 2 values each give 1024 readings, and so do 10 `+=` of one variable.
@@ -164,6 +164,8 @@ No test finds these loops. Each line has the run that shows its size:
 - the reading as written, which is as slow as before this change: 5,600 times `x=1;` takes 7.75 seconds on the guard before it, and 700
   times 0.10 seconds (`many-commands.out`).
 
+So a call can still take long. It ends after 10 seconds with a reason (section 1.6).
+
 **The search for long calls in C.** It ran on 2026-12-30, the last time with all units of the table, and it is no test. `clist.py` lists the calls of an
 expression, a method or a library function that a given reading reaches: 804. `regex_growth.py` times each of the 81 regular expressions alone. `csweep.py`
 judges 10,848 whole calls with a text of 2,000 characters that repeats one piece, and `recheck.py` measures the slowest ones again, each in a new process. The search
@@ -185,6 +187,25 @@ times with 40 values takes 3.30 seconds on the start tip. No past call reaches a
 
 The steps count the options, because `read_options` tries more than one reading of an option that no table lists. The
 characters alone let a call with 100 short commands take 3.2 seconds (the verdict on the first trial).
+
+### 1.6 The end after 10 seconds
+
+The steps can miss a loop. So the guard refuses a call that it cannot judge in 10 seconds, with a reason that the member can read.
+Three parts of `guard.py` do it, and only when the script runs as a hook:
+
+| Part | What it does | Reason |
+|---|---|---|
+| `too_long`, the handler of `SIGALRM` | prints and logs the refusal, and ends the program there with `os._exit` | An error in its place can be lost. The guard catches a `Refusal` in two places and goes on, `main` catches each error of its input, and Python prints an error in a `__del__` and goes on. The call can pass then |
+| `faulthandler.dump_traceback_later(LAST_END, exit=True)` | ends the program with exit status 1 and no answer, 4 seconds behind the handler | Python runs a handler only between two of its own steps, so not in one long call of C. This end is a thread of C. Without it, such a call runs into the 30 seconds of the settings, and Claude Code lets the call pass |
+| `deny`, for each refusal of the call | ends the time limit before it writes | The handler cannot write a second answer behind the first one, or into it |
+
+`LAST_END` is `TIME_LIMIT` + 4. A busy machine needs some time to print and log the answer, and the end must come far before the 30
+seconds of the settings. A test holds it at 5 seconds or less. The time of a processor in front of the end by the kernel is another
+way (`c_call.py`), but on a busy machine its reason comes later than the 10 seconds. The tests put slow code into a copy of the
+script, because no call that we know is so slow. `stop_pythons.py` tried a loop of Python, a loop in a `__del__` and one long call of C
+with Python 3.9 to 3.14 on Linux. macOS: not tried.
+
+The `SendMessage` hook keeps its end by the kernel: it reads no values, and the owner decided on the guard only.
 
 ## 2. The rules and their places
 
@@ -379,6 +400,7 @@ given reading says both in one sentence. The lead decided that the empty value c
 | N5, loops | `TestGuardStepsCountEachLoop` (new): the function calls of Python for each step, for each program that the guard has a rule for with each kind of argument (section 1.5). `guard-step-programs.txt` has the programs, and the test fails when a program of the guard has no row. `guard-step-refusals.txt` has each shape that is refused, with its reason | R3 | the guard without each one of the units and kept answers for a brace, a glob and the texts of a `cd`, and a program with no row |
 | N5, growth | `TestGuardStepsGrowWithWork` (new): the lines of Python for each step, for a small and for a large count of parts (section 1.5) | R3 | the guard without the unit for an open brace, for an open bracket or for the words before a program, and a loop with no function call over the words of `sed` |
 | N5, list | `TestGuardListGrowsWithWork` (new): the same for the list of the values (section 1.5). `TestGuardListEndsAtMaxValues` (new): the list ends at the first value over the limit | R3 | the guard without the unit for a choice or for the old values, `at_home` that reads each part, and the look at `MAX_VALUES` behind the whole place |
+| N5, time | `TestGuardTooLongHasReason`, `TestGuardEndsWithNoAnswer`, `TestGuardAnswersOnce` and `TestGuardQuickCallHasOneOutput` (new), and `TestTimeLimitOfHooks`: the end after 10 seconds (section 1.6) | T2 | the guard with no handler, a handler that raises `Refusal`, no last end, a last end behind the timeout of the settings, and a refusal that does not end the time limit |
 | N6 | `TestGuardValuesNotCovered` (new): each line of the new list of section 7 passes, and bash gives the word the text that the line says. Also the tests that run the lists "Not covered by" (`TestGuardGitNotCovered`, `TestGuardRemovalNotCovered`, `TestGuardRecursiveNotCovered`, `TestGuardSecretReadAgreesWithBash`, `TestGuardEnvironmentFormsAgreeWithBash`, `TestGuardGitConfigAgreesWithGit`, `TestGuardHC`, `TestGuardClaude`), with the lines that go. Each one counts the lines that it read | T4 | a line of today that stays on the page; a line that is refused |
 | N7 | `TestGuardProtected`, where two cases with a path from a variable change to `protected`, and `TestGuardProtectedFormsAgreeWithBash`, with each kind of file in a variable, also as `${n:?}` in single quotes | L3 | `open` in place of `built` taken back, in each of its places |
 | N8 | `TestGuardRecursiveRemoval` and `TestGuardRecursiveRemovalAgreesWithBash`, with no change. `TestGuardPlainRemovalAgreesWithBash`, `TestGuardEmptyValueNamesTheFolder` and `TestGuardBuiltinsAgreeWithBash` get new counts, and each call behind a new count is read before the count changes | R3 | a given reading that uses a value with an unknown part where the reading as written knows the text |
@@ -528,6 +550,7 @@ In short:
 | The words of a brace count by their characters, and are not kept | The time of a word grows with its characters: 1.4 microseconds for a short one, and 9 with 100 more characters (`brace_cost.py`). The words hold the value, so the next reading has other words | A part of a step for each word: long words then cost too little. Keep the words: a brace behind a value gives new ones in each reading |
 | A unit for each loop that a reading repeats, and 1/3000 step for a character of a look | A call with many open braces, open brackets or `-exec` passed, and took far more time than its steps say (section 1.5) | Keep the answer in place of a unit: the word holds the value, so the next reading has another text. A lower limit of the steps: it refuses normal work that is fast. A limit on the length of a word: a long script in quotes is normal work |
 | 1/2 step for the look for a user, and the weights that are there for a path | Python asks the system for the user of each `~name`, and looks at each folder of a new path. Without these units, `cat` with 200 `=~` before the value added 3.9 seconds | A kept answer for the user: the value stands in the name, so each reading asks for another one |
+| A reason at the end after 10 seconds | The tests cannot find each loop, and the reviews found one more five times. With no reason, the member sees only that the guard could not run | Look for loops until none is left: no test can show that. Section 1.6 has the rejected ways to end the call |
 | A test on the growth of the lines, next to the test on the function calls | The first test did not see a loop that calls no function, and `first_brace` had one | A list of the loops by hand: it missed some three times. A limit on the lines for a step: it misses the loop behind `-exec` (section 1.5). A clock: the result depends on the load |
 | 11,000 steps, and not characters | Many short commands and unknown options cost the most time. With this limit, the median of the time that the change adds to the slowest shape that we found is 1.73 seconds (section 1.5) | A limit on the characters alone: 100 short commands take 3.2 seconds. 10,000 steps with one step for 25 characters: it refuses a past call of normal work |
 | One sentence in the refusal of a given reading, for each rule | The member sees a call that looks harmless, and the cause is a value at another place | Text in each rule: 20 places. No text: the member writes the call again in the same form |

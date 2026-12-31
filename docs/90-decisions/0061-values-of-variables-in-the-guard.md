@@ -18,14 +18,18 @@ under "Calls with a variable".
   each rule, also when bash can skip the place. Only a sure value lets a recursive `rm`
   pass ([ADR 0055](0055-own-places-and-shared-git-state.md)).
 - **An empty value counts for each rule.** An exception for one rule is a gap that the next call finds.
-- **Past a limit, the call is refused**: 1000 values, 1000 readings, or 11,000 steps. The hook ends a call after 10 seconds with no
-  reason, so the steps keep the time that the values add below 2 seconds. This is the median of 30 runs of a call on the machine of the
-  team, with a load below 20. A step counts each kind of work that a reading
-  repeats, with a weight for its time, and no clock, so that a call has the same decision on a slow machine.
-  Two tests look for work that no step counts, because a list by hand missed some. `TestGuardStepsCountEachLoop` counts
+- **Past a limit, the call is refused**: 1000 values, 1000 readings, or 11,000 steps. A step counts the work that a value
+  or a reading repeats, with a weight for its time, and no clock, so that a call has the same decision on a slow machine.
+  The steps count the loops that we know. We do not promise that they count each loop: the reviews of this change found one more five times.
+  Three tests look for more. `TestGuardStepsCountEachLoop` counts
   function calls, so it does not see a loop that calls no function. `TestGuardStepsGrowWithWork` counts lines, and compares a
-  small with a large count. The
-  [plan](../80-development/plans/2026-12-29-guard-variables-plan.md#15-the-limits) has the numbers.
+  small with a large count. `TestGuardListGrowsWithWork` does the same for the list of the values. The
+  [plan](../80-development/plans/2026-12-29-guard-variables-plan.md#15-the-limits) has the numbers, and the time of the
+  slowest calls that we found.
+- **A call that takes too long is refused with a reason.** After 10 seconds, the guard refuses the call as `parse`: "it takes too
+  long to judge". So a call with a loop that we missed ends with a text that the member can read. Before, the guard ended with no
+  output. The [plan](../80-development/plans/2026-12-29-guard-variables-plan.md#16-the-end-after-10-seconds) has the way and its
+  reasons. The `SendMessage` hook still ends with no reason, because it reads no values.
 - **The answer for a path and the files of a glob are kept until the call ends.** A count alone refuses normal work, such as a
   loop of 40 words with a `grep` in many files. The texts of a `cd` are kept for one reading.
 - **The lists are closed.** The owner decided on 2026-12-29 that the page lists the ways to set and
@@ -45,6 +49,8 @@ under "Calls with a variable".
 - **Let a call past a limit pass, or stop at the first 1000 readings.** Ten `+=` then hide each path, or the decision depends on the
   order of the values.
 - **A limit on the characters alone.** 100 short commands then take 3.2 seconds of a processor.
+- **A test that finds each loop.** The tests know only the kinds of argument in their lists. A loop over something else, and one
+  long call of a function that is written in C, stay hidden. So the end after 10 seconds has a reason.
 - **64 readings.** It refuses 4 past calls of normal work. The past call with the most has 256.
 
 ## Rationale

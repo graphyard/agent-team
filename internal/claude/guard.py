@@ -5,6 +5,7 @@
 # call. The constants MEMBER, STATE, GIT_CLASS, ROOT, WORK, SESSION_DIR and
 # START come before the shared part.
 import copy
+import faulthandler
 import fnmatch
 import functools
 import itertools
@@ -3899,22 +3900,53 @@ def check_call(tool, data, command):
             write_record(target)
 
 
+class Judged:
+    """The call that the guard judges, as its refusal names it: the tool, and the command or the path."""
+
+    tool, text = "", ""
+
+
+def deny(refusal):
+    """Print and log the refusal of the call that the guard judges. It ends the time limit first, so that too_long adds
+    no second answer."""
+    signal.alarm(0)
+    refuse(Judged.tool, refusal.rule, "%s: %s" % (refusal.rule, refusal), Judged.text)
+
+
+# A call that no Python code can stop ends after this many seconds with exit status 1 and no answer. It is at most 5
+# seconds behind the time limit, and far below the timeout of the settings entry, which lets the call pass.
+LAST_END = TIME_LIMIT + 4
+
+
+def too_long(*_):
+    """Refuse the call at the time limit, and end the program here. An error in its place could be lost: the guard goes on
+    behind some errors, and Python does behind an error in a __del__."""
+    status = 1
+    try:
+        deny(unreadable("it takes too long to judge"))
+        sys.stdout.flush()
+        status = 0
+    finally:
+        os._exit(status)
+
+
 def main():
     try:
         data = json.load(sys.stdin)
-        tool = data["tool_name"]
+        tool = Judged.tool = data["tool_name"]
         tool_input = data.get("tool_input")
     except Exception:
-        refuse("", "parse", "parse: the guard cannot read the hook input", "")
+        deny(Refusal("parse", "the guard cannot read the hook input"))
         return
     if tool not in SHELL_TOOLS and tool not in FILE_TOOLS and tool not in READ_TOOLS:
         return
-    text = ""
     try:
         if not isinstance(tool_input, dict):
             raise unreadable("the call has no input")
+        key = {**READ_TOOLS, **FILE_TOOLS}.get(tool, "command")
+        text = tool_input.get(key, "" if tool == "Grep" else None)
+        Judged.text = text if isinstance(text, str) else ""
         if tool in READ_TOOLS:
-            text = tool_input.get(READ_TOOLS[tool], "" if tool == "Grep" else None)
             if not isinstance(text, str):
                 raise unreadable("the call has no path")
             path = os.path.join(str(data.get("cwd") or ""), os.path.expanduser(text))
@@ -3922,21 +3954,23 @@ def main():
                 raise secret_refusal()
             return
         if tool in FILE_TOOLS:
-            text = tool_input.get(FILE_TOOLS[tool])
             if not isinstance(text, str):
                 raise unreadable("the call has no path")
             if protected(os.path.join(str(data.get("cwd") or ""), text)):
                 refuse_protected()
             return
-        text = tool_input.get("command")
         if text is None and tool == "Monitor" and "ws" in tool_input:
             return
         if not isinstance(text, str):
             raise unreadable("the call has no command")
         check_call(tool, data, text)
     except Refusal as refusal:
-        refuse(tool, refusal.rule, "%s: %s" % (refusal.rule, refusal), text if isinstance(text, str) else "")
+        deny(refusal)
 
 
 if __name__ == "__main__":
+    # Python runs too_long only between two of its own steps, so never in one long call of C. The thread of faulthandler
+    # needs no Python.
+    faulthandler.dump_traceback_later(LAST_END, exit=True)
+    signal.signal(signal.SIGALRM, too_long)
     main()
