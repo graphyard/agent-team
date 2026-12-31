@@ -35,10 +35,9 @@ const (
 	userConfig = "~/.claude"
 )
 
-// secretFixture is the folders of the tests of secrets, below the folder of
-// the test: a home with a made-up login file of Claude Code, a folder with
-// links to the secrets and with another such file, and the folder where the
-// forms run.
+// secretFixture is the folders of the tests of secrets: a home with a made-up
+// login file of Claude Code, a folder with links to the secrets and with
+// another such file, and the folder where the forms run.
 type secretFixture struct {
 	home, links, folder string
 	guard               guardHook
@@ -50,7 +49,7 @@ type secretFixture struct {
 func newSecretFixture(t *testing.T) *secretFixture {
 	t.Helper()
 	f := &secretFixture{
-		home: filepath.Join(t.TempDir(), "home"), links: t.TempDir(), folder: fixedFolder(t),
+		home: filepath.Join(fixedFolder(t), "home"), links: t.TempDir(), folder: fixedFolder(t),
 		guard: newGuardHook(t, newGuardFixture(t), memberDev),
 	}
 	config, old := filepath.Join(f.home, ".claude"), filepath.Join(f.links, "old")

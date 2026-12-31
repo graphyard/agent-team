@@ -177,7 +177,7 @@ None.
 | [B-287](backlog/done/B-287.md) | Let a check fail only for a fault in the change | done | 2026-12-28 2026-12-28-checks-repair: the nine parts, the decision of `B-282` and section 13.8 of the process page are done |
 | [B-291](backlog/done/B-291.md) | Give the tests in make test enough time for the machines of CI | done | 2026-12-29 2026-12-29-test-time-limit: each run of `go test` in `make test` has a limit of 30 minutes for a package |
 | [B-292](backlog/done/B-292.md) | Let the guard read the variables of a call as bash does | done | 2026-12-29 2026-12-29-guard-variables: the guard also judges a call with the values of its variables in place, for each rule. The page lists the ways to set and to use a variable, and the values that stay unknown |
-| [B-305](backlog/done/B-305.md) | Make two tests of the guard independent of the place of folders | done | 2026-12-31 2026-12-31-guard-test-folders: the two tests, and `TestGuardReadsLongText` with the same fault, have their folders in `/tmp`, at a path of a fixed length, and a program that asks the guard gets a fixed `HOME`. The page says that the steps count the length and the folders of a path |
+| [B-305](backlog/done/B-305.md) | Make two tests of the guard independent of the place of folders | done | 2026-12-31 2026-12-31-guard-test-folders: the two tests have their folders in `/tmp`, at a path of a fixed length, and a program that asks the guard gets a fixed `HOME`. `TestGuardReadsLongText` had the same fault: its home folder and the folder of its calls are now there too. Its other folders stay below `TMPDIR`, and it passes with a `TMPDIR` of up to 3900 characters. The page says that the steps count the length and the folders of a path |
 
 ## Closed
 
