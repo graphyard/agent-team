@@ -378,6 +378,18 @@ func valueCalls(m *valueMaker, count int, start string) []string {
 	return calls
 }
 
+// TestGuardHomeAgreesWithBash checks with bash that a ~ is the home folder only at the start of a value, and not behind
+// an empty quoted part.
+func TestGuardHomeAgreesWithBash(t *testing.T) {
+	t.Parallel()
+	count := compareValues(t, "home", layoutGuard(t, t.TempDir(), memberDev), []string{
+		`p=~/h; rec "$p"`, `p=""~/h; rec "$p"`, `p=''~/h; rec "$p"`, `p=a~/h; rec "$p"`, `p=a""~/h; rec "$p"`,
+	})
+	if count.agrees != 5 || count.wrong > 0 {
+		t.Errorf("%+v, want 5 lists that agree", count)
+	}
+}
+
 // TestGuardValuesAgreeWithBash gives bash random calls, and compares the words of a command
 // with the given readings of the guard: one of them must have the words that bash gives. Two
 // limits of the docs are excused and counted: a variable of the word with a value from a program,
@@ -401,13 +413,6 @@ func TestGuardValuesAgreeWithBash(t *testing.T) {
 		if found := strings.Count(strings.Join(calls, "\n"), way); found < 90 {
 			t.Errorf("the calls have %q %d times, want at least 90", way, found)
 		}
-	}
-	// A ~ is the home folder only at the start of a value, also when the part in front of it is empty.
-	count = compareValues(t, "home", g, []string{
-		`p=~/h; rec "$p"`, `p=""~/h; rec "$p"`, `p=''~/h; rec "$p"`, `p=a~/h; rec "$p"`, `p=a""~/h; rec "$p"`,
-	})
-	if count.agrees != 5 || count.wrong > 0 {
-		t.Errorf("%+v for the calls with a ~, want 5 lists that agree", count)
 	}
 	control := valueCalls(newValueMaker(randomSeed), 500, "u=$(echo k); ")
 	count = compareValues(t, "control", g, control)
