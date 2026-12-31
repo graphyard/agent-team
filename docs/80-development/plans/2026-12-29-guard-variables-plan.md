@@ -424,8 +424,7 @@ the run of the two guards finds for this change; N3, a value that only a program
 **Mutants.** They cover these parts of the new code: each source of a value, each operator of an expansion, each limit and each kind of step,
 the order of the readings, `built` and `open` of a given word, the split at a blank, a word that is empty and has no quotes, a variable with
 an unknown part where the reading as written knows the text, the values in assignments, in redirections and in quoted texts, the order in which the variables are read,
-the start values of a text that git runs, and the two texts of the reason. `claims.out` of fix round 8 has one run for each entry of the column "Must fail on", but for the row "N5, time":
-`controls-stop.out` of fix round 7 has these.
+the start values of a text that git runs, and the two texts of the reason. `claims.md` of fix round 8 names the run for each entry of the column "Must fail on".
 
 ## 6. The files
 
