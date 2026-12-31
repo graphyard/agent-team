@@ -60,7 +60,7 @@ func (m *valueMaker) expansionWithText(operator string) string {
 	if operator == ":?" {
 		text = "no"
 	}
-	name := m.name()
+	name := m.pick([]string{"p", "q", "r", "HOME"})
 	// Each of them has no value here, and bash cannot give it one.
 	if strings.ContainsAny(operator, "-+") && m.dice.IntN(5) == 0 {
 		name = m.pick([]string{"1", "@", "*", "!"})
@@ -390,6 +390,28 @@ func TestGuardHomeAgreesWithBash(t *testing.T) {
 	}
 }
 
+// checkParts reports a part that too few of the random calls have.
+func checkParts(t *testing.T, calls []string) {
+	t.Helper()
+	for _, way := range []string{
+		"for ", "+=", "export ", ":=", ":-", "${1", "${@", "HOME=", "${HOME", "~/", "g() {", "''", "$(echo",
+	} {
+		if found := strings.Count(strings.Join(calls, "\n"), way); found < 90 {
+			t.Errorf("the calls have %q %d times, want at least 90", way, found)
+		}
+	}
+	home := 0
+	for _, call := range calls {
+		if strings.Contains(call, "${HOME") && strings.Contains(call, "~/") {
+			home++
+		}
+	}
+	t.Logf("%d calls have HOME with an operator and a ~", home)
+	if home < 300 {
+		t.Errorf("%d calls have HOME with an operator and a ~, want at least 300", home)
+	}
+}
+
 // TestGuardValuesAgreeWithBash gives bash random calls, and compares the words of a command
 // with the given readings of the guard: one of them must have the words that bash gives. Two
 // limits of the docs are excused and counted: a variable of the word with a value from a program,
@@ -407,13 +429,7 @@ func TestGuardValuesAgreeWithBash(t *testing.T) {
 		count.unknown > 200 || count.passes > 15 || count.over > 300 {
 		t.Errorf("%+v, want no wrong list, many that agree and few excuses", count)
 	}
-	for _, way := range []string{
-		"for ", "+=", "export ", ":=", ":-", "${1", "${@", "HOME=", "~/", "g() {", "''", "$(echo",
-	} {
-		if found := strings.Count(strings.Join(calls, "\n"), way); found < 90 {
-			t.Errorf("the calls have %q %d times, want at least 90", way, found)
-		}
-	}
+	checkParts(t, calls)
 	control := valueCalls(newValueMaker(randomSeed), 500, "u=$(echo k); ")
 	count = compareValues(t, "control", g, control)
 	t.Logf("control: %+v", count)

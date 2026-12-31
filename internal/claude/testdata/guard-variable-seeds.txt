@@ -339,6 +339,10 @@ for i in 1 2; do grep $o x ~/.claude; [[ ${o:=-r} ]]; done
 o=-r; false || D={tmp}/d; rm "$o" "$D"
 HOME={repo}/.git; trap "${T:-tee ~/config; ls}" EXIT
 HOME={repo}/.git; T='tee ~/config; ls'; trap "${T:-x}" EXIT
+grep -r x ${HOME:-~}/.claude
+: "${HOME:=/root}"; cat ~/.claude/.credentials.json
+HOME={repo}/.git; echo ${HOME:+set}; tee ~/config
+HOME={repo}/.git; echo ${HOME:+set}; flock l -c 'tee ~/config; ls'
 == refused {tmp}
 d={tmp}/none; d={repo}; GIT_DIR=$d/.git; cp -r a/. $GIT_DIR; git init
 == harmless
@@ -380,3 +384,12 @@ D={tmp}/d; o=-n; grep $o x "${D:?}/f"
 v=${1:-main}; git show "$v":f.txt
 trap 'echo "$x"' EXIT; x=1
 c=HEAD; git show --stat ${c:-HEAD~1}
+cd ${HOME:-~}
+ls ${HOME:-~}
+ls ${HOME-~/x}
+echo "${HOME:?}"; H=${HOME:-~}; ls "$H"
+: "${HOME:=/root}"; ls ~/x
+export HOME=${HOME:-/root}; ls ~/x
+ls "${HOME:-/root}/x"; ls ${XDG_CONFIG_HOME:-~/.config}
+HOME={tmp}; echo ${HOME:+set}; ls ~/x
+HOME={tmp}; echo "${HOME:-none}"; flock l -c 'ls ~/x; ls'

@@ -93,10 +93,11 @@ func askGuard(t *testing.T, g guardHook, program string, input, found any) {
 	}
 	//nolint:gosec // G204: python3 on the test hook
 	cmd := exec.CommandContext(t.Context(), python(t), "-I", "-c", program, g.script)
-	cmd.Env, cmd.Stdin = env(), bytes.NewReader(data)
+	var stderr bytes.Buffer
+	cmd.Env, cmd.Stdin, cmd.Stderr = env(), bytes.NewReader(data), &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("ask the guard: %v", err)
+		t.Fatalf("ask the guard: %v\n%s", err, stderr.String())
 	}
 	err = json.Unmarshal(out, found)
 	if err != nil {

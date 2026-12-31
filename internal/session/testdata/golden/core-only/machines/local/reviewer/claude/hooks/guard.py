@@ -3098,7 +3098,8 @@ def give_parts(parts, splits, choice, outside=True):
             given = value_of(text, choice, free)
             found += [(text, kind, free)] if given is None else given
         elif outside and "HOME" in choice and at_home(parts, at):
-            found += [(char, "\0", False) for char in choice["HOME"] or text]
+            home_text = choice["HOME"] if isinstance(choice["HOME"], str) else ""
+            found += [(char, "\0", False) for char in home_text or text]
         elif text or kind == "\0":
             found.append((text, kind if outside else "\0", False))
     return found
@@ -3125,7 +3126,7 @@ def value_of(text, choice, outside):
 
 def give_text(text, choice):
     """Return the quoted text with the values of choice in place. A ~ of the text is HOME, and one in a value is a ~."""
-    if choice.get("HOME"):
+    if choice.get("HOME") and choice["HOME"] is not UNSET:
         text = TEXT_HOME.sub(lambda _: choice["HOME"], text)
     found, last = [], 0
     for start, end, *_ in expansions(text):
