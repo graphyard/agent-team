@@ -98,6 +98,7 @@ None.
 | [B-296](backlog/B-296.md) | Refuse a landing while a deferred finding has no backlog ID and no reason | feature | blocked | product | Owner decision of 2026-12-30 (a defect from before the change of a task goes to the backlog), and the lead ruling of the same day that the check is an item of its own; finding N1 of the task 2026-12-27-commit-ids |
 | [B-299](backlog/B-299.md) | Limit the length of the texts that the guard builds | bug | open | product | Task 2026-12-29-guard-variables, finding N7: a defect from before the change, found by the developer in fix round 7, 2026-12-30 |
 | [B-300](backlog/B-300.md) | Read a variable together with the loop variable that gives its value | bug | open | product | Task 2026-12-29-guard-variables, finding V3-2 of the third verdict, and the decision of the owner of 2026-12-31 to keep the limits and to make the real fix a task of its own |
+| [B-301](backlog/B-301.md) | Refuse a brief whose output file its member may not write | bug | open | product | A defect report from another project that uses agent-team, passed on by the owner on 2026-12-31; the lead ran it again on `f6878bb47224a74de8c3d3d4afffbf0d2e4d24e9` |
 | [B-308](backlog/B-308.md) | Let two tests of the judge pass with a long temporary folder | bug | open | tests | Report of the developer, task 2026-12-31-guard-test-folders, 2026-12-31 |
 | [B-309](backlog/B-309.md) | Close two weak points of the tests of the guard limits | bug | open | tests | Report of the developer and first review, task 2026-12-31-guard-test-folders, 2026-12-31 |
 
