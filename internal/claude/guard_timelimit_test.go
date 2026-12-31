@@ -215,6 +215,14 @@ func TestGuardAnswersOnce(t *testing.T) {
 	}
 }
 
+// TestGuardTooLongEndsTheProgram checks that the guard judges no more behind its time limit: a call that it also
+// refuses for another reason gets one answer. The limit comes in a __del__, where Python prints an error and goes on.
+func TestGuardTooLongEndsTheProgram(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	runSlow(t, f, whileJudging(pyGone), 1, "eval ls").checkReason(t, tooLong, guardBash, "eval ls")
+}
+
 // TestGuardQuickCallHasOneOutput checks that the time limit adds nothing to a call that the guard judges in time: no
 // output for a call that passes, and one decision for a call that it refuses.
 func TestGuardQuickCallHasOneOutput(t *testing.T) {
