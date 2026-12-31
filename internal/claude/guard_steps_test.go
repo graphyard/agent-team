@@ -15,8 +15,9 @@ import (
 )
 
 // maxStepCalls is the most function calls of Python that a reading makes for each step that it counts. The guard makes
-// at most 2,178 with Python 3.10 to 3.14. When it does not count a brace, does not count the files of a glob that a cat
-// reads, or does not keep the texts of each cd, it makes 5,900 or more in a shape.
+// at most 2,178 with Python 3.10 to 3.14. With one of these faults, it makes 6,000 or more in a shape: the words of a
+// brace have no unit, the texts of a cd are not kept, or a cat neither counts the files of a glob nor keeps its answer
+// for them. When only the unit of these files is missing, TestGuardVariableLimits fails and not this test.
 const maxStepCalls = 3000
 
 // secondReading is the start of a program that measures the work of the reading with the second value in a loop of two

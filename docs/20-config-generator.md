@@ -2315,7 +2315,7 @@ does not see**).
 ([ADR 0061](90-decisions/0061-values-of-variables-in-the-guard.md)):
 
 1. First it judges the call as it is written. Here, a rule that reads the value of a variable reads only
-   the one text that the call surely gives it, the value of `HOME` and of the two config variables from the
+   the one text that the call gives it, the value of `HOME` and of the two config variables from the
    environment of the guard, and the text behind an operator, as in `${x:-<text>}`.
 2. Then it judges the call with the values of its variables in place: one time for each choice of
    the values that the variables can have. Each rule then reads the words of a call with no variable, so
@@ -2323,7 +2323,8 @@ does not see**).
 
 The call is refused when one of these readings refuses it. The first one keeps its rule and its reason, so
 a value can add a refusal and never takes one away (`TestGuardGivenReadingOnlyAdds`). A possible
-value lets no removal pass: only the sure value does (**A recursive `rm`**).
+value lets no recursive `rm` pass: only a sure value does, one that bash surely sets (**A recursive `rm`**). For each other
+removal, the one text that the call gives is enough, also when bash can skip the assignment: `false && D=/tmp/x; rm -f "$D/f"` passes.
 
 A variable can have each value that a place of the call gives it, also when the place comes later or
 bash skips it. An empty text is a value too. `HOME`, `CLAUDE_CONFIG_DIR` and `AGENT_TEAM_USER_CLAUDE_DIR` also have
