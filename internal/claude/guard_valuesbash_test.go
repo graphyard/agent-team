@@ -55,7 +55,7 @@ func (m *valueMaker) expansion() string {
 }
 
 func (m *valueMaker) expansionWithText(operator string) string {
-	texts := []string{"d", "'x y'", "-v", "$%n", "${%n}/t", "e f", "~/k", `"$%n w"`, "", "u{b,c"}
+	texts := []string{"d", "'x y'", "-v", "$%n", "${%n}/t", "e f", "~/k", `"$%n w"`, "", "u{b,c}"}
 	text := strings.ReplaceAll(m.pick(texts), "%n", m.name())
 	if operator == ":?" {
 		text = "no"

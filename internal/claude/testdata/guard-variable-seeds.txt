@@ -393,3 +393,5 @@ export HOME=${HOME:-/root}; ls ~/x
 ls "${HOME:-/root}/x"; ls ${XDG_CONFIG_HOME:-~/.config}
 HOME={tmp}; echo ${HOME:+set}; ls ~/x
 HOME={tmp}; echo "${HOME:-none}"; flock l -c 'ls ~/x; ls'
+HOME={tmp}; echo ${HOME:+set}; cat ~/proc/self/environ
+o=; p=x; p={repo}/.git; cp x ${o:-$p/{config,x}}

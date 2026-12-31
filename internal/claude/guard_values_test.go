@@ -532,7 +532,7 @@ func TestGuardVariablePairs(t *testing.T) {
 // "refused" of guard-variable-seeds.txt.
 func checkWrittenCalls(t *testing.T, f *valuesFixture) {
 	t.Helper()
-	compared := testutil.CountCases(t, 47+14)
+	compared := testutil.CountCases(t, 49+14)
 	harmless := harmlessCalls(t)
 	decisions := f.decide(t, f.guards[memberDev], "{own}", harmless)
 	for i, call := range harmless {
