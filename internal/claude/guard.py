@@ -24,7 +24,8 @@ SETTERS = ("export", "declare", "typeset", "readonly", "local", "unset")
 class Refusal(Exception):
     def __init__(self, rule, why):
         super().__init__(why)
-        self.rule = rule
+        # The advice ends the refusal of a given reading.
+        self.rule, self.advice = rule, FROM_VALUE
 
 
 def unreadable(why):
@@ -2930,7 +2931,10 @@ INSIDE = re.compile(r"\\.|'[^']*'|\"(?:\\.|[^\"\\])*\"|\$\{|\}", re.S)
 
 
 def too_many_values():
-    return unreadable("its variables can have too many values")
+    """Return the refusal of a call past a limit on its values, its readings or its steps."""
+    refusal = unreadable("its variables can have too many values")
+    refusal.advice = FROM_LIMIT
+    return refusal
 
 
 def spend(steps):
@@ -3241,9 +3245,12 @@ def given_readings(commands, start, values, again=False):
         yield list(given.values())
 
 
-# The end of the refusal of a given reading.
+# The advice of a refusal: of a rule that refuses a value, and of a call past a limit.
 FROM_VALUE = ("A variable of the call gives this. Put the variable in double quotes, and give each other value a name of its own, "
               "or write the text out")
+FROM_LIMIT = ("The guard judges the call one time for each choice of the values of its variables, and a variable that gets its value "
+              "from another one multiplies the choices. Write the text at its place, as in `\"old/$w\"`, or split the call into "
+              "smaller ones")
 
 
 def check_values(call, start):
@@ -3894,7 +3901,7 @@ def check_call(tool, data, command):
     try:
         check_values(call, dict(start, HOME=[home()]))
     except Refusal as refusal:
-        raise Refusal(refusal.rule, "%s. %s" % (refusal, FROM_VALUE))
+        raise Refusal(refusal.rule, "%s. %s" % (refusal, refusal.advice))
     background = data["tool_input"].get("run_in_background")
     if not keeps or tool != "Bash" or background:
         return

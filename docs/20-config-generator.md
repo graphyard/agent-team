@@ -2467,8 +2467,8 @@ the list of the values is a part of a step. The guard keeps the answer for a pat
 The steps count the loops of the guard that we know, and three tests look for more. A call with a loop that we missed ends after
 10 seconds with a refusal that has a reason (**Fail closed**).
 
-**Normal work that is refused.** The refusal of a reading with values says that a variable gives it, and names the way
-out (`TestGuardValueReason`). There are three causes:
+**Normal work that is refused.** The refusal of a reading with values names the cause and the ways out. It has one text for a
+rule that refuses a value, and another one for a call past a limit (`TestGuardValueReason`). There are four causes:
 
 - **An empty value with no quotes takes its word away.** After `files=; for n in a b; do files="$files $n"; done`,
   `cat $files` can wait for its input (`no-input`), `bash $files` has no script file (`shell`), and
@@ -2477,11 +2477,28 @@ out (`TestGuardValueReason`). There are three causes:
   and `C=-r; rm $C <path>` as `destructive`, because the path of the `rm` is then not in the simple form.
 - **Two `+=` in two loops give too many values.** `for b in <10 words>; do for c in <10 words>; do x+=$b$c; x+=$b$c.y; done; done` is
   refused as `parse`, and passes with 5 words in each loop. The guard reads each `+=` one time for each value of the loops, and
-  behind each value that `x` has then, so `x` can have more than 1000 values. None of the 11,702 past calls of the team has this form. One `+=` with both texts passes, as in
-  `x+=" $b$c $b$c.y"`.
+  behind each value that `x` has then, so `x` can have more than 1000 values. None of the 11,702 past calls of the team has this form.
+  One `+=` with both texts, as in `x+=" $b$c $b$c.y"`, passes with up to 30 words in each loop when the call does not use `x`. When the
+  call uses `x`, as in `echo "$x"` behind the loops, it passes with at most 5.
+- **A variable that gets its value from the loop variable multiplies the readings.**
+  `for w in <12 words>; do a="old/$w"; b="new/$w"; diff "$a" "$b"; done` is refused as `parse`. The guard reads each value of `a` and
+  of `b` with each word, also those that never meet in bash. That is 1728 readings for 12 words. A loop with a few commands passes with at most
+  31 words with one such variable, with 10 words with two, such as a source and a target, and with 5 words with three.
+  [ADR 0061](90-decisions/0061-values-of-variables-in-the-guard.md#rationale) has the reason for this limit.
 
-Put the variable in double quotes, and give each other value a name of its own. A read of a task file through a
-variable, as in `T=<task>; cat "$T/status.md"`, is refused as `task-read`, like the call with the path. Use the Read tool.
+The ways out depend on the cause:
+
+- For the first two causes, put the variable in double quotes, and give each other value a name of its own. This does not help
+  against the last two.
+- For the last two causes, write the text at its place, with no variable of its own:
+  `for w in <words>; do diff "old/$w" "new/$w"; done` passes with 1000 words, and `echo "$b$c" "$b$c.y"` in the inner loop replaces the
+  `+=`. If one of the two texts stays in a variable, the count for one such variable holds.
+  Or split the list of words into calls of their own, each with no more words than the counts above. Two loops in one call do not help,
+  because the values of both count.
+
+With many commands in the loop, a call can reach the limit of the steps first, and then fewer words pass.
+
+A read of a task file through a variable, as in `T=<task>; cat "$T/status.md"`, is refused as `task-read`, like the call with the path. Use the Read tool.
 
 **Values that the guard does not know** (`TestGuardValuesNotCovered` runs each line). In these forms, the guard does not have the
 text that bash gives. A variable with no known value stays as it is written, for each rule. In the other forms, the guard reads

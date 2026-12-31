@@ -172,7 +172,7 @@ func TestGuardListGrowsWithWork(t *testing.T) {
 func TestGuardListEndsAtMaxValues(t *testing.T) {
 	t.Parallel()
 	const most = 150_000
-	found := listWork(t, []string{addingLoops(5), addingLoops(15)}).Shapes
+	found := listWork(t, []string{twoLoops(5, twoAdds), twoLoops(15, twoAdds)}).Shapes
 	if found[0].Rule != pass || found[1].Rule != ruleParse {
 		t.Errorf("the rules are %q and %q, want pass and parse", found[0].Rule, found[1].Rule)
 	}

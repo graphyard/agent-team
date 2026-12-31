@@ -64,3 +64,10 @@ The cost is normal work that is refused. An empty value with no quotes takes its
 `cat $files` can wait for its input. And each value counts at each place, so a variable that names two files in turn
 can meet a rule for the wrong one. The refusal names the variable as the cause, and the way out. In 9,244 past
 calls, the only new refusals are 7 reads of a task file through a variable.
+
+The limits also refuse plain loops. A variable that gets its value from a loop variable counts as if it did not depend on it, so
+its values multiply the readings. A loop with a source and a target from the loop variable is past the limit with few words. The owner
+decided on 2026-12-31 to keep the limits, and to explain these loops: the page has the counts and the ways out under "Normal work that
+is refused", and the refusal of a call past a limit names the ways out. The other way is to read such a variable together with its loop
+variable. It waits, because the values of one pass are not enough. In `git checkout $a $w; a=$w` in a loop, `$a` has the value of an earlier pass.
+A guard that pairs the two values of the same pass never sees the call that bash runs, and can let it pass.

@@ -381,15 +381,20 @@ passes today, or a count. Rows N4 and N6 to N8 of section 5 name them. No failur
 **The limits on options** (`parse_limits.py`). `cp`, `git reset`, `bash` and `make` have a call that is one option over the
 limit. With this option in a variable, in 5 ways to set it, the start tip passes 20 of 20 calls, and the trial passes none.
 
-**Normal work that is refused** (`claims.py`, `forms3.py`). Past calls show `task-read` only. There are two causes for the rest:
+**Normal work that is refused** (`claims.py`, `forms3.py`). Past calls show `task-read` only. The page has four causes for the rest.
+The trial showed the first two:
 
 - **An empty value with no quotes takes its word away.** Then `cat $files` waits for its input (`no-input`), `bash $f` has no script file
   (`shell`), and `printenv $v >f` prints each variable (`environment`). `v=; for n in a b; do v="$v $n"; done` in front of it is enough.
 - **Each value counts at each place.** `f=.claude/settings.json; cat $f; f=out; echo x >$f` is refused as `protected`, and
   `C=-r; rm $C <path>` as `destructive`, because an option from a variable makes each removal unsure.
 
-The way out is the same for each rule: put the variable in double quotes, and give the other value a name of its own. The refusal of a
-given reading says both in one sentence. The lead decided that the empty value counts for each rule (L8).
+The way out of these two is the same for each rule: put the variable in double quotes, and give the other value a name of its own. The refusal
+of a value says both in one sentence. The lead decided that the empty value counts for each rule (L8).
+
+The other two are loops past a limit, which need another way out. `adding-past.out` of fix round 7 has the search for the first one in
+11,702 past calls. `loops8.py` of fix round 8 has the counts and the ways out. [ADR 0061](../../90-decisions/0061-values-of-variables-in-the-guard.md#rationale)
+has the reason to keep the limits.
 
 ## 5. The tests
 
@@ -408,7 +413,7 @@ given reading says both in one sentence. The lead decided that the empty value c
 | N6 | `TestGuardValuesNotCovered` (new): each line of the new list of section 7 passes, and bash gives the word the text that the line says. Also the tests that run the lists "Not covered by" (`TestGuardGitNotCovered`, `TestGuardRemovalNotCovered`, `TestGuardRecursiveNotCovered`, `TestGuardSecretReadAgreesWithBash`, `TestGuardEnvironmentFormsAgreeWithBash`, `TestGuardGitConfigAgreesWithGit`, `TestGuardHC`, `TestGuardClaude`), with the lines that go. Each one counts the lines that it read | T4 | a line of today that stays on the page; a line that is refused |
 | N7 | `TestGuardProtected`, where two cases with a path from a variable change to `protected`, and `TestGuardProtectedFormsAgreeWithBash`, with each kind of file in a variable, also as `${n:?}` in single quotes | L3 | `open` in place of `built` taken back, in each of its places |
 | N8 | `TestGuardRecursiveRemoval` and `TestGuardRecursiveRemovalAgreesWithBash`, with no change. `TestGuardPlainRemovalAgreesWithBash`, `TestGuardEmptyValueNamesTheFolder` and `TestGuardBuiltinsAgreeWithBash` get new counts, and each call behind a new count is read before the count changes | R3 | a given reading that uses a value with an unknown part where the reading as written knows the text |
-| N9 | `TestGuardValueReason` (new): the refusal of a given reading names the variable as the cause and the way out, one time, for `no-input`, `shell`, `environment`, `protected` and a text that git runs. A call that is refused as written, and one with no variable, does not have the sentence | L8 | the sentence missing, two times, or in a refusal of the reading as written |
+| N9 | `TestGuardValueReason` (new): the refusal of a given reading ends with the cause and the way out, one time. For `no-input`, `shell`, `environment`, `protected`, `secret-read`, a text that git runs and the limit on the options, this is the text for a value. For each limit on the names, the values, the readings and the steps, it is the text for a limit. A call that is refused as written, and one with no variable, has neither | L8 | the text missing, two times, in a refusal of the reading as written, or the text for a value at a limit |
 
 N2 compares the guard with itself, so it holds for each later change. For this one change, the report also gives a run of
 `past.py` and `pairs.py` with the guard of the start tip next to the final guard: no call may go from refused to passed.
@@ -471,7 +476,7 @@ values, and the limits. The list stays closed, with the test as its contract (ow
 - New lines have a copy into a folder, a settings file in `.claude`, and a word of a quoted text.
 - The sentence "Any other call with a variable can pass, for example with an option ..." names the new list of the values that are
   not known.
-- A paragraph **"Normal work that is refused"** has the two causes and the way out of section 4, for each rule, and the reads of a task
+- A paragraph **"Normal work that is refused"** has the causes and the ways out of section 4, and the reads of a task
   file through a variable.
 
 **The new list "Values that the guard does not know"** has one line for each "no" of section 3. It holds for each rule, so the lists
@@ -558,6 +563,7 @@ In short:
 | A test on the growth of the lines, next to the test on the function calls | The first test did not see a loop that calls no function, and `first_brace` had one | A list of the loops by hand: it missed some three times. A limit on the lines for a step: it misses the loop behind `-exec` (section 1.5). A clock: the result depends on the load |
 | 11,000 steps, and not characters | Many short commands and unknown options cost the most time. With this limit, the median of the time that the change adds to the slowest shape that we found is 1.73 seconds (section 1.5) | A limit on the characters alone: 100 short commands take 3.2 seconds. 10,000 steps with one step for 25 characters: it refuses a past call of normal work |
 | One sentence in the refusal of a given reading, for each rule | The member sees a call that looks harmless, and the cause is a value at another place | Text in each rule: 20 places. No text: the member writes the call again in the same form |
+| Another text for a call past a limit (`Refusal.advice`) | Double quotes and other names do not lower the count of the readings, so the first text sends the member to a call that is refused again | One text for both: it is long, and half of it does not help. A look at the rule `parse`: a call with too many options has this rule too, and a value is its cause |
 | The empty value counts for each rule (L8) | An exception for one rule is what failed before. `a=; cat $a` waits in bash too | No empty value for `no-input`: a call that waits passes |
 | `task-read` counts the value too | The call with the text is refused for a reason that also holds here: the review of the `auto` mode can refuse it with no reason. The page names it | An exception for this rule: a list with an exception is what failed before (L3) |
 

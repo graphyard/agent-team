@@ -741,10 +741,35 @@ func valueShapes() []valueShape {
 	}
 }
 
-// addingLoops returns a loop of n words in a loop of n words, with two += in it.
-func addingLoops(n int) string {
-	return "for b in" + numbered(n, " b#") + "; do for c in" + numbered(n, " c#") +
-		"; do x+=$b$c; x+=$b$c.y; done; done"
+const (
+	// twoAdds is the body of twoLoops with a += for each text.
+	twoAdds = "x+=$b$c; x+=$b$c.y"
+	// sourceAndTarget is the body of a loop with two variables that get their value from the loop variable.
+	sourceAndTarget = `s="old/$a"; t="new/$a"; diff "$s" "$t"`
+)
+
+// twoLoops returns a loop of n words in a loop of n words that runs body.
+func twoLoops(n int, body string) string {
+	return "for b in" + numbered(n, " b#") + "; do for c in" + numbered(n, " c#") + "; do " + body + "; done; done"
+}
+
+// pageShapes returns the loops whose counts the docs give under "Normal work that is refused".
+func pageShapes() []valueShape {
+	const oneAdd = `x+=" $b$c $b$c.y"`
+	loop := func(body string) func(n int) string {
+		return func(n int) string { return valueLoop(n, 1, body) }
+	}
+	return []valueShape{
+		{"two loops with two +=", func(n int) string { return twoLoops(n, twoAdds) }, 5},
+		{"two loops with one +=", func(n int) string { return twoLoops(n, oneAdd) }, 30},
+		{"two loops with one += whose variable the call uses", func(n int) string {
+			return twoLoops(n, oneAdd) + `; echo "$x"`
+		}, 5},
+		{"one variable from the loop variable", loop(`f="docs/$a.md"; wc -l "$f"`), 31},
+		{"two variables from the loop variable", loop(sourceAndTarget), 10},
+		{"three variables from the loop variable", loop(`s="old/$a"; t="new/$a"; o="out/$a"; diff "$s" "$t" >"$o"`), 5},
+		{"the texts at their place", loop(`diff "old/$a" "new/$a"`), 1000},
+	}
 }
 
 // listShapes returns the shapes whose work is the list of the values, or the folders in the pattern of a glob.
@@ -772,9 +797,6 @@ func listShapes() []valueShape {
 			}
 			return valueLoop(n, 1, "git submodule foreach '"+text.String()+"ls'; echo $a")
 		}, 5},
-		{"two loops with two +=", func(n int) string {
-			return addingLoops(n) + "; ls"
-		}, 5},
 		{"a += that gives no new value", func(n int) string {
 			return loop("x", 900) + strings.Repeat("x+=; ", n) + "ls"
 		}, 40},
@@ -794,8 +816,8 @@ func TestGuardVariableLimits(t *testing.T) {
 	t.Parallel()
 	f := newValuesFixture(t)
 	f.addMany(t, 30, 900, "")
-	shapes := slices.Concat(valueShapes(), listShapes())
-	compared := testutil.CountCases(t, 39)
+	shapes := slices.Concat(valueShapes(), listShapes(), pageShapes())
+	compared := testutil.CountCases(t, 45)
 	for _, shape := range shapes {
 		t.Run(shape.name, func(t *testing.T) {
 			t.Parallel()
@@ -853,46 +875,70 @@ func (f *valuesFixture) reasons(t *testing.T, calls []string) []string {
 	return found
 }
 
-// valueReason is the start of the sentence that a refusal has when only a value of a
-// variable gives it.
-const valueReason = "A variable of the call gives this."
+// The advice at the end of a refusal that only the values of the variables give: valueReason is for a rule that refuses
+// a value, and limitReason for a call past a limit.
+const (
+	valueReason = "A variable of the call gives this. Put the variable in double quotes, and give each other value a " +
+		"name of its own, or write the text out"
+	limitReason = "The guard judges the call one time for each choice of the values of its variables, and a " +
+		"variable that gets its value from another one multiplies the choices. Write the text at its place, as in " +
+		"`\"old/$w\"`, or split the call into smaller ones"
+)
 
-// TestGuardValueReason checks that a refusal says one time that a variable gives it, and
-// only when the call passes as it is written.
+// TestGuardValueReason checks that a refusal ends with the advice for its cause, one time, and only when the call
+// passes as it is written. The calls of the rule parse that have limitReason reach each limit on the values, the
+// readings and the steps.
 func TestGuardValueReason(t *testing.T) {
 	t.Parallel()
 	f := newValuesFixture(t)
-	cases := []struct {
-		call, rule string
-		names      int
-	}{
-		{"f=; for n in a b; do f=\"$f $n\"; done; cat $f", ruleNoInput, 1},
-		{"f=; test -t 1 && f=x.sh; bash $f", ruleShell, 1},
-		{"v=; v=HOME; printenv $v >f", ruleEnvironment, 1},
-		{"f=.claude/settings.json; cat $f; f=out; echo x >$f", ruleProtected, 1},
-		{"o=-r; grep $o x ~/.claude", ruleSecret, 1},
-		{"git submodule foreach 'm=-r; grep $m x ~/.claude'", ruleSecret, 1},
-		{"m=1; git submodule foreach 'm=-r; grep $m x ~/.claude'", ruleSecret, 1},
-		{`d=$(mktemp -d); e="$d/../x"; false && e=$PWD; rm -f "$e"`, ruleRemoval, 0},
+	pairs := valueLoop(12, 1, sourceAndTarget)
+	cases := []struct{ call, rule, advice string }{
+		{"f=; for n in a b; do f=\"$f $n\"; done; cat $f", ruleNoInput, valueReason},
+		{"f=; test -t 1 && f=x.sh; bash $f", ruleShell, valueReason},
+		{"v=; v=HOME; printenv $v >f", ruleEnvironment, valueReason},
+		{"f=.claude/settings.json; cat $f; f=out; echo x >$f", ruleProtected, valueReason},
+		{"o=-r; grep $o x ~/.claude", ruleSecret, valueReason},
+		{"git submodule foreach 'm=-r; grep $m x ~/.claude'", ruleSecret, valueReason},
+		{"m=1; git submodule foreach 'm=-r; grep $m x ~/.claude'", ruleSecret, valueReason},
+		// A limit that is not on the values: the options that no table lists.
+		{"o=--u; cp $o a " + numbered(8, "--u# a ") + "f g", ruleParse, valueReason},
 
-		{"n=x; cat $n; cat", ruleNoInput, 0},
-		{"cat", ruleNoInput, 0},
-		{"p=/proc/self/environ; cat $p", ruleSecret, 0},
-		{"n=x; git submodule foreach 'cat /proc/self/environ'", ruleSecret, 0},
+		{pairs, ruleParse, limitReason},
+		{"git submodule foreach '" + pairs + "'", ruleParse, limitReason},
+		{valueLoop(1001, 1, "cat $a"), ruleParse, limitReason},
+		{numbered(1001, "v#=x; ") + "ls", ruleParse, limitReason},
+		{twoLoops(40, "x=$b$c"), ruleParse, limitReason},
+		{"p=x; " + strings.Repeat(": $p; ", 11001), ruleParse, limitReason},
+
+		{`d=$(mktemp -d); e="$d/../x"; false && e=$PWD; rm -f "$e"`, ruleRemoval, ""},
+		{"n=x; cat $n; cat", ruleNoInput, ""},
+		{"cat", ruleNoInput, ""},
+		{"p=/proc/self/environ; cat $p", ruleSecret, ""},
+		{"n=x; git submodule foreach 'cat /proc/self/environ'", ruleSecret, ""},
 	}
 	calls := make([]string, len(cases))
 	for i, c := range cases {
 		calls[i] = c.call
 	}
-	compared := testutil.CountCases(t, 12)
+	compared := testutil.CountCases(t, 19)
 	for i, reason := range f.reasons(t, calls) {
 		compared()
+		call := calls[i][:min(len(calls[i]), 100)]
 		if strings.Contains(reason, unknownText) {
-			t.Errorf("%q has the reason %q, with the mark of a part that is not known", calls[i], reason)
+			t.Errorf("%q has the reason %q, with the mark of a part that is not known", call, reason)
 		}
-		if !strings.HasPrefix(reason, cases[i].rule+": ") || strings.Count(reason, valueReason) != cases[i].names {
-			t.Errorf("%q has the reason %q, want the rule %q and %d times %q",
-				calls[i], reason, cases[i].rule, cases[i].names, valueReason)
+		if !strings.HasPrefix(reason, cases[i].rule+": ") || !strings.HasSuffix(reason, cases[i].advice) {
+			t.Errorf("%q has the reason %q, want the rule %q and the end %q",
+				call, reason, cases[i].rule, cases[i].advice)
+		}
+		for _, advice := range []string{valueReason, limitReason} {
+			want := 0
+			if advice == cases[i].advice {
+				want = 1
+			}
+			if got := strings.Count(reason, advice); got != want {
+				t.Errorf("%q has the reason %q, with %d times %q, want %d", call, reason, got, advice, want)
+			}
 		}
 	}
 }
