@@ -4,8 +4,11 @@ tools:
   deny:
     remove:
       - "Skill(simplify)"
-# Owner decision of 2026-12-23: the developers run on opus with medium effort.
-model: {name: opus, effort: medium}
+# Owner trial of 2026-12-31: sonnet with high effort, to use less quota than
+# opus with medium effort without more fix rounds. Three tasks, then the owner
+# decides. For the trial only, it replaces the decision of 2026-12-23 (opus
+# with medium effort).
+model: {name: sonnet, effort: high}
 prompt: |
   Project parts of the definition of done. They add to the checks above, with
   the same numbers.
