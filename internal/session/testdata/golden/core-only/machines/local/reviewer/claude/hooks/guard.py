@@ -864,9 +864,9 @@ class Work:
 
 # The parts of a step (see MAX_WORK): a word, a path that a rule judges for the first time, a folder that a glob reads
 # and a name in it, a file that a glob gave, a path in a folder that a rule looks up again, also a folder of a path or of
-# a new glob and a character of a place that gives a value, a character of a text that a brace gives, a character that a
-# look for the end of a brace or of a bracket reads, also one of a part of a word that can be a path and a value that a new
-# one is compared with, and a look for the folder of a user.
+# a new glob and a character of a place that gives a value, a character of a text that a brace or the text of a variable
+# gives, a character that a look for the end of a brace, for a bracket or for a name reads, also one of a part of a word
+# that can be a path and a value that a new one is compared with, and a look for the folder of a user.
 WORD, NEW_PATH, FOLDER, NAME, FILE, PAIR, CHARACTER, LOOK, USER = (
     1 / 64, 1 / 8, 1 / 8, 1 / 256, 1 / 32, 1 / 128, 1 / 500, 1 / 3000, 1 / 2)
 
@@ -1282,7 +1282,10 @@ def characters(parts, texts, defaults):
         if default is not None:
             chars += characters(default, texts, True)
             continue
-        text = expanded(text, texts) if kind == UNKNOWN else text
+        if kind == UNKNOWN:
+            # The text can be long, because the texts of other variables are in it.
+            text = expanded(text, texts)
+            Work.done += len(text) * CHARACTER
         chars += [(char, kind not in ("\0", UNKNOWN)) for char in text]
     return chars
 
@@ -1392,7 +1395,10 @@ def set_texts(commands, text, unsure):
     result of mktemp is a made-up new path in the folder where it makes one.
     With unsure, text can change a variable that it does not name."""
     found_at = {}
-    for number, word in [(n, w) for n, command in enumerate(commands) for w in command.assigned]:
+    assigned = [(n, w) for n, command in enumerate(commands) for w in command.assigned]
+    # The guard reads a text that git runs again in each given reading, and looks for each name in the whole text.
+    Work.done += len(assigned) * len(text) * LOOK
+    for number, word in assigned:
         name, equals, _ = word.value.partition("=")
         value = option_word(word, len(name) + 1)
         made = MKTEMP.fullmatch(value.value)

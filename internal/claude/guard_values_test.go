@@ -758,6 +758,20 @@ func listShapes() []valueShape {
 			uses := strings.Repeat("[[ ${x:=$b$c$d} ]]; ", n)
 			return valueLoop(5, 1, "git submodule foreach '"+loops+uses+"ls'; echo $a")
 		}, 5},
+		{"many names in a text that git runs", func(n int) string {
+			return valueLoop(n, 1, "git submodule foreach '"+numbered(900, "x#=v; ")+"ls'; echo $a")
+		}, 2},
+		{"names that need each other in a text that git runs", func(n int) string {
+			var text strings.Builder
+			for name := range 100 {
+				fmt.Fprintf(&text, "x%d=", name)
+				for need := range 30 {
+					fmt.Fprintf(&text, "$x%d", (name+1+need)%100)
+				}
+				fmt.Fprint(&text, "; ")
+			}
+			return valueLoop(n, 1, "git submodule foreach '"+text.String()+"ls'; echo $a")
+		}, 5},
 		{"two loops with two +=", func(n int) string {
 			return addingLoops(n) + "; ls"
 		}, 5},
@@ -781,7 +795,7 @@ func TestGuardVariableLimits(t *testing.T) {
 	f := newValuesFixture(t)
 	f.addMany(t, 30, 900, "")
 	shapes := slices.Concat(valueShapes(), listShapes())
-	compared := testutil.CountCases(t, 37)
+	compared := testutil.CountCases(t, 39)
 	for _, shape := range shapes {
 		t.Run(shape.name, func(t *testing.T) {
 			t.Parallel()
