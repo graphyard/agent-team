@@ -71,3 +71,13 @@ decided on 2026-12-31 to keep the limits, and to explain these loops: the page h
 is refused", and the refusal of a call past a limit names the ways out. The other way is to read such a variable together with its loop
 variable. It waits, because the values of one pass are not enough. In `git checkout $a $w; a=$w` in a loop, `$a` has the value of an earlier pass.
 A guard that pairs the two values of the same pass never sees the call that bash runs, and can let it pass.
+
+## Related
+
+- [Generator design](../20-config-generator.md#the-guard-and-the-member-boundary), section 9.1: the ways to set and to use a
+  variable, and the values that the guard does not know
+- [Plan of this change](../80-development/plans/2026-12-29-guard-variables-plan.md): the results of the trial, and each design
+  choice with its reason
+- [ADR 0044](0044-guard-hook-and-member-boundary.md): the guard and its rules, which this ADR amends
+- [ADR 0055](0055-own-places-and-shared-git-state.md): the rules for removals, and why a recursive `rm` needs a value that is
+  sure
