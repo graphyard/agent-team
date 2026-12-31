@@ -99,6 +99,7 @@ None.
 | [B-299](backlog/B-299.md) | Limit the length of the texts that the guard builds | bug | open | product | Task 2026-12-29-guard-variables, finding N7: a defect from before the change, found by the developer in fix round 7, 2026-12-30 |
 | [B-300](backlog/B-300.md) | Read a variable together with the loop variable that gives its value | bug | open | product | Task 2026-12-29-guard-variables, finding V3-2 of the third verdict, and the decision of the owner of 2026-12-31 to keep the limits and to make the real fix a task of its own |
 | [B-301](backlog/B-301.md) | Refuse a brief whose output file its member may not write | bug | open | product | A defect report from another project that uses agent-team, passed on by the owner on 2026-12-31; the lead ran it again on `f6878bb47224a74de8c3d3d4afffbf0d2e4d24e9` |
+| [B-303](backlog/B-303.md) | Count the words that the guard reads again for each reading of the options | bug | open | product | Task 2026-12-29-guard-variables, finding V4-2 of the fourth verdict, 2026-12-31, which the lead deferred |
 | [B-308](backlog/B-308.md) | Let two tests of the judge pass with a long temporary folder | bug | open | tests | Report of the developer, task 2026-12-31-guard-test-folders, 2026-12-31 |
 | [B-309](backlog/B-309.md) | Close two weak points of the tests of the guard limits | bug | open | tests | Report of the developer and first review, task 2026-12-31-guard-test-folders, 2026-12-31 |
 
@@ -137,7 +138,7 @@ None.
 | [B-285](backlog/B-285.md) | Read a command directly behind an assignment with a blank in its index | bug | open | product | Task 2026-12-24-guard-rules, O1 of the report of the developer on fix round 24, deferred by the lead, 2026-12-28 |
 | [B-297](backlog/B-297.md) | Connect an issue tracker, so that a found defect is reported with less work by hand | feature | open | later | Idea of the owner of 2026-12-30, with their decision that a security problem of this project goes to a file outside the repository for now |
 | [B-298](backlog/B-298.md) | Keep the guard fast for a call with thousands of assignments | bug | open | product | Task 2026-12-29-guard-variables, finding N6: a defect from before the change, found by the developer in fix round 7, 2026-12-30 |
-| [B-302](backlog/B-302.md) | Give a reason when the guard ends with an error of Python | bug | open | product | Task 2026-12-29-guard-variables, a message of the adversarial reviewer during the fourth verdict, 2026-12-31: two defects from before that task; the lead ran them again on `f6878bb47224a74de8c3d3d4afffbf0d2e4d24e9` |
+| [B-302](backlog/B-302.md) | Give a reason when the guard ends with an error of Python | bug | open | product | Task 2026-12-29-guard-variables, a message of the adversarial reviewer during the fourth verdict, 2026-12-31: two defects from before that task; the lead ran them again on `f6878bb47224a74de8c3d3d4afffbf0d2e4d24e9`; finding V4-3 of that verdict, the same error in a quoted text, which is new with that task |
 
 ## Done
 
