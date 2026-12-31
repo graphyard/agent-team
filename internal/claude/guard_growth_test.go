@@ -122,7 +122,8 @@ func checkStepGrowth(t *testing.T, name string, less, more growthResult, limit f
 	return growth
 }
 
-// growingKinds returns kinds with their small and with their large count. It ends the test for a kind with no counts.
+// growingKinds returns kinds with their small and with their large count. It ends the test for a kind with no counts,
+// and for one that gives the same call for both.
 func growingKinds(t *testing.T, kinds map[string]countedKind) [2]map[string]stepKind {
 	t.Helper()
 	found := [2]map[string]stepKind{{}, {}}
@@ -131,7 +132,11 @@ func growingKinds(t *testing.T, kinds map[string]countedKind) [2]map[string]step
 			t.Fatalf("the kind %q has the counts %d and %d, want one count and 4 times as many",
 				name, kind.small, kind.large)
 		}
-		found[0][name], found[1][name] = kind.kind(kind.small), kind.kind(kind.large)
+		less, more := kind.kind(kind.small), kind.kind(kind.large)
+		if less == more {
+			t.Fatalf("the kind %q gives the same call for %d and for %d parts", name, kind.small, kind.large)
+		}
+		found[0][name], found[1][name] = less, more
 	}
 	return found
 }

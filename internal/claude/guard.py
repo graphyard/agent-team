@@ -2304,7 +2304,7 @@ def option_word(word, at):
         parts.append((text[left:], kind))
         left = max(0, left - len(text))
     part = Word(word.value[at:], word.bare[at:], word.built, word.quoted, parts, word.texts, word.splits)
-    part.open, part.choice = word.open, word.choice
+    part.open = word.open
     return part
 
 
