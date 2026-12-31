@@ -151,6 +151,10 @@ func TestGuardListGrowsWithWork(t *testing.T) {
 			continue
 		}
 		compared()
+		if more.Steps <= less.Steps {
+			t.Errorf("%s: %.1f steps with the small count and %.1f with the large one, want more",
+				name, less.Steps, more.Steps)
+		}
 		growth := checkStepGrowth(t, name, less, more, maxGrowth)
 		t.Logf("%s: the work for a step grows %.2f times, limit %.1f", name, growth, maxGrowth)
 	}
