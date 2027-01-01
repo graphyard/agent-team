@@ -285,12 +285,15 @@ func pinnedWorkflows() map[string]workflowPin {
 		platformsWorkflow: {[]string{"macos"}, []string{
 			`on: {"workflow_dispatch":null}`,
 			readOnly,
-			`job macos: {"env":{"TIMING_TEST":"^TestBuildUnder200ms$"},"runs-on":"macos-latest","timeout-minutes":20}`,
+			`job macos: {"env":{"TEST_LIMIT":"30m","TIMING_TEST":"^TestBuildUnder200ms$"},` +
+				`"runs-on":"macos-latest","timeout-minutes":75}`,
 			checkoutStep,
 			`  step {"uses":"actions/setup-go","with":{"cache-dependency-path":"go.sum","go-version-file":"go.mod"}}`,
-			`  step {"run":"go test -race -shuffle=on -skip \"$TIMING_TEST\" ./..."}`,
+			`  step {"run":"brew install bash && echo \"$(brew --prefix)/bin\" >>\"$GITHUB_PATH\""}`,
+			`  step {"run":"bash --version"}`,
+			`  step {"run":"go test -race -shuffle=on -timeout \"$TEST_LIMIT\" -skip \"$TIMING_TEST\" ./..."}`,
 			`  step {"if":"success() || failure()",` +
-				`"run":"go test -count=1 -v -run \"$TIMING_TEST\" ./internal/session/"}`,
+				`"run":"go test -count=1 -v -timeout \"$TEST_LIMIT\" -run \"$TIMING_TEST\" ./internal/session/"}`,
 			`  step {"if":"success() || failure()","run":"make sources-check"}`,
 		}},
 		scheduledWorkflow: {[]string{"links", "sources", "vuln"}, []string{

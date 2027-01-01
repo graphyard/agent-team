@@ -328,20 +328,31 @@ a commit that passed them, and does not run them again for that commit.
   ([Performance](../20-config-generator.md#11-performance) gives the reason).
 - Each run of `go test` in `make test` has a limit of 30 minutes for each test
   package (`TEST_LIMIT` in the `Makefile`). The default of `go test` is 10 minutes.
-  - On 2026-12-29, `internal/claude` reached the 10 minutes in CI (run 52489287131
-    of `ci.yml`). The job failed with no failed check, and the runs after it did
-    not start.
-  - One day later, the package took 167 to 276 seconds with the race detector, on
-    four processors of a Linux machine of the team. Six other packages took 1.6 to
-    2.7 times as long in CI. So the package needs about 5 to 12 minutes there, which
-    is an estimate. The limit is two and a half times the upper end.
+  - On 2026-12-29, `internal/claude` reached the 10 minutes in CI: 600 seconds in
+    run 52489287131 of `ci.yml`, in the first run of `make test`, which runs all
+    packages with the race detector. The job failed with no failed check, and the
+    runs after it did not start.
+  - Later that day, with the limit of 30 minutes, run 52531090341 took 438 seconds
+    in that run, and 272 seconds in the second run of `make test`, which runs all
+    packages without the race detector. The load of the runners is not known. The
+    times of CI vary much, so the limit is three times the 600 seconds at which the
+    first run was stopped.
   - The cost: a test that hangs fails after 30 minutes, and not after 10.
-  - A plain `go test` and the macOS job keep the limit of 10 minutes.
+  - A plain `go test` keeps the limit of 10 minutes.
 - The macOS job of the Platforms workflow runs the tests of the root module in
   the same two runs, so that the timing test runs alone there too. It runs the
   second one also after a failed first one. A test of `internal/tools` fails when
   the job and the `Makefile` name the timing test differently, or when the name
   matches no test.
+  - macOS has bash 3.2, and tests compare the guard with forms of a newer bash.
+    So the job first installs the bash of Homebrew, puts it first on the `PATH`
+    and prints its version. The version is not pinned: a new bash can break the
+    job, and the person who starts the job sees that.
+  - Each package has the limit `TEST_LIMIT` of the `Makefile`, which a test
+    compares. The job has 75 minutes: two packages that reach their limit one
+    after the other, and the other steps.
+  - [ADR 0063](../90-decisions/0063-bash-and-time-limit-of-the-macos-job.md)
+    has the reasons for the bash and the limits.
 - `make test` runs the tests that compare the paths of their folders also with a
   `TMPDIR` that is a link to a folder outside `/tmp`, in one more run without the
   race detector (`LINK_TESTS` in the `Makefile`). `TMPDIR` can be such a link, as

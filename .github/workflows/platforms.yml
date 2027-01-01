@@ -13,10 +13,12 @@ jobs:
   # ratchet, because its baseline comes from Linux.
   macos:
     runs-on: macos-latest
-    # A run takes a few minutes. The limit stops a run that hangs.
-    timeout-minutes: 20
+    # The limit leaves room for two packages that reach TEST_LIMIT one after the
+    # other, and for the other steps. It stops a run that hangs.
+    timeout-minutes: 75
     env:
-      # As in the Makefile; a test compares the two.
+      # As in the Makefile; a test compares them.
+      TEST_LIMIT: 30m
       TIMING_TEST: ^TestBuildUnder200ms$
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,12 +28,16 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - run: go test -race -shuffle=on -skip "$TIMING_TEST" ./...
+      # The tests that compare the guard with bash need a newer bash than the one
+      # of macOS. The later steps find the bash of Homebrew first on the PATH.
+      - run: brew install bash && echo "$(brew --prefix)/bin" >>"$GITHUB_PATH"
+      - run: bash --version
+      - run: go test -race -shuffle=on -timeout "$TEST_LIMIT" -skip "$TIMING_TEST" ./...
       # The timing test runs alone and without -race, as in make test: tests that
       # run at the same time and the race detector distort it. It also runs after
       # a failed test, so that the time of the build is always in the log.
       - if: success() || failure()
-        run: go test -count=1 -v -run "$TIMING_TEST" ./internal/session/
+        run: go test -count=1 -v -timeout "$TEST_LIMIT" -run "$TIMING_TEST" ./internal/session/
       # A failed test does not hide the result of the sources on macOS.
       - if: success() || failure()
         run: make sources-check

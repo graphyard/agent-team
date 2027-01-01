@@ -46,7 +46,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0045 | Governance of lessons and backlog | [ADR 0045](0045-governance-of-lessons-and-backlog.md) | Accepted; amended by [ADR 0046](0046-rules-of-a-task.md) |
 | 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0047 | The subfolders of a task folder | [ADR 0047](0047-subfolders-of-a-task-folder.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0051](0051-recorded-design-reasons.md), [ADR 0052](0052-task-cleanup-command.md) |
-| 0048 | macOS runs only when a person starts it | [ADR 0048](0048-macos-runs-only-by-hand.md) | Accepted; amended by [ADR 0059](0059-ci-always-runs-the-tests.md) |
+| 0048 | macOS runs only when a person starts it | [ADR 0048](0048-macos-runs-only-by-hand.md) | Accepted; amended by [ADR 0059](0059-ci-always-runs-the-tests.md), [ADR 0063](0063-bash-and-time-limit-of-the-macos-job.md) |
 | 0049 | The merge gate in the core | [ADR 0049](0049-merge-gate-in-core.md) | Accepted; amended by [ADR 0050](0050-lead-files-and-task-design.md), [ADR 0052](0052-task-cleanup-command.md), [ADR 0054](0054-help-and-first-steps.md) |
 | 0050 | The files of the lead and the design of a task | [ADR 0050](0050-lead-files-and-task-design.md) | Accepted |
 | 0051 | A recorded reason for each design choice | [ADR 0051](0051-recorded-design-reasons.md) | Accepted |
@@ -61,4 +61,5 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0060 | No member runs claude, and start checks the config of a session | [ADR 0060](0060-no-claude-in-a-member.md) | Accepted |
 | 0061 | The guard also judges a call with the values of its variables | [ADR 0061](0061-values-of-variables-in-the-guard.md) | Accepted |
 | 0062 | A service makes the model call of the loop guard | [ADR 0062](0062-a-login-for-the-judge.md) | Accepted |
+| 0063 | The macOS job installs a newer bash and has 75 minutes | [ADR 0063](0063-bash-and-time-limit-of-the-macos-job.md) | Accepted |
 | 0064 | The core lead runs with medium effort | [ADR 0064](0064-the-lead-runs-with-medium-effort.md) | Accepted |
