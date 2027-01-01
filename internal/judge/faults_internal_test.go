@@ -4,7 +4,6 @@
 package judge
 
 import (
-	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -77,11 +76,11 @@ func TestCallWithNoWorkFolder(t *testing.T) {
 func TestAskFails(t *testing.T) {
 	t.Parallel()
 	closed, out := io.Pipe()
-	failing := t.TempDir()
-	err := errors.Join(closed.Close(), os.Symlink("/bin/false", filepath.Join(failing, fakeName)))
+	err := closed.Close()
 	if err != nil {
 		t.Fatal(err)
 	}
+	failing := testutil.Testdata(t, pathFolder, fails)
 	for _, c := range []struct {
 		o    *AskOptions
 		want string

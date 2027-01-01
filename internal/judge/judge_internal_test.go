@@ -166,6 +166,8 @@ const (
 	busy   = "busy"
 	// others has a claude that this user has no right to run, so it is no program.
 	others = "others"
+	// fails has a claude that runs and fails.
+	fails = "fails"
 )
 
 // TestAskWithToken runs the stand-in as the claude of a member: with a token in its

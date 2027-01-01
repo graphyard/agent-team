@@ -1,0 +1,3 @@
+#!/bin/sh
+# A claude that fails.
+exit 1
