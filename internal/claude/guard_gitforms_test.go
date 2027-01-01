@@ -4,8 +4,11 @@
 package claude_test
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -384,6 +387,33 @@ func TestGuardGitConfigListNamesNoProgram(t *testing.T) {
 		if programKey.MatchString(key) != want {
 			t.Errorf("%s names a program = %t, want %t", key, !want, want)
 		}
+	}
+}
+
+// TestGuardGitFormsReachOnlyCrontab runs each form of git maintenance of the list of git-config with the stand-ins of
+// the schedulers: git runs only crontab. Without GIT_TEST_MAINT_SCHEDULER of gitFormEnv, git also runs systemctl on
+// Linux, and on a system where it says that it has no crontab, it starts nothing.
+func TestGuardGitFormsReachOnlyCrontab(t *testing.T) {
+	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
+	template := newGitTemplate(t)
+	compared := testutil.CountCases(t, 2)
+	var called []string
+	for _, form := range notCovered(t, ruleGitCfg) {
+		if !strings.HasPrefix(form, "git maintenance ") {
+			continue
+		}
+		dir := template.copy(t)
+		template.run(t, dir, form)
+		data, err := os.ReadFile(filepath.Join(dir, "schedulers")) //nolint:gosec // G304: a file of the test
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Fatal(err)
+		}
+		called = append(called, strings.Fields(string(data))...)
+		compared()
+	}
+	if !slices.Equal(slices.Compact(slices.Clone(called)), []string{"crontab"}) {
+		t.Errorf("git runs the schedulers %q, want crontab only, at least once", called)
 	}
 }
 

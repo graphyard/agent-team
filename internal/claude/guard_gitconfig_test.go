@@ -84,11 +84,14 @@ type gitTemplate struct {
 }
 
 // gitFormEnv returns the environment of git in the copy at dir, with the
-// programs of testdata/programs, which run a command or write a file. Its crontab
-// does nothing, so that git maintenance does not reach the scheduler of the user.
+// programs of testdata/programs, which run a command or write a file. Its
+// schedulers of git maintenance change nothing, so that no form reaches the
+// scheduler of the user. GIT_TEST_MAINT_SCHEDULER, a variable of the tests of
+// git, makes git use only crontab, also on a system where git says that it has
+// none.
 func gitFormEnv(t *testing.T, dir string) []string {
 	t.Helper()
-	return append(testutil.WithoutGitVars(os.Environ()),
+	return append(testutil.WithoutGitVars(os.Environ()), "GIT_TEST_MAINT_SCHEDULER=crontab:crontab",
 		"PATH="+testutil.Testdata(t, "programs")+":"+os.Getenv("PATH"), "HOME="+filepath.Join(dir, "home"), "S="+dir,
 		"XDG_CONFIG_HOME=", "GIT_CONFIG_NOSYSTEM=1", "GIT_EDITOR=echo text >", "GIT_TERMINAL_PROMPT=0",
 		"GIT_ALLOW_PROTOCOL=file", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid",

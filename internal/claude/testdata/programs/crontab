@@ -1,2 +1,4 @@
 #!/bin/sh
-exit 0
+# The schedulers of git maintenance in the git tests: crontab, and by links systemctl and
+# launchctl. It changes nothing. It writes its name into the file schedulers of the folder S.
+echo "${0##*/}" >>"${S:?}/schedulers"
