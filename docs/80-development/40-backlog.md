@@ -105,6 +105,7 @@ None.
 | [B-309](backlog/B-309.md) | Close two weak points of the tests of the guard limits | bug | open | tests | Report of the developer, first review and `verdict-1-adversarial-reviewer.md` (F9), task 2026-12-31-guard-test-folders, 2026-12-31 |
 | [B-310](backlog/B-310.md) | Give a refused git call in a scratch clone advice that works there | bug | open | product | Report of the task 2026-12-31-test-repairs of shellwarden, on `9540492f` and the build before it, approved as an item by the owner, 2026-12-31; lesson `L-20261224-56714a` |
 | [B-313](backlog/B-313.md) | Bring what is left of the scripts of the outside session into agent-team | feature | open | S2 | Request of the owner of 2027-01-01: look at backporting the scripts of the outside session into the core where possible, one item for what no other item has |
+| [B-317](backlog/B-317.md) | Send the messages between members in a way that works for each provider | feature | open | later | Decision of the owner of 2027-01-01: file an item for messages between members that work across the model providers, linked to R31 and to the message broker of S2 |
 
 ### P3
 
