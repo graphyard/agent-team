@@ -238,6 +238,8 @@ func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 	p.fill(t)
 	decisions := commandDecisions(t, newGuardHook(t, f, memberSolo), f.worktree, p.expand, forms, p.env()...)
 	effects := writesProtected(t, forms)
+	wrote := func(i int) bool { return i < len(writes) || i >= len(forms)-len(cdLimits()) }
+	leaveOut(t, forms, effects, wrote)
 
 	if want := 1633; len(writes) != want {
 		t.Errorf("%d forms write, want %d", len(writes), want)
@@ -249,9 +251,9 @@ func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 		if refused {
 			want = ruleProtected
 		}
-		write := refused || i >= len(forms)-len(cdLimits())
-		if effects[i] != write || decisions[i] != want {
-			t.Errorf("%s: it writes = %t, want %t; decision = %q, want %q", form, effects[i], write, decisions[i], want)
+		if effects[i] != wrote(i) || decisions[i] != want {
+			t.Errorf("%s: it writes = %t, want %t; decision = %q, want %q",
+				form, effects[i], wrote(i), decisions[i], want)
 		}
 	}
 }

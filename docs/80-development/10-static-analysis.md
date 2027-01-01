@@ -351,6 +351,22 @@ a commit that passed them, and does not run them again for that commit.
   - Each package has the limit `TEST_LIMIT` of the `Makefile`, which a test
     compares. The job has 75 minutes: two packages that reach their limit one
     after the other, and the other steps.
+  - A run on macOS does not compare the guard with bash in these nine tests of
+    `internal/claude`, which skip there:
+    - The removal forms, which need the GNU programs:
+      `TestGuardEmptyValueNamesTheFolder`, `TestGuardPlainRemovalAgreesWithBash`,
+      `TestGuardRecursiveRemovalAgreesWithBash`,
+      `TestGuardRemovalFormsAgreeWithBash`, `TestGuardRemovalNotCovered`,
+      `TestGuardRemoversComeFromHelp` and `TestGuardTarFoldersAgreeWithBash`.
+    - The reads of a secret, which need `/proc`:
+      `TestGuardSecretFormsAgreeWithBash` and
+      `TestGuardSecretReadAgreesWithBash`.
+  - Some forms of the other comparisons use a program or an option that macOS
+    lacks, such as `timeout` or `cp -t`. `programNeeds` in
+    `internal/claude/guard_programs_test.go` lists them. A comparison probes
+    each one, leaves out the forms of a program or an option that the system
+    refuses, and logs their number. The guard still decides these forms. On
+    Linux the number is 0, and the test fails if it is not.
   - [ADR 0063](../90-decisions/0063-bash-and-time-limit-of-the-macos-job.md)
     has the reasons for the bash and the limits.
 - `make test` runs the tests that compare the paths of their folders also with a

@@ -188,6 +188,10 @@ func startRunners() map[string]func(t *testing.T, dir, form string) {
 			t.Helper()
 			bashPrints(t, form)
 		},
+		"refusedHere": func(t *testing.T, _, form string) {
+			t.Helper()
+			refusedHere(t, []string{"bash", "--norc", "--noprofile", "-c", form})
+		},
 		"runSlow": func(t *testing.T, _, form string) {
 			t.Helper()
 			// The guard runs the form while it judges a call.
@@ -212,7 +216,7 @@ func TestRunnersStopAtAFailedStart(t *testing.T) {
 		return
 	}
 	skipRoot(t)
-	compared := testutil.CountCases(t, 13)
+	compared := testutil.CountCases(t, 14)
 	for runner := range startRunners() {
 		t.Run(runner, func(t *testing.T) {
 			t.Parallel()

@@ -237,7 +237,21 @@ func TestGuardGitFormsAgreeWithGit(t *testing.T) {
 		expandAll(gitDirForms(), "{d}", "{fresh}", `"$S/fresh"`))
 	g := newGuardHook(t, newGuardFixture(t), memberSolo)
 
-	effects := template.effects(t, slices.Concat(run, harmless))
+	ran := slices.Concat(run, harmless)
+	effects := template.effects(t, ran)
+	// The copy that a form runs in has no hooks folder, so a write of the hook file fails
+	// on each system, and the comparison with git says nothing of it. These forms have a
+	// count of their own, apart from those that leaveOut counts for a program.
+	judged, silent := slices.Clone(ran), 0
+	for i, form := range run {
+		if strings.Contains(form, "/.git/hooks/post-checkout") && !effects[i] {
+			judged[i], silent = "", silent+1
+		}
+	}
+	if silent != 35 {
+		t.Errorf("%d forms write a hook file of a copy with no hooks folder, want 35", silent)
+	}
+	leaveOut(t, judged, effects, func(i int) bool { return i < len(run) })
 	count := agreement{forms: 649, effects: 410, listed: 0}
 	decided := template.decisions(t, g, slices.Concat(run, refused))
 	wrong := compareEffects(count, ruleGitCfg, run, effects[:len(run)], decided[:len(run)], nil)

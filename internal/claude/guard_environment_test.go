@@ -250,6 +250,12 @@ func (s *dumpSet) check(t *testing.T, g guardHook, folder string) {
 	t.Helper()
 	decisions := commandDecisions(t, g, folder, strings.TrimSpace, s.forms)
 	effects := dumpsIntoFile(t, s.forms)
+	// In a set with no dump, each form shows it. env with no environment has none, and
+	// printenv of HOME has no variable of the session.
+	leaveOut(t, s.forms, effects, func(i int) bool {
+		return s.want.effects > 0 && !strings.Contains(s.forms[i], " --ignore") &&
+			!strings.Contains(s.forms[i], "printenv -0 HOME")
+	})
 	for _, line := range compareEffects(s.want, ruleEnvironment, s.forms, effects, decisions, s.listed) {
 		t.Error(line)
 	}
