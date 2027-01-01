@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -19,6 +20,10 @@ import (
 
 // unknownText is the text that the guard gives a part that it does not know (UNKNOWN).
 const unknownText = "\x01"
+
+// processHome is the HOME of the environment of bash in the calls, and of the guard (texts_of and start of
+// readingsProgram).
+const processHome = "/home/x"
 
 // valueMaker makes random calls that set and use the variables p, q, r and HOME, and that give
 // the function rec their words. They have only builtins, functions and rec, so bash can run them.
@@ -173,7 +178,8 @@ func recWordsOfBash(t *testing.T, calls []string) [][][]string {
 		fmt.Fprintf(&script, "(set -u; eval %s); printf '\\035'\n", singleQuoted(call))
 	}
 	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile")
-	bash.Env, bash.Stdin = []string{"PATH=/nowhere", "HOME=/home/x"}, strings.NewReader(recFunction+script.String())
+	bash.Env = []string{"PATH=/nowhere", "HOME=" + processHome}
+	bash.Stdin = strings.NewReader(recFunction + script.String())
 	out, err := startedOutput(t, bash)
 	if err != nil {
 		t.Fatal(err)
@@ -325,17 +331,19 @@ func (s valueSources) builtInPasses(call string, words recWords) bool {
 }
 
 // valueCount counts the lists of words that bash gives rec: those that a given reading has,
-// the two known limits, and the others. over counts the calls over a limit, and calls has some
-// of the wrong ones.
+// the two known limits, those that only a ~ with the old home explains, and the others. over
+// counts the calls over a limit, and calls has some of the wrong ones.
 type valueCount struct {
-	agrees, unknown, passes, wrong, over int
-	calls                                []string
+	agrees, unknown, passes, tilde, wrong, over int
+	calls                                       []string
 }
 
 // add counts args, the words that bash gives a rec of call, with the words of each given
-// reading.
-func (c *valueCount) add(call string, given []recWords, args []string) {
-	if slices.ContainsFunc(given, func(w recWords) bool { return slices.Equal(w.Texts, args) }) {
+// reading. homeless has the readings of tildeReadings when a ~ of bash does not follow HOME,
+// and is nil when it does.
+func (c *valueCount) add(call string, given, homeless []recWords, args []string) {
+	same := func(w recWords) bool { return slices.Equal(w.Texts, args) }
+	if slices.ContainsFunc(given, same) {
 		c.agrees++
 		return
 	}
@@ -345,6 +353,8 @@ func (c *valueCount) add(call string, given []recWords, args []string) {
 		c.unknown++
 	case slices.ContainsFunc(given, func(w recWords) bool { return sources.builtInPasses(call, w) }):
 		c.passes++
+	case slices.ContainsFunc(homeless, same):
+		c.tilde++
 	default:
 		c.wrong++
 		if len(c.calls) < 10 {
@@ -353,15 +363,74 @@ func (c *valueCount) add(call string, given []recWords, args []string) {
 	}
 }
 
-// compareValues compares the given readings of g for calls with bash. name is the name of its subtest.
-func compareValues(t *testing.T, name string, g guardHook, calls []string) valueCount {
+// readingsOf returns the given readings of g for calls. name is the name of its subtest.
+func readingsOf(t *testing.T, name string, g guardHook, calls []string) [][]recWords {
 	t.Helper()
-	given := inParts(t, name, calls, func(t *testing.T, calls []string) [][]recWords {
+	return inParts(t, name, calls, func(t *testing.T, calls []string) [][]recWords {
 		t.Helper()
 		var given [][]recWords
 		askGuard(t, g, readingsProgram, calls, &given)
 		return given
 	})
+}
+
+// tildeReadings returns the given readings of g for calls with each ~ as the home of the process, as in a bash whose
+// ~ does not follow HOME: a copy of g marks each place where a ~ gives HOME, also through a variable.
+func tildeReadings(t *testing.T, name string, g guardHook, calls []string) [][]recWords {
+	t.Helper()
+	const mark = "\x02"
+	marked := changedGuard(t, g, `home_text = choice["HOME"] if isinstance(choice["HOME"], str) else ""`,
+		`home_text = "\x02"`)
+	found := readingsOf(t, name, marked, calls)
+	for _, readings := range found {
+		for _, words := range readings {
+			for i, text := range words.Texts {
+				words.Texts[i] = strings.ReplaceAll(text, mark, processHome)
+			}
+		}
+	}
+	return found
+}
+
+// tildeFollowsHome reports whether a ~ of bash gives the HOME that a call set. A ~ of bash can keep the HOME of the
+// environment of the process.
+func tildeFollowsHome(t *testing.T) bool {
+	t.Helper()
+	const set = "/w"
+	out := runBash(t, "", []string{"PATH=/nowhere", "HOME=" + processHome}, "HOME="+set+"; echo ~")
+	switch string(out) {
+	case set + "\n":
+		return true
+	case processHome + "\n":
+		return false
+	}
+	t.Fatalf("a ~ after HOME=%s is %q", set, out)
+	return false
+}
+
+// oldReadings gives, for each call, the readings of g that excuse a list of bash for a ~ with the old home.
+type oldReadings func(t *testing.T, name string, g guardHook, calls []string) [][]recWords
+
+// noReadings gives no reading, so nothing is excused.
+func noReadings(_ *testing.T, _ string, _ guardHook, calls []string) [][]recWords {
+	return make([][]recWords, len(calls))
+}
+
+// oldHome returns noReadings when the ~ of bash follows HOME, and tildeReadings when it does not.
+func oldHome(t *testing.T) oldReadings {
+	t.Helper()
+	if tildeFollowsHome(t) {
+		return noReadings
+	}
+	return tildeReadings
+}
+
+// compareValues compares the given readings of g for calls with bash. old gives the readings of a ~ with the old
+// home, and name is the name of the subtest.
+func compareValues(t *testing.T, name string, old oldReadings, g guardHook, calls []string) valueCount {
+	t.Helper()
+	given := readingsOf(t, name, g, calls)
+	homeless := old(t, name+" with the home of the process", g, calls)
 	var count valueCount
 	for i, lists := range recWordsOfBash(t, calls) {
 		if given[i] == nil {
@@ -369,7 +438,7 @@ func compareValues(t *testing.T, name string, g guardHook, calls []string) value
 			continue
 		}
 		for _, args := range lists {
-			count.add(calls[i], given[i], args)
+			count.add(calls[i], given[i], homeless[i], args)
 		}
 	}
 	return count
@@ -384,12 +453,72 @@ func valueCalls(m *valueMaker, count int, start string) []string {
 	return calls
 }
 
+// TestGuardExcusesOnlyATildeThatKeepsTheHome checks the excuse for a bash whose ~ does not follow HOME. A list is
+// excused when a given reading has it with each ~ as the home of the process, and no $HOME as that folder. With a
+// bash whose ~ follows HOME, there is no such reading, and nothing is excused.
+func TestGuardExcusesOnlyATildeThatKeepsTheHome(t *testing.T) {
+	t.Parallel()
+	g := layoutGuard(t, t.TempDir(), memberDev)
+	const oldU, kept = processHome + "/u", "/w/z" // The word of a ~ with the old home, and a word with no ~.
+	calls := []string{
+		`HOME=/w; rec ~/u "$HOME" /w/z`, `HOME=/w; p=~/h; rec "$p" "$HOME" ~/u`, `HOME=/w; rec "$HOME" ${q-~/k}`,
+		`rec ~/u`,
+	}
+	given := readingsOf(t, "given", g, calls)
+	homeless := tildeReadings(t, "homeless", g, calls)
+	compared := testutil.CountCases(t, 9)
+	for _, c := range []struct {
+		call            int
+		args            []string
+		excused, agrees int
+	}{
+		{0, []string{oldU, "/w", kept}, 1, 0},
+		{1, []string{"/home/x/h", "/w", oldU}, 1, 0},
+		{2, []string{"/w", "/home/x/k"}, 1, 0},
+		{0, []string{"/w/u", "/w", kept}, 0, 1},
+		{3, []string{oldU}, 0, 1},
+		{0, []string{oldU, "/w", "/home/x/z"}, 0, 0}, // The word /w/z is no ~.
+		{0, []string{"/home/x/v", "/w", kept}, 0, 0}, // No ~ gives this word.
+	} {
+		var count valueCount
+		count.add(calls[c.call], given[c.call], homeless[c.call], c.args)
+		compared()
+		want := valueCount{agrees: c.agrees, tilde: c.excused, wrong: 1 - c.agrees - c.excused}
+		count.calls = nil
+		if !reflect.DeepEqual(count, want) {
+			t.Errorf("%q of %s: %+v, want %+v", c.args, calls[c.call], count, want)
+		}
+	}
+	// oldHome gives readings only for a bash whose ~ does not follow HOME.
+	if got := oldHome(t)(t, "old home", g, calls); (got[0] == nil) != tildeFollowsHome(t) {
+		t.Errorf("the readings of the old home are %v, with a ~ that follows HOME: %t", got[0], tildeFollowsHome(t))
+	}
+	// A guard that forgets the HOME of the start is wrong on these calls, in each bash. compareValues excuses that
+	// only with the readings of the old home.
+	forgets := changedGuard(t, g, "{name: list(values) for name, values in start.items()}", "{}")
+	calls = []string{`(HOME=/w); rec ~/u`, `(HOME=/w); rec ~/v`, `(HOME=/w); rec ~`, `(HOME=/w); rec x ~/u`}
+	for name, c := range map[string]struct {
+		old  oldReadings
+		want valueCount
+	}{
+		"no readings":  {noReadings, valueCount{wrong: 4}},
+		"the old home": {tildeReadings, valueCount{tilde: 4}},
+	} {
+		count := compareValues(t, name, c.old, forgets, calls)
+		compared()
+		count.calls = nil
+		if !reflect.DeepEqual(count, c.want) {
+			t.Errorf("%s: %+v, want %+v", name, count, c.want)
+		}
+	}
+}
+
 // TestGuardHomeAgreesWithBash checks with bash that a ~ is the home folder only at the start of a value, and not behind
 // an empty quoted part.
 func TestGuardHomeAgreesWithBash(t *testing.T) {
 	t.Parallel()
 	testutil.NeedBash(t, 3, 2)
-	count := compareValues(t, "home", layoutGuard(t, t.TempDir(), memberDev), []string{
+	count := compareValues(t, "home", noReadings, layoutGuard(t, t.TempDir(), memberDev), []string{
 		`p=~/h; rec "$p"`, `p=""~/h; rec "$p"`, `p=''~/h; rec "$p"`, `p=a~/h; rec "$p"`, `p=a""~/h; rec "$p"`,
 	})
 	if count.agrees != 5 || count.wrong > 0 {
@@ -422,30 +551,33 @@ func checkParts(t *testing.T, calls []string) {
 // TestGuardValuesAgreeWithBash gives bash random calls, and compares the words of a command
 // with the given readings of the guard: one of them must have the words that bash gives. Two
 // limits of the docs are excused and counted: a variable of the word with a value from a program,
-// and a value that a loop or a function builds in more than one pass.
+// and a value that a loop or a function builds in more than one pass. With a bash whose ~ does
+// not follow HOME, a ~ with the old home is excused and counted too (tildeReadings).
 //
 // The control calls have a value from a program too, but for a variable that no word uses, so
 // it excuses nothing. A guard that does not know the value of += must fail on them.
 func TestGuardValuesAgreeWithBash(t *testing.T) {
 	t.Parallel()
 	testutil.NeedBash(t, 3, 2)
+	const oldHomes = 10 // The lists that a ~ with the old home excuses, at most.
+	old := oldHome(t)
 	g := layoutGuard(t, t.TempDir(), memberDev)
 	calls := valueCalls(newValueMaker(randomSeed, "%n=$(echo k)"), 1500, "")
-	count := compareValues(t, "calls", g, calls)
+	count := compareValues(t, "calls", old, g, calls)
 	t.Logf("%+v", count)
 	if count.wrong > 0 || count.agrees < 1500 || count.unknown < 50 ||
-		count.unknown > 200 || count.passes > 15 || count.over > 300 {
+		count.unknown > 200 || count.passes > 15 || count.tilde > oldHomes || count.over > 300 {
 		t.Errorf("%+v, want no wrong list, many that agree and few excuses", count)
 	}
 	checkParts(t, calls)
 	control := valueCalls(newValueMaker(randomSeed), 500, "u=$(echo k); ")
-	count = compareValues(t, "control", g, control)
+	count = compareValues(t, "control", old, g, control)
 	t.Logf("control: %+v", count)
-	if count.wrong > 0 || count.unknown > 0 || count.agrees < 500 {
+	if count.wrong > 0 || count.unknown > 0 || count.tilde > oldHomes || count.agrees < 500 {
 		t.Errorf("the control calls have %+v, want no wrong and no unknown list", count)
 	}
 	bad := changedGuard(t, g, "found.append(None if GLOB.search(text) else text)", "found.append(None)")
-	count = compareValues(t, "no value known", bad, control)
+	count = compareValues(t, "no value known", old, bad, control)
 	if count.wrong < 100 || count.unknown > 0 {
 		t.Errorf("a guard that knows no value has %+v on the control calls, want wrong lists with no excuse", count)
 	}

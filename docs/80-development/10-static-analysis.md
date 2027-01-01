@@ -380,6 +380,11 @@ a commit that passed them, and does not run them again for that commit.
     for a package that passes. With it, the log of the test step shows each
     number of left out forms in a line with `forms left out`, and each test that
     skips in a line with `--- SKIP`, next to its reason.
+  - The `~` of a bash can keep the `HOME` of the environment of the process, and
+    not the one that a call sets, as that bash did in the run of 2027-01-01.
+    `TestGuardValuesAgreeWithBash` asks bash which one it does. With a bash that
+    keeps it, the test excuses a list of words that only such a `~` explains,
+    logs the number of these lists, and fails when they are more than 10.
   - The first step of the job prints what the machine is: the processors, the
     limits on processes, the architecture, and where `timeout`, `gtimeout`,
     `cp` and `install` are. It cannot fail the job.
