@@ -6,7 +6,6 @@ package claude_test
 import (
 	"errors"
 	"maps"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -158,9 +157,9 @@ func TestLeftOut(t *testing.T) {
 		"works d: effect false, and a system that refuses works takes true")
 }
 
-// TestLeaveOut runs leaveOut in a child whose nohup runs nothing. On Linux, which runs
-// each form, the form left out fails the child, with the line that the log of the macOS
-// job is read for. On another system the child passes.
+// TestLeaveOut runs leaveOut in a child with an empty folder as PATH, so that it finds no
+// nohup. On Linux, which runs each form, the form left out fails the child, with the line
+// that the log of the macOS job is read for. On another system the child passes.
 func TestLeaveOut(t *testing.T) {
 	t.Parallel()
 	const name = "TestLeaveOut"
@@ -168,16 +167,10 @@ func TestLeaveOut(t *testing.T) {
 		leaveOut(t, []string{"nohup env"}, []bool{false}, func(int) bool { return true })
 		return
 	}
-	bin := t.TempDir()
-	stand := []byte("#!/bin/sh\nexit 127\n")
-	err := os.WriteFile(filepath.Join(bin, "nohup"), stand, 0o700) //nolint:gosec // G306: a program
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, passed := testutil.RunChild(t, "^"+name+"$", "PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	out, passed := testutil.RunChild(t, "^"+name+"$", "PATH", t.TempDir())
 	failed := strings.Contains(out, "1 forms left out: this system refuses nohup") &&
 		strings.Contains(out, "forms are left out, for [nohup], and Linux runs each one")
 	if must := runtime.GOOS == linux; passed == must || failed != must {
-		t.Errorf("with a nohup that runs nothing, the child passed = %t; output:\n%s", passed, out)
+		t.Errorf("with no nohup, the child passed = %t; output:\n%s", passed, out)
 	}
 }
