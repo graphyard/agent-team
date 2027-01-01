@@ -736,7 +736,7 @@
           "ready": "status"
         },
         "model": {
-          "effort": "high",
+          "effort": "medium",
           "name": "opus"
         },
         "permission_mode": "auto",
@@ -933,7 +933,7 @@
           "library": "core",
           "path": "personas/lead.yaml",
           "version": "0.1.0",
-          "content_hash": "sha256:4e9151f1fa2cf821a39f24d04cb4f6fdca057abc37164b054aa77aa9e94c8366"
+          "content_hash": "sha256:442966e2712891fc5cd971671f65fb87f58d0060901ad7ed6b4c503f87e80984"
         },
         {
           "library": "project",

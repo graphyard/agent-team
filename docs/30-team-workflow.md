@@ -154,7 +154,7 @@ findings register and of the rule for P2 findings
 
 Two more review rules are in the core library:
 
-- The core `reviewer` runs on opus with high effort, like the lead.
+- The core `reviewer` runs on opus with high effort.
 - Both reviewers rank their findings with one rubric (P0 to P3), and the
   `developer`, the `reviewer` and the adversarial reviewer share one design
   quality standard (section 7).
@@ -1132,6 +1132,8 @@ is missing, the lead tells the user and removes nothing by hand
   The checks of these rules are in
   [ADR 0010](90-decisions/0010-team-workflow.md): both skills also run
   without an allow rule, so no question goes away or comes back.
+- `lead` runs on opus with medium effort, to use less quota
+  ([ADR 0064](90-decisions/0064-the-lead-runs-with-medium-effort.md)).
 - `lead` adds to the lists of `claude` six allow rules,
   `Edit(/{{team.work_dir}}/*/*.md)`, for the Markdown files at the top of
   each task folder, `Edit(/{{team.work_dir}}/*/briefs/*.md)`, for its

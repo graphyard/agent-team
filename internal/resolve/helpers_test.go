@@ -138,6 +138,7 @@ func withWorkRoot(f fixture, team, text string) string {
 const (
 	adversarial        = "adversarial-reviewer"
 	effortHigh         = "high"
+	effortMedium       = "medium"
 	lead               = "lead"
 	reviewer           = "reviewer"
 	stewardName        = "process-steward"

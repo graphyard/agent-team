@@ -33,13 +33,13 @@ func TestExtendsChainBaseFirst(t *testing.T) {
 		prompt      string
 	}{
 		{
-			lead, "core:personas/lead", model("opus", "high"),
+			lead, "core:personas/lead", model("opus", effortMedium),
 			workTools(f.root, team),
 			claudeOf(t, f, lead, "default") + "\n\n" +
 				asMember(withWorkRoot(f, "default", withFragments(t, personaText(t, leadPersona))), lead) + "\n",
 		},
 		{
-			developer, "core:personas/developer", model("sonnet", "medium"),
+			developer, "core:personas/developer", model("sonnet", effortMedium),
 			map[string]any{
 				keyAllow: anys(slices.Concat(claudeAllow(), []string{toolSimplify}, devRules(team))...),
 				keyDeny:  anys(append(rulesBut(claudeDeny(), toolAgent), addedDeny(f.root, team, developer)...)...),
@@ -740,7 +740,7 @@ func TestProjectPatchAppliesInsideChain(t *testing.T) {
 		member string
 		effort string
 	}{
-		{lead, effortHigh},     // lead sets effort above the patched base
+		{lead, effortMedium},   // lead sets effort above the patched base
 		{reviewer, effortHigh}, // reviewer sets effort above the patched base
 		{developer, "low"},     // developer takes the patched base value
 		{adversarial, effortHigh},
@@ -772,7 +772,7 @@ func TestProjectPersonaWithoutPatches(t *testing.T) {
 	if m.PersonaRef != "project:personas/x" {
 		t.Errorf("PersonaRef = %q", m.PersonaRef)
 	}
-	if got := m.Persona["model"]; !reflect.DeepEqual(got, model("haiku", "medium")) {
+	if got := m.Persona["model"]; !reflect.DeepEqual(got, model("haiku", effortMedium)) {
 		t.Errorf("model = %v", got)
 	}
 	if team.Name != "t" || team.Ref != teamT {
@@ -1017,13 +1017,15 @@ func TestMemberWithAndSessionOverride(t *testing.T) {
 	f := newFixture(t, map[string]string{
 		teamTFile: "name: t\nmembers:\n  lead:\n    persona: core:personas/lead\n" +
 			"    with: {model: {name: sonnet}}\n",
+		// The base gets low, so that medium can come only from the lead persona.
+		"personas/zz-claude.yaml": "patches: " + claudeRef + "\nmodel: {effort: low}\n",
 	})
 	tests := []struct {
 		name, session string
 		want          map[string]any
 	}{
-		{"with", "", model("sonnet", "high")},
-		{"session", with("{model: {name: haiku}}"), model("haiku", "high")},
+		{"with", "", model("sonnet", effortMedium)},
+		{"session", with("{model: {name: haiku}}"), model("haiku", effortMedium)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

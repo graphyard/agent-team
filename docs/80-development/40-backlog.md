@@ -195,6 +195,7 @@ None.
 | [B-292](backlog/done/B-292.md) | Let the guard read the variables of a call as bash does | done | 2026-12-29 2026-12-29-guard-variables: the guard also judges a call with the values of its variables in place, for each rule. The page lists the ways to set and to use a variable, and the values that stay unknown |
 | [B-305](backlog/done/B-305.md) | Make two tests of the guard independent of the place of folders | done | 2026-12-31 2026-12-31-guard-test-folders: the two tests have their folders in `/tmp`, at a path of a fixed length, and a program that asks the guard gets a fixed `HOME`. `TestGuardReadsLongText` had the same fault: its home folder and the folder of its calls are now there too. Its other folders stay below `TMPDIR`, and it passes with a `TMPDIR` of up to 3900 characters. The page says that the steps count the length and the folders of a path |
 | [B-306](backlog/done/B-306.md) | Update golang.org/x/text in the root module | done | 2026-12-31 2026-12-31-text-module: the root module needs v0.43.0, which has both fixes. In a message of a schema error, a number with an exponent loses two spaces |
+| [B-312](backlog/done/B-312.md) | Run the lead on opus with medium effort | done | 2027-01-01 2027-01-01-lead-effort: the core persona `lead` runs on opus with medium effort, and no other member changes |
 
 ## Closed
 

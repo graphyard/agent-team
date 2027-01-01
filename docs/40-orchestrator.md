@@ -231,8 +231,10 @@ table and the sections that follow from it still show the split of 2026-12-13.
 | `development-lead` | The "how" of the task: briefs and fix briefs, `findings.md`, the review rounds, the verdict briefs, and the landing with `land` (C5). It writes its rulings in `report-development-lead.md` (R9). | Each member, as the hub. The user only through the orchestrator. |
 | Each other member | Its brief. | Its hub. Its questions for the user go to the hub, which sends them to the orchestrator. |
 
-The orchestrator runs on opus (owner decision D23 of 2026-12-12). Both
-coordinators run on opus with high effort, and the
+The orchestrator runs on opus (owner decision D23 of 2026-12-12) with high
+effort (owner decision of 2026-12-15). The development lead is a lead, so it
+runs on opus with medium effort
+([ADR 0064](90-decisions/0064-the-lead-runs-with-medium-effort.md)). The
 [measures](80-development/50-process-feedback.md#71-measures) give the tokens of each member (owner decision of 2026-12-15). The model table of
 R25 gives the effort and the reason of each core persona.
 
@@ -1361,6 +1363,9 @@ run record (at commit `0ce57291`); then decide with the R25 table.
 
 Owner decision of 2026-12-15: (a), with a token measure added to the run record
 (at commit `0ce57291`).
+
+Changed by [ADR 0064](90-decisions/0064-the-lead-runs-with-medium-effort.md):
+the development lead runs with medium effort.
 
 ### Question 7: what is in S2, and in which order?
 

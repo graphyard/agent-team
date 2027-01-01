@@ -1,5 +1,6 @@
 extends: claude
-model: {name: opus, effort: high}
+# Owner decision of 2027-01-01: medium effort, to use less quota.
+model: {name: opus, effort: medium}
 capabilities: [superpowers]
 guard: {git: coordinator, status: true}
 tools:
