@@ -129,8 +129,7 @@ two tasks is not the trial of
 [parallel developers](../45-parallel-developers.md), which is about one
 task. This project also adds `architect`, a member on `core:personas/architect`
 that writes the design of a task before any code
-([ADR 0065](../90-decisions/0065-an-architect-writes-the-design.md)). The two
-open tasks share it. The project layer holds the other rules of the reviewers, in the patch files
+([ADR 0065](../90-decisions/0065-an-architect-writes-the-design.md)). The project layer holds the other rules of the reviewers, in the patch files
 [`reviewer-trial.yaml`](../../.agent-team/personas/reviewer-trial.yaml) and
 [`adversarial-reviewer-trial.yaml`](../../.agent-team/personas/adversarial-reviewer-trial.yaml)
 and in the fragments that they include.

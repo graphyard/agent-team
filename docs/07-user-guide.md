@@ -455,7 +455,8 @@ prompt: |
 Do the same with `#developer` for `core:personas/developer`, and with
 `#adversarial-reviewer` for `core:personas/adversarial-reviewer`. So that only
 the architect writes a design, add the deny rule
-`Edit(/{{team.work_dir}}/*/outputs/design-*.md)` in each of these patches.
+`Edit(/{{team.work_dir}}/*/outputs/design-*.md)` in each of these patches, and in
+a patch of each other persona of the team.
 
 ## Project layout
 

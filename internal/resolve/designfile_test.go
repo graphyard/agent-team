@@ -221,14 +221,10 @@ func designRules() []contractRule {
 func rulesFor(member string, texts []string) []contractRule {
 	rules := make([]contractRule, len(texts))
 	for i, text := range texts {
-		rules[i] = contractRule{rowDesignFile, text, []string{member}}
+		rules[i] = contractRule{text: text, members: []string{member}}
 	}
 	return rules
 }
-
-// rowDesignFile is the row of the rules of the protocol design-file, after the
-// rows of the core team.
-const rowDesignFile = 47
 
 // TestDesignRules checks that each rule of the protocol design-file is one time
 // in the prompt of its member in a team with an architect, in the prompt of no
@@ -257,15 +253,7 @@ func TestDesignRules(t *testing.T) {
 // members of prompts, in no other of them and in no prompt of core.
 func checkDesignRule(t *testing.T, rule contractRule, prompts, core map[string]string) {
 	t.Helper()
-	for name, prompt := range prompts {
-		want := 0
-		if slices.Contains(rule.members, name) {
-			want = 1
-		}
-		if got := strings.Count(prompt, rule.text); got != want {
-			t.Errorf("the prompt of %s has %q %d times, want %d", name, rule.text, got, want)
-		}
-	}
+	checkRuleCounts(t, rule, prompts)
 	for name, prompt := range core {
 		if strings.Contains(prompt, rule.text) {
 			t.Errorf("the prompt of %s of the core team has %q", name, rule.text)

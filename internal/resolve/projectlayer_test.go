@@ -232,7 +232,7 @@ const (
 	designReviewMark = "When your brief names a design as the plan, break it for completeness and fit, " +
 		"not only for flaws:"
 	designRule9 = "In a task with a design, the architect does the searches of this rule, in `CHANGE KINDS`, " +
-		"and not you: its brief asks for them, and `DEPENDENTS` of the brief of a developer points there."
+		"and not you: its brief asks for them. Trial `I-104`:"
 	designRule23 = "In a task with a design, the architect names the generated texts in `CHANGE KINDS`, " +
 		"and the field points there and still asks for the prompts before and after."
 	architectNotes = "In a fit check, it is `review-architect.md`, in `### Process notes` at the end of each round."

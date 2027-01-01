@@ -596,17 +596,18 @@ func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 			s.addf(FileName, "cannot read its brief: %v", err)
 			return outputBrief{}, false
 		}
-		if n, _ := firstValue(data, fieldVerdictNumber); tf.kind != kindVerdict || n == strconv.Itoa(tf.round) {
-			if !namesOtherFile(data, s.file) {
-				return outputBrief{name, data}, true
-			}
-			if other.name == "" {
-				other = outputBrief{name, data}
-			}
+		fields := scan(data).fields
+		if n, _ := fieldValue(fields, fieldVerdictNumber); tf.kind == kindVerdict && n != strconv.Itoa(tf.round) {
+			_, templated := fieldValue(fields, fieldTemplate)
+			untemplated = untemplated || !templated
 			continue
 		}
-		_, templated := firstValue(data, fieldTemplate)
-		untemplated = untemplated || !templated
+		if !namesOtherFile(fields, s.file) {
+			return outputBrief{name, data}, true
+		}
+		if other.name == "" {
+			other = outputBrief{name, data}
+		}
 	}
 	if other.name != "" {
 		return other, true
@@ -621,10 +622,10 @@ func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 	return outputBrief{}, false
 }
 
-// namesOtherFile reports whether the FILE TO WRITE of the brief data is the name
-// of a task file other than file.
-func namesOtherFile(data []byte, file string) bool {
-	value, _ := firstValue(data, fieldFileToWrite)
+// namesOtherFile reports whether the FILE TO WRITE of the fields of a brief is
+// the name of a task file other than file.
+func namesOtherFile(fields []Field, file string) bool {
+	value, _ := fieldValue(fields, fieldFileToWrite)
 	name := bareWord(value)
 	_, ok := parseFileName(name)
 	return ok && name != file

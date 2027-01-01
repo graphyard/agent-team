@@ -58,11 +58,10 @@ type designCase struct {
 	// link makes the file in link a link to the design of a correct folder.
 	link string
 	// named is the name of the run that names a file, fileDesign when empty.
-	named        string
-	defChecked   int
-	def          []string
-	namedChecked int
-	namedWant    []string
+	named      string
+	defChecked int
+	def        []string
+	namedWant  []string
 }
 
 // designCases returns the forms of a design file.
@@ -74,12 +73,12 @@ func designCases(t *testing.T) []designCase {
 	// same is a case with one file checked by a run that names it, and the same
 	// problems in both runs.
 	same := func(name string, in files, want ...string) designCase {
-		return designCase{name: name, in: in, defChecked: 3, def: want, namedChecked: 1, namedWant: want}
+		return designCase{name: name, in: in, defChecked: 3, def: want, namedWant: want}
 	}
 	// skipped is a case that the default run does not read.
 	skipped := func(name string, in files) designCase {
 		return designCase{
-			name: name, in: in, defChecked: 2, namedChecked: 1, namedWant: one(fileDesign, kFileName),
+			name: name, in: in, defChecked: 2, namedWant: one(fileDesign, kFileName),
 		}
 	}
 	strayName := func(file string) designCase {
@@ -94,7 +93,7 @@ func designCases(t *testing.T) []designCase {
 	noBrief := same("no brief", good.without(fileBriefArch), one(fileDesign, "no-brief")...)
 	noBrief.defChecked = 2
 	// An old folder has no design: the check of its files does not change.
-	old := designCase{name: "a folder with no design", in: goodFolder(t), defChecked: 7, namedChecked: 1}
+	old := designCase{name: "a folder with no design", in: goodFolder(t), defChecked: 7}
 	old.named = fileReportDev
 	return []designCase{
 		same("a correct design", good),
@@ -175,7 +174,7 @@ func (c *designCase) check(t *testing.T) {
 		want    []string
 	}{
 		{"default", nil, c.defChecked, c.def},
-		{"named", []string{named}, c.namedChecked, c.namedWant},
+		{"named", []string{named}, 1, c.namedWant},
 	}
 	for _, run := range runs {
 		r, err := taskfile.Check(dir, run.names, coreTemplates(t))

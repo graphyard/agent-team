@@ -5,7 +5,6 @@ package resolve_test
 
 import (
 	"io/fs"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -48,7 +47,6 @@ func protocolsWith(t *testing.T, holds func(role string, needs []string) bool) [
 // fragment of the core includes, as "protocols/<name>.md#<role>".
 func coreIncludes(t *testing.T) map[string]bool {
 	t.Helper()
-	include := regexp.MustCompile(`\{\{include "(protocols/[a-z-]+\.md#[a-z-]+)"\}\}`)
 	found := map[string]bool{}
 	for _, pattern := range []string{personaGlob, fragmentGlob} {
 		names, err := fs.Glob(corelib.FS, pattern)
@@ -60,8 +58,15 @@ func coreIncludes(t *testing.T) map[string]bool {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, m := range include.FindAllStringSubmatch(string(data), -1) {
-				found[m[1]] = true
+			matches, err := resolve.IncludeMatches(string(data), name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, m := range matches {
+				section := strings.TrimPrefix(m.Path, "core:")
+				if strings.HasPrefix(section, "protocols/") && strings.Contains(section, "#") {
+					found[section] = true
+				}
 			}
 		}
 	}

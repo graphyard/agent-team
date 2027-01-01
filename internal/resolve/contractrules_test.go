@@ -340,15 +340,22 @@ func TestContractRules(t *testing.T) {
 		t.Run(strconv.Itoa(rule.row)+"/"+strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			for name, prompt := range prompts {
-				want := 0
-				if slices.Contains(rule.members, name) {
-					want = 1
-				}
-				if got := strings.Count(prompt, rule.text); got != want {
-					t.Errorf("row %d: the prompt of %s has %q %d times, want %d", rule.row, name, rule.text, got, want)
-				}
-			}
+			checkRuleCounts(t, rule, prompts)
 		})
+	}
+}
+
+// checkRuleCounts checks that the text of rule is one time in the prompt of each
+// of its members of prompts, and in no other of them.
+func checkRuleCounts(t *testing.T, rule contractRule, prompts map[string]string) {
+	t.Helper()
+	for name, prompt := range prompts {
+		want := 0
+		if slices.Contains(rule.members, name) {
+			want = 1
+		}
+		if got := strings.Count(prompt, rule.text); got != want {
+			t.Errorf("row %d: the prompt of %s has %q %d times, want %d", rule.row, name, rule.text, got, want)
+		}
 	}
 }

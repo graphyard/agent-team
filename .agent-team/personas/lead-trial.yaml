@@ -50,8 +50,7 @@ prompt: |
      words. Also list in the brief each rule that reads a data field that
      the change changes. In a task with a design, the architect does the
      searches of this rule, in `CHANGE KINDS`, and not you: its brief asks
-     for them, and `DEPENDENTS` of the brief of a developer points there.
-     Trial `I-104`: for each folder in which a tool opens a
+     for them. Trial `I-104`: for each folder in which a tool opens a
      socket, name the length of the socket path under a deep project
      folder (the Unix limit is about 108 bytes). When the change adds or
      changes a command block or a claim that needs `hc`, the herdr app or
