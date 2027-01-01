@@ -106,6 +106,7 @@ None.
 | [B-313](backlog/B-313.md) | Bring what is left of the scripts of the outside session into agent-team | feature | open | S2 | Request of the owner of 2027-01-01: look at backporting the scripts of the outside session into the core where possible, one item for what no other item has |
 | [B-317](backlog/B-317.md) | Send the messages between members in a way that works for each provider | feature | open | later | Decision of the owner of 2027-01-01: file an item for messages between members that work across the model providers, linked to R31 and to the message broker of S2 |
 | [B-318](backlog/B-318.md) | Check the places of a finding and the stop after five rounds in task check | feature | blocked | product | Owner decisions Q1 and Q3 of 2027-01-01, task 2027-01-01-fewer-rounds |
+| [B-321](backlog/B-321.md) | Check the development tools for known vulnerabilities, and fix the one in the lint program | tooling | open | tooling | report-developer.md of the task 2027-01-01-dependency-updates, `OPEN` 3, and review-reviewer.md of the same task, R1-2 |
 
 ### P3
 
@@ -143,7 +144,6 @@ None.
 | [B-298](backlog/B-298.md) | Keep the guard fast for a call with thousands of assignments | bug | open | product | Task 2026-12-29-guard-variables, finding N6: a defect from before the change, found by the developer in fix round 7, 2026-12-30 |
 | [B-302](backlog/B-302.md) | Give a reason when the guard ends with an error of Python | bug | open | product | Task 2026-12-29-guard-variables, a message of the adversarial reviewer during the fourth verdict, 2026-12-31: two defects from before that task; the lead ran them again on `f6878bb47224a74de8c3d3d4afffbf0d2e4d24e9`; finding V4-3 of that verdict, the same error in a quoted text, which is new with that task |
 | [B-304](backlog/B-304.md) | Decide if members get language server plugins for the languages of the project | feature | open | later | Request of the owner of 2026-12-31, two messages of the coordinator, after Claude Code offered `gopls-lsp` in the pane of the lead. The owner chose "Not now". Nothing was installed and no setting changed |
-| [B-321](backlog/B-321.md) | Check the modules of the development tools for known vulnerabilities | tooling | open | tooling | report-developer.md of the task 2027-01-01-dependency-updates, `OPEN` 3 |
 
 ## Done
 
