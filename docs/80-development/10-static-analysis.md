@@ -381,13 +381,19 @@ a commit that passed them, and does not run them again for that commit.
     number of left out forms in a line with `forms left out`, and each test that
     skips in a line with `--- SKIP`, next to its reason.
   - The `~` of a bash can keep the `HOME` of the environment of the process, and
-    not the one that a call sets, as that bash did in the run of 2027-01-01.
-    `TestGuardValuesAgreeWithBash` asks bash which one it does. With a bash that
-    keeps it, the test excuses a list of words that only such a `~` explains,
-    logs the number of these lists, and fails when they are more than 10.
+    not the one that a call sets. This explains the word lists of the bash of
+    Homebrew in the run of 2027-01-01. `TestGuardValuesAgreeWithBash` asks bash
+    which `HOME` its `~` takes. With a bash that keeps the first one, the test
+    excuses a list of words that only such a `~` explains. It logs the number of
+    these lists, and each of its two comparisons fails with more than 10 of them.
   - The first step of the job prints what the machine is: the processors, the
     limits on processes, the architecture, and where `timeout`, `gtimeout`,
     `cp` and `install` are. It cannot fail the job.
+  - The run 53166230925 of 2027-01-01 tested all packages with the race
+    detector, on 3 processors with a limit of 1333 processes. `internal/claude`
+    took 1798 seconds and `cmd/agent-team` 503 seconds. The test step ran from
+    16:30 to 17:01 UTC. The run failed: 8 tests of three packages did not expect
+    what macOS does differently from Linux. No package reached its limit.
   - [ADR 0063](../90-decisions/0063-bash-and-time-limit-of-the-macos-job.md)
     has the reasons for the bash and the limits.
 - `make test` runs the tests that compare the paths of their folders also with a
