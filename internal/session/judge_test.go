@@ -33,9 +33,13 @@ const (
 	// judgeOff starts the log of a member with no judge.
 	judgeOff = "the judge is off: "
 	aToken   = judge.TokenVar + "=made-up-word"
+	// served is the log of the service of a member with the judge on, and CLAUDE is its claude.
+	served = "PID unset judge serve --parent PID --claude CLAUDE FOLDER\n"
+	// relativeClaude has its claude in a relative folder of the PATH.
+	relativeClaude = "claude, relative"
 )
 
-// shells returns the shells that run a launch script: sh, and the sh of macOS.
+// shells returns the shells that run a launch script: sh, and bash, because the sh of macOS is a bash.
 func shells() []string { return []string{"sh", "bash"} }
 
 // TestMain runs the tests, or agent-team judge ask <folder> -- <arguments> when the
@@ -79,14 +83,13 @@ func judgeCases(t *testing.T) map[string]judgeCase {
 	const (
 		claudeOff  = judgeOff + "the path of claude is not usable\n"
 		programOff = judgeOff + "AGENT_TEAM_PROGRAM has no usable path\n"
-		served     = "PID unset judge serve --parent PID --claude CLAUDE FOLDER\n"
 	)
 	usual := stubPath(t, stubJudge)
 	cases := map[string]judgeCase{
 		"usual":               {usual, program, own, served, "", ""},
 		"claude, a file":      {blocked + ":" + usual, program, own, served, "", ""},
 		"claude, with =":      {odd + usualPath, program, filepath.Join(odd, "claude"), claudeOff, "", ""},
-		"claude, relative":    {"rel" + usualPath, program, "rel/claude", claudeOff, "", ""},
+		relativeClaude:        {"rel" + usualPath, program, "rel/claude", claudeOff, "", ""},
 		"claude, none":        {"/usr/bin:/bin", program, "", judgeOff + "there is no claude to run\n", "", ""},
 		"claude, only a file": {blocked + usualPath, program, "", judgeOff + "there is no claude to run\n", "", ""},
 		"program, none":       {usual, "", own, programOff, "", ""},
@@ -200,6 +203,9 @@ func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 	}
 	args := []string{"--model", "it's", "-p"}
 	cmd := launchCommand(t, shell, folder, args)
+	if name == relativeClaude {
+		c.usePrinted(t, shell, cmd.Dir)
+	}
 	cmd.Env = c.environ(name, wait)
 	var got, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &got, &errOut
@@ -234,6 +240,30 @@ func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 	}
 	if !strings.Contains(errOut.String(), shown) {
 		t.Errorf("the terminal shows %q, want an error with %s", &errOut, shown)
+	}
+}
+
+// usePrinted changes the row of a claude in a relative folder of the PATH by what shell prints for it in the
+// folder dir. dash prints the relative path, which turns the judge off. A bash with the name sh prints the full
+// path, which the launch script can use.
+func (c *judgeCase) usePrinted(t *testing.T, shell, dir string) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), shell, "-c", "command -v claude")
+	cmd.Dir, cmd.Env = dir, []string{"PATH=" + c.path}
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	physical, err := filepath.EvalSymlinks(dir) // The folder as the shell names it.
+	if err != nil {
+		t.Fatal(err)
+	}
+	switch found := strings.TrimSuffix(string(out), "\n"); found {
+	case c.claude:
+	case filepath.Join(physical, c.claude):
+		c.claude, c.log = found, served
+	default:
+		t.Fatalf("%s prints %q for the claude in a relative folder of the PATH", shell, found)
 	}
 }
 
