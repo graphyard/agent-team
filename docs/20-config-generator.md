@@ -2108,6 +2108,19 @@ The record covers git only. Another command, such as `make test`, in a batch
 with a `cd` still runs in the old folder, and the guard passes it. The prompt
 rule stays the guard for this case (lesson `I-15`).
 
+**The shell of the Bash tool.** Claude Code runs the commands of the Bash tool in
+bash or in zsh. A user can name the shell with `CLAUDE_CODE_SHELL`. Without it,
+Claude Code takes `$SHELL` if that names bash or zsh, and else the first zsh or
+bash that it finds
+([environment variables of Claude Code](https://code.claude.com/docs/en/env-vars),
+the row `CLAUDE_CODE_SHELL`). A probe on Linux on 2027-01-01 agreed: the tool ran
+the shell of `$SHELL`, bash or zsh, and it ran bash when `CLAUDE_CODE_SHELL` named
+it. From macOS 10.15, zsh is the default login shell
+([Apple](https://support.apple.com/en-us/102360)). So on macOS, the tool probably
+runs zsh for a user who did not change the shell. No run on macOS confirmed this.
+The guard reads a command as bash does, and no test compares it with the forms of
+zsh.
+
 **How the guard reads a command.** It splits the command as bash does: words
 with `'...'`, `"..."`, `$'...'` and a backslash; a line continuation; a comment
 from a `#` at the start of a word; the operators `;`, `&`, `&&`, `||`, `|`,
