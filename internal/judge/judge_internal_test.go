@@ -375,8 +375,8 @@ func TestServeCall(t *testing.T) {
 		"mcp":   `{"mcpServers":{}}`,
 		"calls": "call\n",
 		"cwd":   filepath.Join(realPath(t, m.tmp), filepath.Base(cwd)) + "\n",
-		"names": "CLAUDE_CODE_OAUTH_TOKEN\nCLAUDE_CONFIG_DIR\nDISABLE_AUTOUPDATER\nHOME\nHTTPS_PROXY\nLANG\n" +
-			"LC_ALL\nPATH\nPWD\nTMPDIR\n",
+		"names": withShellNames(t, "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER", "HOME",
+			"HTTPS_PROXY", "LANG", "LC_ALL", "PATH", "PWD", "TMPDIR"),
 		"config-files": "", "cwd-files": "",
 	} {
 		if got := m.record(name); got != want {
@@ -387,6 +387,21 @@ func TestServeCall(t *testing.T) {
 	if err != nil || len(left) > 0 || len(m.calls()) > 0 {
 		t.Errorf("left %v and %v, %v; want nothing of the call", left, m.calls(), err)
 	}
+}
+
+// withShellNames returns names and the names that /bin/sh, which runs the fake claude, adds to an empty
+// environment, in order, one a line, as the fake writes them.
+func withShellNames(t *testing.T, names ...string) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", "env | sed 's/=.*//'")
+	cmd.Env = []string{}
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := slices.Concat(names, strings.Fields(string(out)))
+	slices.Sort(all)
+	return strings.Join(slices.Compact(all), "\n") + "\n"
 }
 
 func realPath(t *testing.T, path string) string {
