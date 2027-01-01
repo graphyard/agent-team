@@ -339,6 +339,8 @@ a commit that passed them, and does not run them again for that commit.
     first run was stopped.
   - The cost: a test that hangs fails after 30 minutes, and not after 10.
   - A plain `go test` keeps the limit of 10 minutes.
+  - On a slow machine, a person can give each package more time with
+    `make test TEST_LIMIT=60m`.
 - `cmd/agent-team` and `internal/claude` together run fewer than 500 processes at
   a time, threads counted. On 2027-01-01,
   `go test -race -count=1 -shuffle=on ./cmd/agent-team ./internal/claude` on 21
