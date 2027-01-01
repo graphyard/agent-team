@@ -1,0 +1,3 @@
+#!/bin/sh
+# A bash that says it is version 5.0.
+printf '5 0'

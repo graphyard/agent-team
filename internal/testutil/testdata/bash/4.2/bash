@@ -1,0 +1,3 @@
+#!/bin/sh
+# A bash that says it is version 4.2.
+printf '4 2'

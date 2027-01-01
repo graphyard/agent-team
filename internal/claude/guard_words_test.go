@@ -278,6 +278,7 @@ func randomRemovals(t *testing.T) []string {
 // as simpleWords reads it.
 func TestGuardRandomWordsOfRemoval(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	top := makeSharedLayout(t)
 	cwd := filepath.Join(top, "work", treeOwn)
 	makeLinks(t, top+"/tmp/links/a", map[string]string{"l": top + "/proj/d"})

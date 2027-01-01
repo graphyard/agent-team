@@ -57,6 +57,7 @@ for p in cd rm mv rsync find printenv declare git gh; do eval "$p() { say $p \"\
 // same arguments in bash.
 func TestGuardSplitsValuesAsBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	g := newGitTop(t)
 	guards := map[string]guardHook{
 		memberDev: layoutGuard(t, g.top, memberDev), memberLead: layoutGuard(t, g.top, memberLead),

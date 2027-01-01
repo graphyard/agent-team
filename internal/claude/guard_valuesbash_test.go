@@ -198,8 +198,13 @@ func recordedCalls(t *testing.T, call, folder, home string) []string {
 	t.Helper()
 	dir, recorder := t.TempDir(), testutil.Testdata(t, "recorder.sh")
 	record, flock := filepath.Join(dir, "record"), filepath.Join(dir, "flock")
-	script := []byte("#!/bin/bash\nexec /bin/bash -c \"$3\"\n")
-	err := os.WriteFile(flock, script, 0o700) //nolint:gosec // G306: a program
+	// The bash of the test, and not /bin/bash, which is bash 3.2 on macOS.
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := []byte("#!/bin/sh\nexec " + singleQuoted(bash) + " -c \"$3\"\n")
+	err = os.WriteFile(flock, script, 0o700) //nolint:gosec // G306: a program
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,6 +227,7 @@ func recordedCalls(t *testing.T, call, folder, home string) []string {
 // of the commands that bash made of it as text.
 func TestGuardValuesNotCovered(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 4, 4)
 	f := newValuesFixture(t)
 	own, home := f.expand("{own}"), f.expand("{home}")
 	mkdirs(t, filepath.Join(own, ".claude"))
@@ -382,6 +388,7 @@ func valueCalls(m *valueMaker, count int, start string) []string {
 // an empty quoted part.
 func TestGuardHomeAgreesWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	count := compareValues(t, "home", layoutGuard(t, t.TempDir(), memberDev), []string{
 		`p=~/h; rec "$p"`, `p=""~/h; rec "$p"`, `p=''~/h; rec "$p"`, `p=a~/h; rec "$p"`, `p=a""~/h; rec "$p"`,
 	})
@@ -421,6 +428,7 @@ func checkParts(t *testing.T, calls []string) {
 // it excuses nothing. A guard that does not know the value of += must fail on them.
 func TestGuardValuesAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	g := layoutGuard(t, t.TempDir(), memberDev)
 	calls := valueCalls(newValueMaker(randomSeed, "%n=$(echo k)"), 1500, "")
 	count := compareValues(t, "calls", g, calls)

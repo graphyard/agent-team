@@ -347,6 +347,14 @@ a commit that passed them, and does not run them again for that commit.
   race detector (`LINK_TESTS` in the `Makefile`). `TMPDIR` can be such a link, as
   on macOS, and the code resolves links. A test of `internal/tools` pins the link
   and the names of the tests.
+- A test that starts bash calls `testutil.NeedBash` with the version that it
+  needs: the first of the releases 3.2, 4.4, 5.0, 5.1, 5.2 and 5.3 from which it
+  passed with each later one. With an older bash, or with none, the test fails
+  and names both versions. It does not skip: the other tests still run, and a run
+  with a bash that is too old cannot pass, in the macOS job too. All tests pass
+  with bash 5.3. Two tests give bash the forms with `${ command; }` only from
+  bash 5.3, and with an older one they check these forms with the guard alone. So
+  they name an older version.
 - The tests need `python3` 3.10 or later on `PATH`. A test of `internal/session`
   runs the hooks and the `te` command of the TokenEconomizer plugin copy in
   the core library, and fails when `python3` is missing. The tests only run

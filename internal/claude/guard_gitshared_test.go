@@ -932,6 +932,7 @@ env >{top}/dump; : | {git}
 //nolint:tparallel // The group of the forms ends when each form ran, and the test then compares them.
 func TestGuardGitDumpAgreesWithGit(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	g := newTextTop(t)
 	guard := layoutGuard(t, g.top, memberSolo)
 	places, dumps := tableRows(t, gitTextPlaces, 1), tableRows(t, gitDumps, 2)
@@ -971,6 +972,7 @@ func TestGuardGitDumpAgreesWithGit(t *testing.T) {
 // with no git class, so that no other rule of git reads the form.
 func TestGuardGitTextAgreesWithGit(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	g := newTextTop(t)
 	guard := layoutGuard(t, g.top, memberSolo)
 	compared := testutil.CountCases(t, 176)
@@ -1023,6 +1025,7 @@ lead | project | git -C {top}/scratch fetch --upload-pack 'rm -rf {second}' orig
 // has its effect, and passes.
 func TestGuardGitNotCovered(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	g := newGitTop(t)
 	guard := layoutGuard(t, g.top, memberDev)
 	compared := testutil.CountCases(t, 10)
@@ -1069,6 +1072,7 @@ func TestGuardGitNotCovered(t *testing.T) {
 // member with a git class.
 func TestGuardGitMessageDump(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	form := testutil.PagePart(t, designPage, "\n- For a member with no git class, `", "`")
 	g := newGitTop(t)
 	// git refuses a filter with a changed file.

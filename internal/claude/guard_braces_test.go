@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // wordsProgram reads a JSON list of words of a command. For each one it prints the texts
@@ -93,6 +95,7 @@ func braceWords(length int, pieces ...string) []string {
 // A word that the guard takes as written is one that bash leaves as it is.
 func TestGuardBracesAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	words := slices.Concat(
 		braceWords(6, "{", "}", ",", ".", "a"),
 		braceWords(4, "{", "}", ",", "a", "..", `"{"`, `\}`, `','`),

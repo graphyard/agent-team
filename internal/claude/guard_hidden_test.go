@@ -138,6 +138,7 @@ func (c hiddenCall) startsCommand(t *testing.T) bool {
 // for a hole.
 func TestHiddenCallStartsCommand(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	compared := testutil.CountCases(t, 11)
 	for want, calls := range map[bool][]hiddenCall{
 		true: {{text: ":", separator: "\n"}, {text: ": # a", separator: "\n"}, {text: "[[ = ]]", separator: "; "}},
@@ -197,6 +198,7 @@ func TestStartsCommandReportsAFailedStart(t *testing.T) {
 // read. bash gets only the random text, with -n, so nothing runs.
 func TestGuardHiddenCommand(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	run := randomRun{hiddenSeed, hiddenCount}.orFrom(t, hiddenVar)
 	maker, count := newHiddenMaker(t, run.seed), run.count
 	calls, commands := make([]hiddenCall, count), make([]string, count)

@@ -255,6 +255,7 @@ func (m *member) withProgram(base, name string) string {
 // bash, which runs a text itself and refuses a binary file.
 func TestStartLine(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 4, 4)
 	const noStart = 126 // noStart is the exit code of bash for a file that it cannot run.
 	compared := testutil.CountCases(t, 4)
 	for name, runs := range map[string]bool{noLine: true, late: true, "empty": true, binary: false} {

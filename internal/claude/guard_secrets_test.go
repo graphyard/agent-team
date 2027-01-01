@@ -517,6 +517,7 @@ func isExit(err error) bool {
 // TestIsExitRefusesCrash checks a crash of the program itself and of one in bash.
 func TestIsExitRefusesCrash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	for _, tc := range []struct {
 		script string
 		want   bool
@@ -675,6 +676,7 @@ func checkNeedless(t *testing.T, want int, rule string, forms []string, effects 
 // for another program gives it an empty file.
 func TestGuardSecretReadAgreesWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 4, 4)
 	_, err := os.Stat("/proc/self/environ")
 	if err != nil {
 		t.Skip("this system has no /proc")

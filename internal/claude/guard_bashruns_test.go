@@ -245,6 +245,7 @@ func hasFunctionSubstitution(t *testing.T) bool {
 // refuses a form although it refuses none of them.
 func TestGuardReadsFormsAsBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 5, 1)
 	forms, rules := []string{}, []string{}
 	for rule, section := range bashForms(t, "guard-bash-forms.txt") {
 		for _, form := range section {

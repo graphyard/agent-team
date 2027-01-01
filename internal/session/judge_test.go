@@ -148,6 +148,7 @@ const (
 // its child.
 func TestLaunchJudge(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	compared := testutil.CountCases(t, 48)
 	cases := judgeCases(t)
 	for _, shell := range shells() {
@@ -272,6 +273,7 @@ type firstEnd struct {
 // a claude whose interpreter is gone.
 func TestLaunchFirstClaude(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	stub := testutil.Testdata(t, stubJudge)
 	// env gives a file with an unknown format to this shell.
 	//nolint:gosec // G204: a file of the test.

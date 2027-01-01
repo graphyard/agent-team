@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"slices"
 	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // globOptions are the options that shopt and set list, on and off.
@@ -74,6 +76,7 @@ func globPaths(top string) []string {
 // set that the docs do not list.
 func TestGuardGlobSettingsAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 5, 1)
 	top := globLayout(t)
 	globs := globPaths(top)
 	options, rows := globOptions(t), globRows()

@@ -107,6 +107,7 @@ func blockProblems(block string, calls [][]string) []string {
 // bash block of the README and of the guide.
 func TestQuickStart(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	quick := bashBlocks(testutil.PagePart(t, readmePage, "\n## Quick start\n", "\n## "))
 	if len(quick) != 5 {
 		t.Fatalf("%d blocks in the quick start, want 5", len(quick))
@@ -159,6 +160,7 @@ func TestQuickStart(t *testing.T) {
 // and takes the good forms that look like one.
 func TestBlockProblems(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	const comment, after, noSession, refused = "a comment", "a line after", "no session", "agent-team refuses it"
 	compared := testutil.CountCases(t, 16)
 	for _, tt := range []struct{ name, block, want string }{

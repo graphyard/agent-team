@@ -218,6 +218,7 @@ func expandAll(forms []string, name string, values ...string) []string {
 //nolint:tparallel // The group of the forms ends when each form ran, and the test then compares them.
 func TestGuardGitFormsAgreeWithGit(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	template := newGitTemplate(t)
 	run := slices.Concat(
 		expandAll(gitRunners(), "{w}", gitWritesToRun()...), expandAll(fileWrites(), "{p}", gitFiles()...),
@@ -301,6 +302,7 @@ func quotedLines() map[string]string {
 // The guard refuses each text that runs one.
 func TestGuardQuotedLinesAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	const stand = `run-text() { eval "$1"; }; git() { [ "$*" != "config x.y z" ] || rec ran; }; ` +
 		`cp() { [ "$2" != .git/config ] || rec ran; }; eval `
 	rules := quotedLines()
@@ -335,6 +337,7 @@ var programKey = regexp.MustCompile(`^(alias\.|filter\.|init\.templatedir$|core\
 // changes: none can name a program.
 func TestGuardGitConfigListNamesNoProgram(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	template := newGitTemplate(t)
 	compared := testutil.CountCases(t, 26)
 	for _, form := range notCovered(t, ruleGitCfg) {

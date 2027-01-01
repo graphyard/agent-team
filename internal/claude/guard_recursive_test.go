@@ -294,6 +294,7 @@ func recursiveForms() []recursiveForm {
 // count holds the other refusals.
 func TestGuardRecursiveRemovalAgreesWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 5, 2)
 	needGNU(t)
 	forms := recursiveForms()
 	commands, decisions := recursiveDecisions(t, forms)
@@ -317,6 +318,7 @@ func TestGuardRecursiveRemovalAgreesWithBash(t *testing.T) {
 // assignment. The count holds the forms that take away something for this reason.
 func TestGuardPlainRemovalAgreesWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 5, 2)
 	needGNU(t)
 	var forms []recursiveForm
 	for _, form := range recursiveForms() {
@@ -453,6 +455,7 @@ func recursiveEffects(
 // form passes, and the guard refuses an rm with these arguments as text.
 func TestGuardRecursiveNotCovered(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	recorder, err := filepath.Abs("testdata/recursive-rm.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -742,6 +745,7 @@ func TestGuardRecursiveRemoval(t *testing.T) {
 // surely set.
 func TestGuardShellVariables(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	const script = `compgen -v; bash --version >/dev/null; : ${BASH_REMATCH-} ${COPROC-}
 		printf '%s\n' REPLY OLDPWD MAPFILE COPROC BASH_REMATCH OPTARG`
 	out, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", script).Output()

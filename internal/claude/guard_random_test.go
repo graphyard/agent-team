@@ -209,6 +209,7 @@ func (c *randomCount) check(t *testing.T, name string, want randomCount) {
 // lower limit.
 func TestGuardRandomCallsAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 4, 4)
 	marked := randomForms(t, randomSeed, randomCalls, "wraps")
 	functions := hasFunctionSubstitution(t)
 	if functions {

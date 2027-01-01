@@ -140,6 +140,7 @@ func tarForms() []string {
 // be refused for nothing.
 func TestGuardTarFoldersAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	needGNU(t)
 	compared := testutil.CountCases(t, 2)
 	for _, place := range []removalPlace{{treeOwn + "/d", true}, {treeOther, false}} {
@@ -374,6 +375,7 @@ func checkRemovals(t *testing.T, want removalCount, runs []removalRun, needless 
 // one passes, but for the forms of refusedForNothing.
 func TestGuardRemovalFormsAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	needGNU(t)
 	compared := testutil.CountCases(t, 12)
 	for _, place := range removalPlaces() {
@@ -519,6 +521,7 @@ func checkRemover(t *testing.T, r remover, options []string) {
 // away a name. Only a compressor passes, and it leaves its content in a new file.
 func TestGuardRemoversComeFromHelp(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	needGNU(t)
 	options := recordedOptions(t, "programs.json")
 	if len(options) != 29 || len(removers()) != 29 {
@@ -821,6 +824,7 @@ func TestGuardRemovalOfBuiltPath(t *testing.T) {
 // a loop is known, so the call is refused as with the path of the worktree as text.
 func TestGuardEmptyValueNamesTheFolder(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	needGNU(t)
 	place := removalPlace{path: "work/" + treeOwn, own: false}
 	calls := []string{
@@ -845,6 +849,7 @@ func TestGuardEmptyValueNamesTheFolder(t *testing.T) {
 // file of a repository next to it.
 func TestGuardRemovalNotCovered(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	needGNU(t)
 	place := removalPlace{path: "proj/repo", own: false}
 	forms := notCovered(t, ruleRemoval)

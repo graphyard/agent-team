@@ -162,6 +162,7 @@ func TestMemberEnv(t *testing.T) {
 // passes on a variable with a name that is no shell name.
 func TestLaunchPassesOnlyMemberEnv(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	script, err := session.WriteLaunch("s1", "dev", "t-dev-s1", "", &claude.Output{Env: map[string]string{"B": "y"}})
 	if err != nil {
 		t.Fatal(err)

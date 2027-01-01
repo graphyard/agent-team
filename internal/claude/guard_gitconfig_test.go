@@ -287,6 +287,7 @@ func gitStarts(t *testing.T, trace, arg string) []string {
 // changes a repository while a test copies, reads or removes it.
 func TestGitTemplateMaintenance(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	template := newGitTemplate(t)
 	compared := testutil.CountCases(t, 7)
 	for arg, want := range map[string]int{"commit": 3, "git-receive-pack": 1, "maintenance": 0} {
@@ -322,6 +323,7 @@ func TestGitTemplateMaintenance(t *testing.T) {
 //nolint:tparallel // The group of the forms ends when each form ran, and the test then compares them.
 func TestGuardGitConfigAgreesWithGit(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	template := newGitTemplate(t)
 	listed := notCovered(t, ruleGitCfg)
 	planted := `python3 -c 'open("../repo/.git/config", "a").write("[x]\n")'`

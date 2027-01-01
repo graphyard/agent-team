@@ -200,6 +200,7 @@ func writesProtected(t *testing.T, forms []string) []bool {
 //nolint:tparallel // The group of the forms ends when each form ran, and the test then compares them.
 func TestGuardProtectedFormsAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	places := func(calls []string, files [][2]string) []string {
 		found := make([]string, 0, len(calls)*len(files))
 		for _, w := range calls {

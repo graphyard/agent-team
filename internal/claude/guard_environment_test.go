@@ -264,6 +264,7 @@ func (s *dumpSet) check(t *testing.T, g guardHook, folder string) {
 // docs list as not covered write the file and pass.
 func TestGuardEnvironmentFormsAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 5, 3)
 	f := newGuardFixture(t)
 	g := newGuardHook(t, f, memberDev)
 	for _, set := range dumpSets(t) {

@@ -166,6 +166,7 @@ func spelledPaths() []string {
 // guard. The same forms with a plain file pass.
 func TestGuardSecretFormsAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 5, 1)
 	_, err := os.Stat("/proc/self/environ")
 	if err != nil {
 		t.Skip("this system has no /proc")

@@ -230,6 +230,7 @@ func isLost(arg string) bool { return arg != keptValue }
 // skips, and the shapes of two and three commands have each way.
 func TestGuardShapesAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	var commands, forms []string
 	add := func(shape string, values [][3]string) {
 		for _, value := range values {
@@ -348,6 +349,7 @@ func builtinChanges(t *testing.T) []string {
 // The guard refuses each call where the rm gets another value.
 func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 5, 3)
 	changes := builtinChanges(t)
 	names := map[string]bool{}
 	for _, change := range changes {
@@ -393,6 +395,7 @@ func TestGuardBuiltinsAgreeWithBash(t *testing.T) {
 // the guard passes each one.
 func TestGuardKeepsSureVariable(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	calls := []string{
 		`[ -d "$X" ]`, `[ "$X" = a ]`, `test -n "$X"`, `[[ -n a ]]`, `[[ $X == a* ]]`, "ls .", "echo let",
 		`printf '%s\n' "$X"`, "printf a", `printf -v Y %s "$X"`,
@@ -459,6 +462,7 @@ func commentedCalls(value, removal, unquoted string) []string {
 // next line can change the variable, also when it splits the name.
 func TestGuardCommentsAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	commands := commentedCalls("/tmp/x/d", `rm -r "$TREE/a"`, "rm -f ${TREE:?}/a")
 	forms := commentedCalls(keptValue, `rec "$TREE"`, "rec $TREE")
 	checkSet(t, setCount{calls: 3024, lost: 1764, needless: 672}, commands, forms)
@@ -469,6 +473,7 @@ func TestGuardCommentsAgreeWithBash(t *testing.T) {
 // refuses each call where bash gives the rm another value.
 func TestGuardContinuedLinesAgreeWithBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 5, 3)
 	var commands, forms []string
 	split := func(before, text, after, form, formAfter string) {
 		for at := range len(text) + 1 {
@@ -556,6 +561,7 @@ func TestGuardRefusesHardContinuedLines(t *testing.T) {
 // refuses the comment, and its reason says what to write.
 func TestGuardRefusesCommentWithBackslash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	const folder = "/tmp"
 	cases := []struct {
 		call   string
@@ -600,6 +606,7 @@ func TestGuardRefusesCommentWithBackslash(t *testing.T) {
 // that the rm gets the folder /usr.
 func TestGuardFindsRemovalBehindContinuedLine(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	calls := []string{
 		"((:; {rm} /us" + continued + "r) )", "((: 'a'; {split} /usr) )",
 		"`{rm} '/tmp/x/." + continued + "./../usr'`",
@@ -624,6 +631,7 @@ func TestGuardFindsRemovalBehindContinuedLine(t *testing.T) {
 // value, and the rule for removals refuses each call.
 func TestGuardPlainRemovalAfterContinuedLine(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	calls := []string{
 		"TREE={v}; trap '# c" + continued + "TREE=/usr' DEBUG; ",
 		"TREE={v}; trap $'# c" + continued + "TREE=/usr' DEBUG; ",
@@ -682,6 +690,7 @@ func lostRemovals() map[string]string {
 // the list before them with the real rm, and these name /*.
 func TestGuardPlainRemovalOfLostVariable(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	const removal = `rm -f "$D"/*`
 	names := testutil.PagePart(t, designPage, "These gaps have no line in the list.", "also when it has no value then")
 	slips := testutil.PagePart(t, designPage, "also when it has no value then", "stricter, and refuses each of them")
@@ -759,6 +768,7 @@ for node in ast.walk(code):
 // the variable has a row in lostRemovals.
 func TestGuardLostRemovalsComeFromCode(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	// Three options have a second name. tar takes the start of a long option.
 	names := strings.NewReplacer("--remove-sent-files`", "--remove-source-files`", "zip --move`", "zip -m`",
 		"tar --remove`", "tar --remove-files`")
@@ -815,6 +825,7 @@ for node in ast.walk(ast.parse(open("guard.py", encoding="utf-8").read())):
 // the guard refuses each call that names it.
 func TestGuardWordCountsOnlyAsCommand(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	words := guardWords(t)
 	uses := []string{"%s", "command %s x", "builtin %s x", "X=1 %s x", "echo %s", "ls %s", "echo x %s y", "echo x >%s"}
 	commands := make([]string, 0, len(uses)*len(words))

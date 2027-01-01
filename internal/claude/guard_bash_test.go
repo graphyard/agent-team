@@ -58,6 +58,7 @@ print(json.dumps([[w.value for w in c.words] for c in parse(sys.argv[2])]))
 // with the words that bash gives printf.
 func TestGuardSplitsAsBash(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	f := newGuardFixture(t)
 	g := newGuardHook(t, f, memberDev)
 	compared := testutil.CountCases(t, 25)
