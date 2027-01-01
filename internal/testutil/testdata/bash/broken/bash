@@ -1,0 +1,4 @@
+#!/bin/sh
+# A bash that fails and says why.
+echo the cause >&2
+exit 1

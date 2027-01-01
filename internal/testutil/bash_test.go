@@ -30,8 +30,10 @@ func TestNeedBash(t *testing.T) {
 		"4.3":     {folder: testutil.Testdata(t, "bash", "4.3")},
 		"5.0":     {folder: testutil.Testdata(t, "bash", "5.0")},
 		"no bash": {t.TempDir(), "executable file not found"},
+		// The failure holds what bash wrote to its standard error.
+		"fails": {testutil.Testdata(t, "bash", "broken"), "the cause"},
 	}
-	compared := testutil.CountCases(t, 5)
+	compared := testutil.CountCases(t, 6)
 
 	for bash, tt := range tests {
 		t.Run(bash, func(t *testing.T) {

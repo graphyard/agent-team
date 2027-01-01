@@ -53,7 +53,7 @@ func bashWordsOf(t *testing.T, words []string) [][]string {
 	//nolint:gosec // G204: the words of the test, as arguments of a function that prints them
 	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", file)
 	bash.Dir, bash.Env = t.TempDir(), []string{"LC_ALL=C"}
-	out, err := bash.Output()
+	out, err := startedOutput(t, bash)
 	if err != nil {
 		t.Fatal(err)
 	}

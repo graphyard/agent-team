@@ -209,10 +209,10 @@ func recordedCalls(t *testing.T, call, folder, home string) []string {
 		t.Fatal(err)
 	}
 	path := programPath(t, map[string]string{"cat": recorder, "grep": recorder, "tee": recorder, "flock": flock})
-	runBash(t, folder, []string{"PATH=" + path, "HOME=" + home, "REC=" + record}, call)
+	out := runBash(t, folder, []string{"PATH=" + path, "HOME=" + home, "REC=" + record}, call)
 	data, err := os.ReadFile(record) //nolint:gosec // G304: a file of the test
 	if err != nil {
-		t.Fatalf("%s: no program ran: %v", call, err)
+		t.Fatalf("%s: no program ran: %v\n%s", call, err, out)
 	}
 	programs := ranPrograms(data)
 	texts := make([]string, 0, len(programs))

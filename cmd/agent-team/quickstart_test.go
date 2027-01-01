@@ -65,9 +65,12 @@ func commandLines(t *testing.T, block string) [][]string {
 	for i, c := range calls {
 		script[i] = c[1] + c[2]
 	}
-	out, err := bash(t, start+strings.Join(script, "\n")).Output()
+	cmd := bash(t, start+strings.Join(script, "\n"))
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("bash cannot read the calls of %q: %v", block, err)
+		t.Fatalf("bash cannot read the calls of %q: %v\n%s", block, err, &stderr)
 	}
 	var lines [][]string
 	for line := range strings.Lines(string(out)) {

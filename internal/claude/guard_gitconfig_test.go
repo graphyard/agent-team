@@ -209,9 +209,10 @@ func (gitTemplate) run(t *testing.T, dir, form string) {
 	runBash(t, filepath.Join(dir, "tree"), gitFormEnv(t, dir), expandGitForm(form, dir))
 }
 
-// runBash runs command in bash, in the folder dir with the environment env. The
-// command can fail. It fails t when a program of the command did not start.
-func runBash(t *testing.T, dir string, env []string, command string) {
+// runBash runs command in bash, in the folder dir with the environment env, and
+// returns its output. The command can fail. It fails t when a program of the command did
+// not start.
+func runBash(t *testing.T, dir string, env []string, command string) []byte {
 	t.Helper()
 	//nolint:gosec // G204: the forms of the test
 	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", command)
@@ -221,6 +222,7 @@ func runBash(t *testing.T, dir string, env []string, command string) {
 	if err != nil && !isExit(err) {
 		t.Fatalf("bash: %v\n%s", err, out)
 	}
+	return out
 }
 
 // effects returns, for each form, whether it changes a config or a hook of the

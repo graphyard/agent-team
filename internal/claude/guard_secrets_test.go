@@ -579,7 +579,7 @@ func runShells(t *testing.T, driver, dir, cwd string, extraEnv ...string) {
 		err := shell.Wait()
 		needStarts(t, errs[i].Bytes())
 		if err != nil && !isExit(err) {
-			t.Fatalf("bash: %v", err)
+			t.Fatalf("bash: %v\n%s", err, &errs[i])
 		}
 	}
 }

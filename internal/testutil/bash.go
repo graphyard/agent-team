@@ -6,6 +6,7 @@ package testutil
 import (
 	"fmt"
 	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -22,10 +23,14 @@ func NeedBash(tb testing.TB, major, minor int) {
 	}
 
 	//nolint:gosec // G204: the bash on the PATH, which the tests run.
-	out, err := exec.CommandContext(tb.Context(), path, "-c",
-		`printf '%s %s' "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}"`).Output()
+	cmd := exec.CommandContext(tb.Context(), path, "-c",
+		`printf '%s %s' "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}"`)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+
+	out, err := cmd.Output()
 	if err != nil {
-		tb.Fatalf("the version of %s: %v", path, err)
+		tb.Fatalf("the version of %s: %v\n%s", path, err, &stderr)
 	}
 
 	var got, gotMinor int

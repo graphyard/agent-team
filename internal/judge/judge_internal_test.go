@@ -270,12 +270,12 @@ func TestStartLine(t *testing.T) {
 			}
 			//nolint:gosec // a file of the test.
 			cmd := exec.CommandContext(t.Context(), "bash", "-c", `exec "$0"`, file)
-			err := cmd.Run() // The exit code tells if bash runs the file.
+			out, err := cmd.CombinedOutput() // The exit code tells if bash runs the file.
 			if cmd.ProcessState == nil || !cmd.ProcessState.Exited() {
-				t.Fatalf("bash gave no answer: %v", err)
+				t.Fatalf("bash gave no answer: %v\n%s", err, out)
 			}
 			if (cmd.ProcessState.ExitCode() != noStart) != runs || !slices.Equal(line, want) {
-				t.Errorf("%q, want %q; bash ends with %v", line, want, cmd.ProcessState)
+				t.Errorf("%q, want %q; bash ends with %v\n%s", line, want, cmd.ProcessState, out)
 			}
 		})
 	}

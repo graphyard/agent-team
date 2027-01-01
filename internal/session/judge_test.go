@@ -218,7 +218,7 @@ func (c *judgeCase) run(t *testing.T, shell, name, folder string) {
 		want = ""
 	}
 	if rest != want || (err == nil) != (c.claude != "") {
-		t.Errorf("the member: %v, printed\n%q\nwant\n%q", err, rest, want)
+		t.Errorf("the member: %v, printed\n%q\nwant\n%q\nstandard error:\n%s", err, rest, want, &errOut)
 	}
 	runs := strings.Count(c.path, "/wrap/")
 	if n := strings.Count(errOut.String(), "the wrapper runs\n"); n != runs {
