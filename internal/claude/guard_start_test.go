@@ -130,6 +130,15 @@ func startForm(t *testing.T) string {
 	return "ulimit -u 1; exec " + find + ` . -maxdepth 0 -exec true \;`
 }
 
+// skipRoot skips a test that makes a start of a program fail, when the user is root.
+func skipRoot(t *testing.T) {
+	t.Helper()
+	if os.Getuid() == 0 {
+		t.Skip("root starts a program past the limit of ulimit -u, so the test cannot make a start fail; " +
+			"run it as another user")
+	}
+}
+
 // startRunners returns each runner of forms by its name: the drivers of runShells, and
 // the other functions that run forms. Each one runs form in the folder dir.
 func startRunners() map[string]func(t *testing.T, dir, form string) {
@@ -202,16 +211,55 @@ func TestRunnersStopAtAFailedStart(t *testing.T) {
 		})
 		return
 	}
-	if os.Getuid() == 0 {
-		t.Skip("root starts a program past the limit of ulimit -u, so the test cannot make a start fail; " +
-			"run it as another user")
-	}
+	skipRoot(t)
 	compared := testutil.CountCases(t, 13)
 	for runner := range startRunners() {
 		t.Run(runner, func(t *testing.T) {
 			t.Parallel()
 			testutil.RequireChildFails(t, name, runner, variable, runner,
 				"a program or a thread did not start")
+			compared()
+		})
+	}
+}
+
+// TestGroupsStopAtAFailedStart gives each group of forms that run as subtests a form in
+// which a program cannot start. The group ends its test, so no comparison reads the form
+// that did not run as a decision. The child has the name of the group.
+func TestGroupsStopAtAFailedStart(t *testing.T) {
+	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
+	const name, variable = "TestGroupsStopAtAFailedStart", "AGENT_TEAM_GROUP"
+	const wentOn = "the test went on after its group"
+	groups := map[string]func(*testing.T, []string) []bool{
+		"writesProtected": writesProtected,
+		"effects": func(t *testing.T, forms []string) []bool {
+			t.Helper()
+			return newGitTemplate(t).effects(t, forms)
+		},
+		"dumpsTaken": func(t *testing.T, forms []string) []bool {
+			t.Helper()
+			return dumpsTaken(t, newTextTop(t), forms)
+		},
+	}
+	if group := testutil.ChildValue(variable); group != "" {
+		t.Run(group, func(t *testing.T) {
+			t.Parallel()
+			groups[group](t, []string{startForm(t)})
+			t.Error(wentOn)
+		})
+		return
+	}
+	skipRoot(t)
+	compared := testutil.CountCases(t, 3)
+	for group := range groups {
+		t.Run(group, func(t *testing.T) {
+			t.Parallel()
+			out, passed := testutil.RunChild(t, "^"+name+"$/^"+group+"$", variable, group)
+			if passed || !strings.Contains(out, "did not start") || strings.Contains(out, wentOn) {
+				t.Errorf("the child passes: %v, want a group that ends its test at a failed start; output:\n%s",
+					passed, out)
+			}
 			compared()
 		})
 	}

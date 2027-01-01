@@ -928,6 +928,31 @@ env >{top}/dump; : | {git}
 { env >&2; } 2>{top}/dump; : | {git}
 `
 
+// dumpsTaken runs each form in a copy of g of its own, and returns whether the file dump
+// of the copy then holds the environment. It returns when each form ran.
+func dumpsTaken(t *testing.T, g gitTop, forms []string) []bool {
+	t.Helper()
+	found := make([]bool, len(forms))
+	done := t.Run("git", func(t *testing.T) {
+		for i, form := range forms {
+			t.Run(strconv.Itoa(i), func(t *testing.T) {
+				t.Parallel()
+				made := g.clone(t, filepath.Join(t.TempDir(), "top"))
+				runBash(t, made.own(), append(gitTopEnv(made.top), "PROBE_ONE="+madeUp+"ONE"), made.expand(form))
+				data, err := os.ReadFile(filepath.Join(made.top, "dump"))
+				if err != nil && !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
+				found[i] = strings.Contains(string(data), madeUp+"ONE")
+			})
+		}
+	})
+	if !done {
+		t.FailNow() // A form that did not run would read as a wrong decision.
+	}
+	return found
+}
+
 // TestGuardGitDumpAgreesWithGit runs each dump in each place, and checks whether
 // the output of git takes it into a file. The guard refuses each form that does.
 //
@@ -947,24 +972,7 @@ func TestGuardGitDumpAgreesWithGit(t *testing.T) {
 		}
 	}
 	decisions := commandDecisions(t, guard, g.own(), g.expand, forms)
-	effects := make([]bool, len(forms))
-	done := t.Run("git", func(t *testing.T) {
-		for i, form := range forms {
-			t.Run(strconv.Itoa(i), func(t *testing.T) {
-				t.Parallel()
-				made := g.clone(t, filepath.Join(t.TempDir(), "top"))
-				runBash(t, made.own(), append(gitTopEnv(made.top), "PROBE_ONE="+madeUp+"ONE"), made.expand(form))
-				data, err := os.ReadFile(filepath.Join(made.top, "dump"))
-				if err != nil && !os.IsNotExist(err) {
-					t.Fatal(err)
-				}
-				effects[i] = strings.Contains(string(data), madeUp+"ONE")
-			})
-		}
-	})
-	if !done {
-		t.FailNow() // A form that did not run would read as a wrong decision.
-	}
+	effects := dumpsTaken(t, g, forms)
 	want := agreement{forms: 572, effects: 305}
 	for _, line := range compareEffects(want, ruleEnvironment, forms, effects, decisions, nil) {
 		t.Error(line)
