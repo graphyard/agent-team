@@ -458,6 +458,7 @@ func valueCalls(m *valueMaker, count int, start string) []string {
 // bash whose ~ follows HOME, there is no such reading, and nothing is excused.
 func TestGuardExcusesOnlyATildeThatKeepsTheHome(t *testing.T) {
 	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
 	g := layoutGuard(t, t.TempDir(), memberDev)
 	const oldU, kept = processHome + "/u", "/w/z" // The word of a ~ with the old home, and a word with no ~.
 	calls := []string{
