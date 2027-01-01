@@ -30,9 +30,7 @@ func (tm *team) settingsPath() string { return filepath.Join(tm.configDir(), "se
 func (c *changedConfig) run(t *testing.T) {
 	t.Helper()
 	tm := newTeam(t, "", memberSpec{name: dev})
-	root, err := filepath.EvalSymlinks(tm.root)
-	tm.check(err)
-	inRoot := strings.NewReplacer("{root}", root).Replace
+	inRoot := strings.NewReplacer("{root}", tm.root).Replace
 	texts := map[string]string{tm.configFile(): inRoot(c.config), tm.settingsPath(): inRoot(c.settings)}
 	for file, text := range texts {
 		if text != "" {
@@ -43,7 +41,7 @@ func (c *changedConfig) run(t *testing.T) {
 	if c.older != nil {
 		c.older(tm, older)
 	}
-	err = tm.start(StartOptions{})
+	err := tm.start(StartOptions{})
 	for file, text := range texts {
 		if text != "" {
 			tm.keepsFile(file, text)

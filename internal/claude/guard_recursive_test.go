@@ -254,13 +254,15 @@ func makeLinks(t *testing.T, dir string, links map[string]string) {
 	}
 }
 
-// makeSharedLayout makes the layout of makeRecursiveLayout in the folder tmpdir of dir,
-// and returns the folder of the layout. tmpdir stands for /tmp: it is a temporary place,
-// and it holds the work of others. The real /tmp can have so many entries that a look at
-// each one reaches the time limit of the guard.
-func makeSharedLayout(t *testing.T, dir string) string {
+// makeSharedLayout makes the layout of makeRecursiveLayout in the folder tmpdir of a new
+// folder in /tmp, and returns the folder of the layout. tmpdir stands for /tmp: it is a
+// temporary place, and it holds the work of others. The real /tmp can have so many entries
+// that a look at each one reaches the time limit of the guard. The layout is in /tmp and
+// not in TMPDIR, because it has its own home folder, and the guard takes no TMPDIR that
+// holds the home folder.
+func makeSharedLayout(t *testing.T) string {
 	t.Helper()
-	top := filepath.Join(dir, "tmpdir", "top")
+	top := filepath.Join(fixedFolder(t), "tmpdir", "top")
 	makeRecursiveLayout(t, top)
 	return top
 }
@@ -392,7 +394,7 @@ func takesFileOutside(top, cwd, arg string) bool {
 //nolint:nonamedreturns // Both results have the same type.
 func recursiveDecisions(t *testing.T, forms []recursiveForm) (commands, decisions []string) {
 	t.Helper()
-	top := makeSharedLayout(t, t.TempDir())
+	top := makeSharedLayout(t)
 	commands = make([]string, len(forms))
 	for i, form := range forms {
 		commands[i] = form.fill("rm", top)
@@ -410,7 +412,7 @@ func recursiveEffects(
 ) [][]bool {
 	t.Helper()
 	dir := t.TempDir()
-	top := makeSharedLayout(t, dir)
+	top := makeSharedLayout(t)
 	recorder, err := filepath.Abs("testdata/recursive-rm.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -691,7 +693,7 @@ func gitFolderCases() []ownPlaceCase {
 // recursiveWordCases and of gitFolderCases. No command runs.
 func TestGuardRecursiveRemoval(t *testing.T) {
 	t.Parallel()
-	top := makeSharedLayout(t, t.TempDir())
+	top := makeSharedLayout(t)
 	mkdirs(t, top+"/work/2026-12-06-empty/worktrees", top+"/work/archive", top+"/tmp/bare/refs/heads",
 		top+"/tmp/broken/.git/objects", top+"/tmp/broken/objects", top+"/tmp/clone/.git/objects")
 	writeFile(t, top+"/tmp/bare/HEAD", "x\n")

@@ -342,6 +342,11 @@ a commit that passed them, and does not run them again for that commit.
   second one also after a failed first one. A test of `internal/tools` fails when
   the job and the `Makefile` name the timing test differently, or when the name
   matches no test.
+- `make test` runs the tests that compare the paths of their folders also with a
+  `TMPDIR` that is a link to a folder outside `/tmp`, in one more run without the
+  race detector (`LINK_TESTS` in the `Makefile`). `TMPDIR` can be such a link, as
+  on macOS, and the code resolves links. A test of `internal/tools` pins the link
+  and the names of the tests.
 - The tests need `python3` 3.10 or later on `PATH`. A test of `internal/session`
   runs the hooks and the `te` command of the TokenEconomizer plugin copy in
   the core library, and fails when `python3` is missing. The tests only run

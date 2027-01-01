@@ -198,7 +198,7 @@ func takesForeign(top, cwd, arg string) bool {
 // TestTakesForeign gives takesForeign paths that it must not excuse, and own ones.
 func TestTakesForeign(t *testing.T) {
 	t.Parallel()
-	top := makeSharedLayout(t, t.TempDir())
+	top := makeSharedLayout(t)
 	compared := testutil.CountCases(t, 17)
 	for arg, want := range map[string]bool{
 		"/": true, "/none": true, "{top}": true, "{top}/proj/d/x": true, "{top}/tmp/clone": true,
@@ -278,7 +278,7 @@ func randomRemovals(t *testing.T) []string {
 // as simpleWords reads it.
 func TestGuardRandomWordsOfRemoval(t *testing.T) {
 	t.Parallel()
-	top := makeSharedLayout(t, t.TempDir())
+	top := makeSharedLayout(t)
 	cwd := filepath.Join(top, "work", treeOwn)
 	makeLinks(t, top+"/tmp/links/a", map[string]string{"l": top + "/proj/d"})
 	mkdirs(t, top+"/tmp/clone/.git/objects")

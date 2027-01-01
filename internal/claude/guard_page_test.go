@@ -51,7 +51,7 @@ func TestGuardDestructiveOutsideOwnPlaces(t *testing.T) {
 		ruleRemoval: testutil.PagePart(t, designPage, "built when it runs |\n", "must also be in an"),
 		pass:        testutil.PagePart(t, designPage, "and the guard does not check.**", "\n\n"),
 	}
-	top := makeSharedLayout(t, t.TempDir())
+	top := makeSharedLayout(t)
 	expand := strings.NewReplacer("{other}", top+"/work/"+treeOther, "{tmp}", top+"/tmp").Replace
 	rows, found := destructiveRows(), map[string]bool{}
 	calls := make([]string, 0, len(rows))

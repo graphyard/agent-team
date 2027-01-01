@@ -297,7 +297,8 @@ func variableLayout(t *testing.T, top string) *strings.Replacer {
 // TestGuardVariablePairs, and that each condition of the guard on a name decides its calls.
 func TestGuardVariableNames(t *testing.T) {
 	t.Parallel()
-	top := filepath.Join(t.TempDir(), "top")
+	// The layout has its own home folder, so it is in /tmp and not in TMPDIR, as in makeSharedLayout.
+	top := filepath.Join(fixedFolder(t), "top")
 	marks := variableLayout(t, top)
 	var calls wantedCalls
 	listed := listedCalls(t)

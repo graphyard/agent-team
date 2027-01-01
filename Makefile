@@ -97,11 +97,19 @@ TIMING_TEST := ^TestBuildUnder200ms$$
 # is in docs/80-development/10-static-analysis.md, section 5.
 TEST_LIMIT := 30m
 
+# The tests that compare paths run once more with a temporary folder behind a
+# link and not below /tmp, as on macOS. LINKED_TMPDIR makes that folder below
+# /var/tmp, removes it after the run, and empties GOTMPDIR, which t.TempDir
+# takes before TMPDIR.
+LINK_TESTS := ^(TestGuardGitConfigListNamesNoProgram|TestGuardRandomWordsOfRemoval|TestGuardRecursiveSimpleForm|TestGuardVariableNames|TestLockEndsWithACopy|TestOldSessionConfig|TestSessionConfig|TestStartChecksLogin|TestTakesForeign)$$
+LINKED_TMPDIR := dir=$$(mktemp -d /var/tmp/agent-team.XXXXXX) && trap 'rm -r -- "$${dir:?}"' EXIT && mkdir "$$dir/real" && ln -s real "$$dir/link" && GOTMPDIR= TMPDIR="$$dir/link"
+
 test: $(LINT)
 	go test -race -shuffle=on -count=1 -timeout $(TEST_LIMIT) -coverprofile=coverage.out -skip '$(TIMING_TEST)' ./...
 	go test -count=1 -timeout $(TEST_LIMIT) -coverpkg=./... -coverprofile=coverage-funcs.out -skip '$(TIMING_TEST)' ./...
 	go tool cover -func=coverage-funcs.out -o coverage-funcs.txt
 	go test -count=1 -timeout $(TEST_LIMIT) -run '$(TIMING_TEST)' ./internal/session/
+	$(LINKED_TMPDIR) go test -count=1 -timeout $(TEST_LIMIT) -run '$(LINK_TESTS)' ./internal/claude/ ./internal/teamcore/
 	go -C internal/tools test -race -shuffle=on -count=1 -timeout $(TEST_LIMIT) ./...
 	go -C internal/tools run ./cmd/covercheck -profile ../../coverage.out \
 		-baseline ../../.coverage-baseline.json -module github.com/graphyard/agent-team \

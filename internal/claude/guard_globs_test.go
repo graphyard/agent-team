@@ -49,7 +49,7 @@ func globRows() []string {
 // globLayout makes the files that the globs of globPaths name, and returns their top.
 func globLayout(t *testing.T) string {
 	t.Helper()
-	top := makeSharedLayout(t, t.TempDir())
+	top := makeSharedLayout(t)
 	mkdirs(t, top+"/tmp/g/a/b", top+"/tmp/g/.h/sub")
 	writeFile(t, top+"/tmp/g/B.txt", "")
 	err := os.Symlink(top+"/tmp/d", top+"/tmp/g/a/b/link")

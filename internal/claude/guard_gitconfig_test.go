@@ -97,7 +97,8 @@ func gitFormEnv(t *testing.T, dir string) []string {
 
 func newGitTemplate(t *testing.T) gitTemplate {
 	t.Helper()
-	dir, trace := t.TempDir(), t.TempDir()
+	// git writes the resolved path of the template into its files, and copy replaces dir.
+	dir, trace := testutil.TempDir(t), t.TempDir()
 	mkdirs(t, filepath.Join(dir, "home"), filepath.Join(dir, "template", "hooks"),
 		filepath.Join(dir, "repo", "docs"), filepath.Join(dir, "sub"), filepath.Join(dir, "fresh"),
 		filepath.Join(dir, "over", "git"), filepath.Join(dir, "other", "docs"))

@@ -154,9 +154,10 @@ func writeShownFiles(t *testing.T, f *guardFixture) {
 	}
 }
 
-// fixedFolder returns a folder, which the caller makes, whose path has the same number of characters and of folders for
-// each TMPDIR. A test that counts the work of the guard needs it: a longer path is more work. The second name makes up
-// for the length of the random one.
+// fixedFolder returns a folder for /tmp, which the caller makes, whose path has no link and has the same number of
+// characters and of folders for each TMPDIR. A test that counts the work of the guard needs both: a longer path, and
+// one with more folders, is more work. A run of the letter f makes up for the length of the random name. It is a second
+// name, but when /tmp is a link to a folder one level deeper, as on macOS, it ends the first one.
 func fixedFolder(t *testing.T) string {
 	t.Helper()
 	//nolint:usetesting // t.TempDir is below TMPDIR, and the length of its name changes.
@@ -164,13 +165,23 @@ func fixedFolder(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("the test needs a folder in /tmp, so that each path has a fixed length: %v", err)
 	}
+	dir, err := filepath.EvalSymlinks(made)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var folder string
+	if filepath.Dir(filepath.Dir(dir)) == "/" {
+		folder = filepath.Join(dir, strings.Repeat("f", 40-len(dir)))
+	} else {
+		folder = dir + strings.Repeat("f", 41-len(dir))
+	}
 	t.Cleanup(func() {
-		failed := os.RemoveAll(made)
+		failed := errors.Join(os.RemoveAll(folder), os.RemoveAll(made))
 		if failed != nil {
 			t.Error(failed)
 		}
 	})
-	return filepath.Join(made, strings.Repeat("f", 40-len(made)))
+	return folder
 }
 
 func mkdirs(t *testing.T, dirs ...string) {

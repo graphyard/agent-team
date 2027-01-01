@@ -117,7 +117,7 @@ func simpleWords(text string) bool {
 // simpleWords decides the same.
 func TestGuardRecursiveSimpleForm(t *testing.T) {
 	t.Parallel()
-	top := makeSharedLayout(t, t.TempDir())
+	top := makeSharedLayout(t)
 	mkdirs(t, top+"/tmp/s/x/a")
 	cwd := filepath.Join(top, "work", treeOwn)
 	paths := slices.Concat(simplePaths(), otherPaths())
@@ -151,7 +151,7 @@ func TestGuardRecursiveSimpleForm(t *testing.T) {
 // /* names. So the guard needs no rule for the locale.
 func TestGuardRecursiveLocale(t *testing.T) {
 	t.Parallel()
-	top := makeSharedLayout(t, t.TempDir())
+	top := makeSharedLayout(t)
 	mkdirs(t, top+"/tmp/r/é/.git", top+"/tmp/r/ab", top+"/tmp/s/out/é", top+"/tmp/s/out/ab")
 	cwd := filepath.Join(top, "work", treeOwn)
 	repository, out := top+"/tmp/r/é", []string{"-rf", top + "/tmp/s/out/ab", top + "/tmp/s/out/é"}

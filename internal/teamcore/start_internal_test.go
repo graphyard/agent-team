@@ -82,7 +82,7 @@ type team struct {
 // newTeam makes a session with the members of specs and the hub, "" for none.
 func newTeam(t *testing.T, hub string, specs ...memberSpec) *team {
 	t.Helper()
-	base := t.TempDir()
+	base := testutil.TempDir(t)
 	tm := &team{t: t, root: filepath.Join(base, "project"), user: filepath.Join(base, "user-claude")}
 	tm.dir = filepath.Join(tm.root, ".agent-team", "sessions", sessionID)
 	bin, proc := filepath.Join(base, "bin"), filepath.Join(base, "proc")
@@ -795,7 +795,7 @@ func TestStartChecksLogin(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			second := filepath.Join(t.TempDir(), "second")
+			second := filepath.Join(testutil.TempDir(t), "second")
 			tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead, dir: second}, memberSpec{name: "x"})
 			tm.check(os.MkdirAll(second, 0o750))
 			folders := []string{tm.root, second}
@@ -851,7 +851,7 @@ func TestStartRefusesLoginSettings(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			second := filepath.Join(t.TempDir(), "second")
+			second := filepath.Join(testutil.TempDir(t), "second")
 			tm := newTeam(t, "", memberSpec{name: dev}, memberSpec{name: lead, dir: second})
 			tm.check(os.MkdirAll(second, 0o750))
 			file := filepath.Join(tm.root, c.file)
