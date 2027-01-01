@@ -369,7 +369,8 @@ a commit that passed them, and does not run them again for that commit.
       `TestGuardSecretFormsAgreeWithBash` and
       `TestGuardSecretReadAgreesWithBash`.
   - Some forms of the other comparisons use a program or an option that macOS
-    lacks, such as `timeout` or `cp -t`. `programNeeds` in
+    lacks, such as `timeout` or `cp -t`, or can refuse, as `nohup` does when it
+    cannot leave the console. `programNeeds` in
     `internal/claude/guard_programs_test.go` lists them. A comparison probes
     each one, leaves out the forms of a program or an option that the system
     refuses, and logs their number. The guard still decides these forms. On
