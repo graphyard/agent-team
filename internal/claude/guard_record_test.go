@@ -341,7 +341,8 @@ func TestGuardNoRecord(t *testing.T) {
 }
 
 // reasonCases are calls with a text of the reason of their refusal: the member,
-// the call, and the text.
+// the call, and the text. {tmplink} is a link to /tmp in the project, and each
+// {why ...} is the text of temporaryReason for its folder.
 const reasonCases = `
 developer | rm -r x | 'x' is no absolute path. Write each path in full
 developer | rm -r "~x~" | '~x~' has a variable or a substitution that is not one variable
@@ -369,7 +370,8 @@ developer | D=$(mktemp -d); rm -r "$D" | For a folder of ~mktemp -d~, write ~"${
 developer | D=$(mktemp -d); n=$((n+1)); rm -r -- "${D:?}" | Another command of the call can also change the variable
 developer | D=$(mktemp -d); [ $? -eq 0 ]; rm -r -- "${D:?}" | Quote the variable there, or put the ~rm~ in a call of
 developer | rm -r {above}/* | '{above}/*' can name the files of other sessions. Write the names out
-developer | rm -r /tmp | '/tmp' holds more than your own files
+developer | rm -r /tmp | '/tmp' {why /tmp}
+developer | rm -r {tmplink} | '{tmplink}' {why tmplink}
 developer | rm -r {repo}/.git | is the top of a repository or a .git, or is in a .git or a bare repository
 developer | xargs rm -r <l | the paths come when it runs. Write each path in full
 developer | chmod -R u+w $D | literal absolute paths
@@ -411,14 +413,30 @@ developer | agent-team stop x | no member runs herdr or controls the team. Use S
 developer | hc ls | no member runs herdr or controls the team. Use SendMessage
 `
 
+// temporaryReason returns the end of the reason of the rule of temporaryRule for
+// folder.
+func temporaryReason(t *testing.T, folder string) string {
+	t.Helper()
+	if temporaryRule(t, folder) == ruleRemoval {
+		return "is not a place where this member removes files"
+	}
+	return "holds more than your own files"
+}
+
 // TestGuardReasons checks that the reason of a refusal says what to do
 // instead, or what the guard could not read, and that it names no command that
 // operating rule 1 forbids.
 func TestGuardReasons(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
-	fill := strings.NewReplacer("{repo}", f.root, "{above}", filepath.Dir(f.work), "~", "`").Replace
-	compared := testutil.CountCases(t, 66)
+	link := filepath.Join(f.root, "tmplink")
+	err := os.Symlink("/tmp", link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fill := strings.NewReplacer("{repo}", f.root, "{above}", filepath.Dir(f.work), "~", "`", "{tmplink}", link,
+		"{why /tmp}", temporaryReason(t, "/tmp"), "{why tmplink}", temporaryReason(t, link)).Replace
+	compared := testutil.CountCases(t, 67)
 	for _, row := range tableRows(t, reasonCases, 3) {
 		command, want := fill(row[1]), fill(row[2])
 		input := hookInput(t, guardBash, f.worktree, commandInput(command))

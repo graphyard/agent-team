@@ -529,12 +529,31 @@ func takesOutside(top, cwd, arg string) bool {
 	if strings.HasPrefix(path, top+"/work/") || strings.HasPrefix(path, top+"/proj/") {
 		return !inOwnPlace(top, path)
 	}
-	return !strings.HasPrefix(path, "/tmp/")
+	// path is resolved when its folder is there, and /tmp can be a link: both names
+	// stand for the temporary folder.
+	tmp, err := filepath.EvalSymlinks("/tmp")
+	return err != nil || !strings.HasPrefix(path, "/tmp/") && !strings.HasPrefix(path, tmp+"/")
+}
+
+// temporaryRule returns the rule that refuses rm -r of folder, which is /tmp or a
+// link to it. With no slash at its end, rm takes only a link, so the guard judges
+// the link and not /tmp. macOS has a /tmp that is a link.
+func temporaryRule(t *testing.T, folder string) string {
+	t.Helper()
+	info, err := os.Lstat(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return ruleRemoval
+	}
+	return ruleDestructive
 }
 
 // recursiveCases are the forms that the decision of the owner names, each one
 // next to a control, and the limits of the member classes.
-func recursiveCases() []ownPlaceCase {
+func recursiveCases(t *testing.T) []ownPlaceCase {
+	t.Helper()
 	return []ownPlaceCase{
 		{memberDev, `rm -r $D/`, ruleDestructive},
 		{memberDev, `D=; rm -r $D/`, ruleDestructive},
@@ -579,7 +598,8 @@ func recursiveCases() []ownPlaceCase {
 		{memberDev, `rm -rf ~/x`, ruleDestructive},
 		{memberDev, `ls | xargs rm -rf`, ruleDestructive},
 		{memberDev, `rm -rf /`, ruleDestructive},
-		{memberDev, `rm -rf /tmp`, ruleDestructive},
+		{memberDev, `rm -rf /tmp`, temporaryRule(t, "/tmp")},
+		{memberDev, `rm -rf /tmp/`, ruleDestructive},
 		{memberDev, `D="/tmp x"; rm -r "$D"`, ruleRemoval},
 		{memberDev, `rm -f "/$U/tmp"`, ruleRemoval},
 		{memberDev, `rm -rf {home}`, ruleDestructive},
@@ -700,12 +720,16 @@ func TestGuardRecursiveRemoval(t *testing.T) {
 	makeLinks(t, top+"/tmp/links", map[string]string{
 		"objects": top + "/tmp/clone/.git/objects", "copy": top + "/tmp/clone", "mine": top + "/tmp/d",
 	})
-	makeLinks(t, top+"/proj/links", map[string]string{"mine": top + "/tmp/d"})
+	// The link tmp is as a linked /tmp, also on a system whose /tmp is a folder.
+	makeLinks(t, top+"/proj/links", map[string]string{"mine": top + "/tmp/d", "tmp": "/tmp"})
 	expand := strings.NewReplacer("{home}", "/nowhere/home", "{work}", top+"/work", "{tmp}", top+"/tmp",
 		"{tmpdir}", filepath.Dir(top), "{proj}", top+"/proj", "{own}", top+"/work/"+treeOwn,
 		"{task}", top+"/work/"+taskOwn).Replace
-	cases := slices.Concat(recursiveCases(), recursiveWordCases(), gitFolderCases())
-	compared := testutil.CountCases(t, 125)
+	cases := slices.Concat(recursiveCases(t), recursiveWordCases(), gitFolderCases(), []ownPlaceCase{
+		{memberDev, `rm -rf {proj}/links/tmp`, temporaryRule(t, top+"/proj/links/tmp")},
+		{memberDev, `rm -rf {proj}/links/tmp/`, ruleDestructive},
+	})
+	compared := testutil.CountCases(t, 128)
 	for member, cwd := range map[string]string{
 		memberDev: "/work/" + treeOwn, memberLead: "/proj", memberSolo: "/proj",
 	} {
