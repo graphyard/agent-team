@@ -29,8 +29,11 @@ func failedStart(out []byte) string {
 	}
 	// A search by line: a regular expression is slow on the output of a run with -race.
 	for line := range strings.Lines(string(out)) {
+		if strings.Contains(line, "fork: retry:") {
+			continue
+		}
 		for _, text := range texts {
-			if strings.Contains(line, text) && !strings.Contains(line, "fork: retry:") {
+			if strings.Contains(line, text) {
 				return strings.TrimSuffix(line, "\n")
 			}
 		}
@@ -49,14 +52,17 @@ func needStarts(t *testing.T, out []byte) {
 }
 
 // startedOutput returns what cmd writes to its standard output, and fails t when a
-// program of cmd did not start.
+// program of cmd did not start. Its error holds what cmd writes to its standard error.
 func startedOutput(t *testing.T, cmd *exec.Cmd) ([]byte, error) {
 	t.Helper()
 	var errs bytes.Buffer
 	cmd.Stderr = &errs
 	out, err := cmd.Output()
 	needStarts(t, errs.Bytes())
-	return out, err //nolint:wrapcheck // The caller reads the exit of cmd.
+	if err != nil {
+		err = fmt.Errorf("%w\n%s", err, errs.String())
+	}
+	return out, err
 }
 
 // TestFailedStart gives failedStart the lines that bash, dash, git, find and Python print
@@ -89,14 +95,27 @@ func TestFailedStart(t *testing.T) {
 	}
 }
 
-// TestHookRunNamesItsErrors runs a hook that fails. The error holds what the hook wrote to
-// its standard error, which names the cause.
-func TestHookRunNamesItsErrors(t *testing.T) {
+// TestRunErrorsNameTheCause takes the error of a run that fails from each runner that
+// returns one, and of a hook that takes more than its time. Each error holds what the
+// run wrote to its standard error, which names the cause.
+func TestRunErrorsNameTheCause(t *testing.T) {
 	t.Parallel()
-	cmd := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", "echo the cause >&2; exit 2")
-	_, err := hookOutputWithin(cmd, productLimit)
-	if err == nil || !strings.Contains(err.Error(), "the cause") {
-		t.Errorf("the error of the run is %v, want one with the standard error of the hook", err)
+	const fails = "echo the cause >&2; exit 2"
+	hook := func(command string, limit float64) error {
+		_, err := hookOutputWithin(shellCommand(t, command, systemPath), limit)
+		return err
+	}
+	_, started := startedOutput(t, shellCommand(t, fails, systemPath))
+	compared := testutil.CountCases(t, 3)
+	for name, err := range map[string]error{
+		"a hook that fails":    hook(fails, productLimit),
+		"a hook past its time": hook("echo the cause >&2", 0),
+		"a run of forms":       started,
+	} {
+		compared()
+		if err == nil || !strings.Contains(err.Error(), "the cause") {
+			t.Errorf("%s: the error is %v, want one with the standard error of the run", name, err)
+		}
 	}
 }
 
@@ -191,7 +210,8 @@ func TestRunnersStopAtAFailedStart(t *testing.T) {
 	for runner := range startRunners() {
 		t.Run(runner, func(t *testing.T) {
 			t.Parallel()
-			testutil.RequireChildFails(t, name, runner, variable, runner, "did not start")
+			testutil.RequireChildFails(t, name, runner, variable, runner,
+				"a program or a thread did not start")
 			compared()
 		})
 	}

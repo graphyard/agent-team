@@ -309,7 +309,11 @@ func hookOutputWithin(cmd *exec.Cmd, limit float64) ([]byte, error) {
 		return nil, fmt.Errorf("run the hook: %w\n%s", err, stderr.String())
 	}
 	used := cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()
-	return stdout, inTime(used.Seconds(), limit)
+	err = inTime(used.Seconds(), limit)
+	if err != nil {
+		return stdout, fmt.Errorf("%w\n%s", err, stderr.String())
+	}
+	return stdout, nil
 }
 
 // withTimeLimit returns a copy of script with a time limit of the given seconds. A
