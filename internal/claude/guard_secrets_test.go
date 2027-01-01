@@ -4,6 +4,7 @@
 package claude_test
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -547,7 +548,7 @@ func TestIsExitRefusesCrash(t *testing.T) {
 
 // formsDriver runs each file of the folder $1 that ends in $2 in a subshell of
 // one bash, and writes what it prints into a file next to it.
-const formsDriver = `for form in "$1"/*"$2"; do ( . "$form" ) >"$form.out" 2>/dev/null </dev/null; done`
+const formsDriver = `for form in "$1"/*"$2"; do ( . "$form" ) >"$form.out" </dev/null; done`
 
 // formShells is the number of shells that run the forms of a test together.
 const formShells = 8
@@ -557,23 +558,26 @@ func formFolder(i int) string { return fmt.Sprintf("%05d.form%d", i, i%formShell
 
 // runShells runs formShells shells together, in the folder cwd, and waits for
 // them. Each one runs the program driver with the folder dir and the end of the
-// names that belong to it.
+// names that belong to it. It fails t when a program of a shell did not start.
 func runShells(t *testing.T, driver, dir, cwd string, extraEnv ...string) {
 	t.Helper()
 	shells := make([]*exec.Cmd, formShells)
+	// A pipe, and not a file: a form that opens /dev/stderr would empty a file.
+	errs := make([]bytes.Buffer, formShells)
 	for i := range shells {
 		//nolint:gosec // G204: the forms of the test
 		shells[i] = exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", driver, "bash", dir,
 			fmt.Sprintf(".form%d", i))
-		shells[i].Dir = cwd
+		shells[i].Dir, shells[i].Stderr = cwd, &errs[i]
 		shells[i].Env = append([]string{"PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8"}, extraEnv...)
 		err := shells[i].Start()
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, shell := range shells {
+	for i, shell := range shells {
 		err := shell.Wait()
+		needStarts(t, errs[i].Bytes())
 		if err != nil && !isExit(err) {
 			t.Fatalf("bash: %v", err)
 		}

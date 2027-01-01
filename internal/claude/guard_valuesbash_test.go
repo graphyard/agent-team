@@ -170,11 +170,11 @@ func recWordsOfBash(t *testing.T, calls []string) [][][]string {
 	t.Helper()
 	var script strings.Builder
 	for _, call := range calls {
-		fmt.Fprintf(&script, "(set -u; eval %s) 2>/dev/null; printf '\\035'\n", singleQuoted(call))
+		fmt.Fprintf(&script, "(set -u; eval %s); printf '\\035'\n", singleQuoted(call))
 	}
 	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile")
 	bash.Env, bash.Stdin = []string{"PATH=/nowhere", "HOME=/home/x"}, strings.NewReader(recFunction+script.String())
-	out, err := bash.Output()
+	out, err := startedOutput(t, bash)
 	if err != nil {
 		t.Fatal(err)
 	}

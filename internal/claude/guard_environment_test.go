@@ -143,7 +143,7 @@ func dumpForms(ways, dumps []string) []string {
 }
 
 // dumpDriver runs each form of its shell in bash, each in a folder of its own.
-const dumpDriver = `for folder in "$1"/*"$2"; do ( cd "$folder/run" && . ../form ) >/dev/null 2>&1 </dev/null; done`
+const dumpDriver = `for folder in "$1"/*"$2"; do ( cd "$folder/run" && . ../form ) >/dev/null </dev/null; done`
 
 // dumpsIntoFile runs each form in bash, with two made-up variables in the
 // environment, and returns whether a file that it wrote has both.

@@ -310,6 +310,8 @@ func expectExit(t *testing.T, cmd *exec.Cmd, stdin string, status int) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	err = cmd.Start()
 	if err != nil {
 		t.Fatal(err)
@@ -324,9 +326,10 @@ func expectExit(t *testing.T, cmd *exec.Cmd, stdin string, status int) {
 		t.Logf("write the input: %v", err)
 	}
 	err = cmd.Wait()
+	needStarts(t, stderr.Bytes())
 	_, exited := errors.AsType[*exec.ExitError](err)
 	if err != nil && !exited || cmd.ProcessState.ExitCode() != status {
-		t.Errorf("command %q: err = %v, want exit status %d", cmd.Args, err, status)
+		t.Errorf("command %q: err = %v, want exit status %d\n%s", cmd.Args, err, status, stderr.String())
 	}
 }
 

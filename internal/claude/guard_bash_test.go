@@ -66,24 +66,31 @@ func TestGuardSplitsAsBash(t *testing.T) {
 		t.Run(command, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			//nolint:gosec // G204: rows of the test
-			bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", command)
-			bash.Env = []string{"PATH=" + systemPath, "LANG=C.UTF-8"}
-			want, err := bash.Output()
-			if err != nil {
-				t.Fatalf("bash: %v", err)
-			}
+			want := bashPrints(t, command)
 			//nolint:gosec // G204: python3 on the test hook
 			cmd := exec.CommandContext(t.Context(), python(t), "-I", "-c", wordsScript, g.script, command)
 			out, err := cmd.CombinedOutput()
 			if err != nil {
 				t.Fatalf("guard: %v\n%s", err, out)
 			}
-			if got := printed(t, out); got != string(want) {
+			if got := printed(t, out); got != want {
 				t.Errorf("the guard reads %q, bash prints %q", got, want)
 			}
 		})
 	}
+}
+
+// bashPrints returns what command prints in bash, with the PATH of the system.
+func bashPrints(t *testing.T, command string) string {
+	t.Helper()
+	//nolint:gosec // G204: rows of the test
+	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", command)
+	bash.Env = []string{"PATH=" + systemPath, "LANG=C.UTF-8"}
+	out, err := startedOutput(t, bash)
+	if err != nil {
+		t.Fatalf("bash: %v", err)
+	}
+	return string(out)
 }
 
 // printed returns what the printf commands of the words out print.

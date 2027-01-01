@@ -1,0 +1,198 @@
+// Copyright 2027 David Waltermire
+// SPDX-License-Identifier: Apache-2.0
+
+package claude_test
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/graphyard/agent-team/internal/testutil"
+)
+
+// failedStart returns the first line of out in which a program says that it cannot
+// start another one or a thread, or "". bash, git, find, xargs and sort then give the
+// text of the system, for no free process or no free memory. dash says "Cannot fork",
+// and Python, which runs the guard, says that it cannot start the thread of its
+// watchdog.
+// A line of bash with "retry" is no failed start: bash tries again, and prints a line
+// without it when it gives up.
+func failedStart(out []byte) string {
+	texts := []string{
+		"Resource temporarily unavailable", "Cannot allocate memory", "Cannot fork",
+		"unable to start watchdog thread",
+	}
+	// A search by line: a regular expression is slow on the output of a run with -race.
+	for line := range strings.Lines(string(out)) {
+		for _, text := range texts {
+			if strings.Contains(line, text) && !strings.Contains(line, "fork: retry:") {
+				return strings.TrimSuffix(line, "\n")
+			}
+		}
+	}
+	return ""
+}
+
+// needStarts fails t when out, which holds the errors of a run, says that a program or a
+// thread did not start. Such a run does less than it says, and a check reads that as its
+// effect.
+func needStarts(t *testing.T, out []byte) {
+	t.Helper()
+	if line := failedStart(out); line != "" {
+		t.Fatalf("a program or a thread did not start, so the run did not do all that it should: %s", line)
+	}
+}
+
+// startedOutput returns what cmd writes to its standard output, and fails t when a
+// program of cmd did not start.
+func startedOutput(t *testing.T, cmd *exec.Cmd) ([]byte, error) {
+	t.Helper()
+	var errs bytes.Buffer
+	cmd.Stderr = &errs
+	out, err := cmd.Output()
+	needStarts(t, errs.Bytes())
+	return out, err //nolint:wrapcheck // The caller reads the exit of cmd.
+}
+
+// TestFailedStart gives failedStart the lines that bash, dash, git, find and Python print
+// when a program or a thread cannot start, and lines of a run that goes on.
+func TestFailedStart(t *testing.T) {
+	t.Parallel()
+	compared := testutil.CountCases(t, 11)
+	for line, failed := range map[string]bool{
+		// bash tries again after this line, and the try can work.
+		"/usr/bin/bash: fork: retry: Resource temporarily unavailable":           false,
+		"/usr/bin/bash: fork: Resource temporarily unavailable":                  true,
+		"bash: fork: Cannot allocate memory":                                     true,
+		"/usr/bin/dash: 1: Cannot fork":                                          true,
+		"error: cannot fork() for rm -f x '.': Resource temporarily unavailable": true,
+		"find: cannot fork: Resource temporarily unavailable":                    true,
+		"fatal: grep: failed to create thread: Resource temporarily unavailable": true,
+		"RuntimeError: unable to start watchdog thread":                          true,
+		"rm: cannot remove 'x': No such file or directory":                       false,
+		"bash: x: command not found":                                             false,
+		"bash: line 1: /etc/hostname: Permission denied":                         false,
+	} {
+		want := ""
+		if failed {
+			want = line
+		}
+		compared()
+		if got := failedStart([]byte("before\n" + line + "\nafter\n")); got != want {
+			t.Errorf("failedStart(%q) = %q, want %q", line, got, want)
+		}
+	}
+}
+
+// TestHookRunNamesItsErrors runs a hook that fails. The error holds what the hook wrote to
+// its standard error, which names the cause.
+func TestHookRunNamesItsErrors(t *testing.T) {
+	t.Parallel()
+	cmd := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", "echo the cause >&2; exit 2")
+	_, err := hookOutputWithin(cmd, productLimit)
+	if err == nil || !strings.Contains(err.Error(), "the cause") {
+		t.Errorf("the error of the run is %v, want one with the standard error of the hook", err)
+	}
+}
+
+// startForm returns a form in which find cannot start its program: the limit leaves no
+// free process, and find says so. find has its full path, for a runner with no PATH.
+func startForm(t *testing.T) string {
+	t.Helper()
+	find, err := exec.LookPath("find")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "ulimit -u 1; exec " + find + ` . -maxdepth 0 -exec true \;`
+}
+
+// startRunners returns each runner of forms by its name: the drivers of runShells, and
+// the other functions that run forms. Each one runs form in the folder dir.
+func startRunners() map[string]func(t *testing.T, dir, form string) {
+	shells := func(driver, file string) func(*testing.T, string, string) {
+		return func(t *testing.T, dir, form string) {
+			t.Helper()
+			path := filepath.Join(dir, file)
+			mkdirs(t, filepath.Join(filepath.Dir(path), "run")) // dumpDriver starts in run.
+			writeFile(t, path, form+"\n")
+			runShells(t, driver, dir, dir)
+		}
+	}
+	return map[string]func(*testing.T, string, string){
+		"formsDriver":    shells(formsDriver, formFolder(0)),
+		"layoutDriver":   shells(layoutDriver, filepath.Join(formFolder(0), "form")),
+		"dumpDriver":     shells(dumpDriver, filepath.Join(formFolder(0), "form")),
+		"setDriver":      shells(setDriver, "script.form0"),
+		"recorderDriver": shells(recorderDriver, "script.form0"),
+		"runBash": func(t *testing.T, dir, form string) {
+			t.Helper()
+			runBash(t, dir, []string{"PATH=" + os.Getenv("PATH")}, form)
+		},
+		"gitRun": func(t *testing.T, dir, form string) {
+			t.Helper()
+			_, err := gitRun(t, dir, dir, "-c", "alias.x=!exec bash -c '"+form+"'", "x")
+			t.Log(err)
+		},
+		"removalArguments": func(t *testing.T, dir, form string) {
+			t.Helper()
+			removalArguments(t, []string{form}, dir, dir)
+		},
+		"recWordsOfBash": func(t *testing.T, _, form string) {
+			t.Helper()
+			recWordsOfBash(t, []string{form})
+		},
+		"expectExit": func(t *testing.T, _, form string) {
+			t.Helper()
+			// find exits with 1.
+			//nolint:gosec // G204: the form of the test
+			expectExit(t, exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", form), "", 1)
+		},
+		"bashWords": func(t *testing.T, _, form string) {
+			t.Helper()
+			bashWords(t, form)
+		},
+		"bashPrints": func(t *testing.T, _, form string) {
+			t.Helper()
+			bashPrints(t, form)
+		},
+		"runSlow": func(t *testing.T, _, form string) {
+			t.Helper()
+			// The guard runs the form while it judges a call.
+			code := fmt.Sprintf("import subprocess; subprocess.run(['bash', '-c', %q])\n", form)
+			runSlow(t, newGuardFixture(t), whileJudging(code), testLimit, "ls")
+		},
+	}
+}
+
+// TestRunnersStopAtAFailedStart gives each runner of forms a form in which a program
+// cannot start. Each one fails and says so: such a form has no effect to compare. The
+// child has the name of the runner.
+func TestRunnersStopAtAFailedStart(t *testing.T) {
+	t.Parallel()
+	testutil.NeedBash(t, 3, 2)
+	const name, variable = "TestRunnersStopAtAFailedStart", "AGENT_TEAM_RUNNER"
+	if runner := testutil.ChildValue(variable); runner != "" {
+		t.Run(runner, func(t *testing.T) {
+			t.Parallel()
+			startRunners()[runner](t, t.TempDir(), startForm(t))
+		})
+		return
+	}
+	if os.Getuid() == 0 {
+		t.Skip("root starts a program past the limit of ulimit -u, so the test cannot make a start fail; " +
+			"run it as another user")
+	}
+	compared := testutil.CountCases(t, 13)
+	for runner := range startRunners() {
+		t.Run(runner, func(t *testing.T) {
+			t.Parallel()
+			testutil.RequireChildFails(t, name, runner, variable, runner, "did not start")
+			compared()
+		})
+	}
+}

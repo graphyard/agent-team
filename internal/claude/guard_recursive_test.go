@@ -5,7 +5,6 @@ package claude_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -748,11 +747,7 @@ func TestGuardShellVariables(t *testing.T) {
 	testutil.NeedBash(t, 3, 2)
 	const script = `compgen -v; bash --version >/dev/null; : ${BASH_REMATCH-} ${COPROC-}
 		printf '%s\n' REPLY OLDPWD MAPFILE COPROC BASH_REMATCH OPTARG`
-	out, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", script).Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	names := strings.Fields(string(out))
+	names := bashWords(t, script)
 	slices.Sort(names)
 	names = slices.Compact(names)
 	top := filepath.Join(t.TempDir(), "top")
@@ -766,8 +761,7 @@ func TestGuardShellVariables(t *testing.T) {
 	for _, name := range names {
 		run := name + `=/tmp/x; cd /; read -r </dev/null; mapfile </dev/null; getopts a: o -a b; [[ a =~ a ]]
 			true | true; echo "$` + name + `"`
-		//nolint:gosec // G204: the variables of bash
-		got, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", run).Output()
+		got, err := bashOutput(t, run)
 		lost := noAnswer(err)
 		if lost != nil {
 			t.Fatal(name, ": ", lost)

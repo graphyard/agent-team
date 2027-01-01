@@ -54,13 +54,15 @@ func gitTopEnv(top string) []string {
 }
 
 // gitRun runs git with args in the folder dir below top, with no terminal and no
-// input. The run can fail. It returns what git prints.
+// input. The run can fail. It returns what git prints, and fails t when a program
+// of the run did not start.
 func gitRun(t *testing.T, top, dir string, args ...string) (string, error) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "git", args...) //nolint:gosec // G204: the forms of the test
 	cmd.Dir = dir
 	cmd.Env = gitTopEnv(top)
 	out, err := cmd.CombinedOutput()
+	needStarts(t, out)
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -946,7 +948,7 @@ func TestGuardGitDumpAgreesWithGit(t *testing.T) {
 	}
 	decisions := commandDecisions(t, guard, g.own(), g.expand, forms)
 	effects := make([]bool, len(forms))
-	t.Run("git", func(t *testing.T) {
+	done := t.Run("git", func(t *testing.T) {
 		for i, form := range forms {
 			t.Run(strconv.Itoa(i), func(t *testing.T) {
 				t.Parallel()
@@ -960,6 +962,9 @@ func TestGuardGitDumpAgreesWithGit(t *testing.T) {
 			})
 		}
 	})
+	if !done {
+		t.FailNow() // A form that did not run would read as a wrong decision.
+	}
 	want := agreement{forms: 572, effects: 305}
 	for _, line := range compareEffects(want, ruleEnvironment, forms, effects, decisions, nil) {
 		t.Error(line)

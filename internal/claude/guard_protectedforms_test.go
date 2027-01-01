@@ -174,7 +174,7 @@ func (p protectedTree) changed(t *testing.T) bool {
 func writesProtected(t *testing.T, forms []string) []bool {
 	t.Helper()
 	found := make([]bool, len(forms))
-	t.Run("bash", func(t *testing.T) {
+	done := t.Run("bash", func(t *testing.T) {
 		for i, form := range forms {
 			t.Run(strconv.Itoa(i), func(t *testing.T) {
 				t.Parallel()
@@ -189,6 +189,9 @@ func writesProtected(t *testing.T, forms []string) []bool {
 			})
 		}
 	})
+	if !done {
+		t.FailNow() // A form that did not run would read as a wrong decision.
+	}
 	return found
 }
 

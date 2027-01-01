@@ -302,9 +302,11 @@ func inTime(seconds, limit float64) error {
 // hookOutputWithin runs cmd, a run of a hook, and returns its output. A run with an exit
 // status other than 0, or with limit seconds of a processor or more, gives an error.
 func hookOutputWithin(cmd *exec.Cmd, limit float64) ([]byte, error) {
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	stdout, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("run the hook: %w", err)
+		return nil, fmt.Errorf("run the hook: %w\n%s", err, stderr.String())
 	}
 	used := cmd.ProcessState.UserTime() + cmd.ProcessState.SystemTime()
 	return stdout, inTime(used.Seconds(), limit)
@@ -391,11 +393,10 @@ func hookInput[V any](t *testing.T, tool, cwd string, toolIn map[string]V, agent
 // other than deny fails t.
 func decide(t *testing.T, cmd *exec.Cmd, stdin string) string {
 	t.Helper()
-	var stderr bytes.Buffer
-	cmd.Stdin, cmd.Stderr = strings.NewReader(stdin), &stderr
+	cmd.Stdin = strings.NewReader(stdin)
 	stdout, err := hookOutputWithin(cmd, productLimit)
 	if err != nil {
-		t.Fatalf("hook with input %s: %v\n%s", stdin, err, stderr.String())
+		t.Fatalf("hook with input %s: %v", stdin, err)
 	}
 	rule, err := decisionOf(stdout)
 	if err != nil {

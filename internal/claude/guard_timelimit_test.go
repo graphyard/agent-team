@@ -75,7 +75,7 @@ func runSlow(t *testing.T, f *guardFixture, p slowPlace, seconds int, call strin
 	cmd := brokenScript(t, h, script)
 	cmd.Stdin = strings.NewReader(hookInput(t, guardBash, f.worktree, commandInput(call)))
 	start := time.Now()
-	stdout, err := cmd.Output()
+	stdout, err := startedOutput(t, cmd)
 	found := timedRun{stdout: string(stdout), took: time.Since(start)}
 	if cmd.ProcessState == nil {
 		t.Fatal(err)

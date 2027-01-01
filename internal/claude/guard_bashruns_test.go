@@ -20,7 +20,7 @@ import (
 
 // recorderDriver runs the script of its shell. A function that calls itself two
 // times makes a number of calls that is a power of its limit, so the limit is low.
-const recorderDriver = `exec >/dev/null 2>&1 </dev/null
+const recorderDriver = `exec >/dev/null </dev/null
 	FUNCNEST=5
 	. "$1/script$2"`
 

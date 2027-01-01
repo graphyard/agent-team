@@ -84,7 +84,7 @@ func shapes(count int) []string {
 
 // setDriver runs the script of its shell. rec takes the place of rm: it removes
 // nothing, and writes down the number of the form and its last argument.
-const setDriver = `exec 3>"$1/out$2" >/dev/null 2>&1 </dev/null
+const setDriver = `exec 3>"$1/out$2" >/dev/null </dev/null
 	rec() { printf '%s %s\n' "$form" "${!#}" >&3; }
 	. "$1/script$2"`
 
@@ -306,11 +306,18 @@ func callsAround() []string {
 	}
 }
 
+// bashOutput returns what script prints in bash, and fails t when a program of script
+// did not start.
+func bashOutput(t *testing.T, script string) ([]byte, error) {
+	t.Helper()
+	//nolint:gosec // G204: a script of the test
+	return startedOutput(t, exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", script))
+}
+
 // bashWords returns the words that script prints in bash.
 func bashWords(t *testing.T, script string) []string {
 	t.Helper()
-	//nolint:gosec // G204: a script of the test
-	out, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", script).Output()
+	out, err := bashOutput(t, script)
 	if err != nil {
 		t.Fatal(err)
 	}

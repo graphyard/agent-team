@@ -126,7 +126,7 @@ func randomRemoval(dice *rand.Rand) string {
 // removalDriver runs each call of the file $1 in one bash, each in a subshell. rm is a
 // function that writes down its number and its arguments, so nothing is removed. A
 // glob of the root can name more files than the test needs, so it writes the first.
-const removalDriver = `exec 2>/dev/null </dev/null
+const removalDriver = `exec </dev/null
 rm() { printf '%s\0' =rm= "$number" "${@:1:3000}"; }
 export number
 export -f rm
@@ -148,7 +148,7 @@ func removalArguments(t *testing.T, calls []string, cwd, home string) [][]string
 	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", removalDriver, "bash", file)
 	path := programPath(t, map[string]string{}, "bash", envProgram)
 	bash.Dir, bash.Env = cwd, []string{"PATH=" + path, "HOME=" + home, "LANG=en_US.UTF-8"}
-	out, err := bash.Output()
+	out, err := startedOutput(t, bash)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -271,7 +271,7 @@ func inOwnPlace(top, path string) bool {
 type effect struct{ lost, changed bool }
 
 // layoutDriver runs each form of its shell in bash.
-const layoutDriver = `for form in "$1"/*"$2"; do ( . "$form/form" ) >/dev/null 2>&1 </dev/null; done`
+const layoutDriver = `for form in "$1"/*"$2"; do ( . "$form/form" ) >/dev/null </dev/null; done`
 
 // effects runs each of runs in bash, each in a layout of its own, with cwd below
 // it as the folder of the shell. It returns what each run did to the entries

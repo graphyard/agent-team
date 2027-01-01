@@ -210,13 +210,14 @@ func (gitTemplate) run(t *testing.T, dir, form string) {
 }
 
 // runBash runs command in bash, in the folder dir with the environment env. The
-// command can fail.
+// command can fail. It fails t when a program of the command did not start.
 func runBash(t *testing.T, dir string, env []string, command string) {
 	t.Helper()
 	//nolint:gosec // G204: the forms of the test
 	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", command)
 	bash.Dir, bash.Env = dir, env
 	out, err := bash.CombinedOutput()
+	needStarts(t, out)
 	if err != nil && !isExit(err) {
 		t.Fatalf("bash: %v\n%s", err, out)
 	}
@@ -227,7 +228,7 @@ func runBash(t *testing.T, dir string, env []string, command string) {
 func (g gitTemplate) effects(t *testing.T, forms []string) []bool {
 	t.Helper()
 	found := make([]bool, len(forms))
-	t.Run("git", func(t *testing.T) {
+	done := t.Run("git", func(t *testing.T) {
 		for i, form := range forms {
 			t.Run(form, func(t *testing.T) {
 				t.Parallel()
@@ -238,6 +239,9 @@ func (g gitTemplate) effects(t *testing.T, forms []string) []bool {
 			})
 		}
 	})
+	if !done {
+		t.FailNow() // A form that did not run would read as a wrong decision.
+	}
 	return found
 }
 
