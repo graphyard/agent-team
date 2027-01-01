@@ -481,10 +481,12 @@ text is not empty and is not one of the words of `DEPENDENTS` above, so that
 merge` lists in this section what it could not check. The `verdict` template has
 the section.
 
-**The brief of an output file.** A report and a review answer the newest brief
-of the member. A verdict file `verdict-<n>-<member>.md` answers the brief of the
-member whose `VERDICT NUMBER` is `<n>`, so a later verdict brief does not change
-the check of an earlier verdict. A `VERDICT NUMBER` is a number from 1 with no
+**The brief of an output file.** An output file answers the newest brief of the
+member whose `FILE TO WRITE` does not name another task file, and else the newest
+brief. So a member with two output files, such as a design and a review, has each
+one checked against its own brief. A verdict file `verdict-<n>-<member>.md`
+answers a brief whose `VERDICT NUMBER` is `<n>`, so a later verdict brief does not
+change the check of an earlier verdict. A `VERDICT NUMBER` is a number from 1 with no
 leading zero, and each brief of a member has its own: `task check` reports
 another form, and the later brief of two with one number, as `bad-value`
 (T-55). So when a verdict file fails the check, the round file that sends it

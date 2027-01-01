@@ -30,6 +30,8 @@ const (
 	fieldCommit     = "COMMIT"
 	fieldOpen       = "OPEN"
 	fieldChoices    = "DESIGN CHOICES"
+	// fieldFileToWrite is the field of a brief that names the output file.
+	fieldFileToWrite = "FILE TO WRITE"
 	// fieldChangeKinds is a field of a design.
 	fieldChangeKinds = "CHANGE KINDS"
 	// fieldVerdictNumber is a field of a verdict brief.

@@ -577,10 +577,11 @@ type outputBrief struct {
 	data []byte
 }
 
-// briefOf returns the brief that the output file tf answers: for a report and a
-// review the newest brief of the member, and for a verdict file the newest one
-// whose VERDICT NUMBER is the number of the file. When there is none, it adds
-// the problem or the note to s and returns false.
+// briefOf returns the brief that the output file tf answers: the newest brief of
+// the member whose FILE TO WRITE does not name another task file, and else the
+// newest brief. For a verdict file, only a brief whose VERDICT NUMBER is the
+// number of the file counts. When there is none, it adds the problem or the note
+// to s and returns false.
 func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 	briefs := f.briefs[tf.member]
 	if len(briefs) == 0 {
@@ -588,6 +589,7 @@ func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 		return outputBrief{}, false
 	}
 	untemplated := false
+	var other outputBrief // the newest brief that names another file
 	for _, name := range slices.Backward(briefs) {
 		data, err := f.read(name)
 		if err != nil {
@@ -595,10 +597,19 @@ func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 			return outputBrief{}, false
 		}
 		if n, _ := firstValue(data, fieldVerdictNumber); tf.kind != kindVerdict || n == strconv.Itoa(tf.round) {
-			return outputBrief{name, data}, true
+			if !namesOtherFile(data, s.file) {
+				return outputBrief{name, data}, true
+			}
+			if other.name == "" {
+				other = outputBrief{name, data}
+			}
+			continue
 		}
 		_, templated := firstValue(data, fieldTemplate)
 		untemplated = untemplated || !templated
+	}
+	if other.name != "" {
+		return other, true
 	}
 	if untemplated {
 		s.notef("no brief of %s has %s %d, and a brief of the member has no %s field: not checked against a template",
@@ -608,6 +619,15 @@ func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 			tf.member, fieldVerdictNumber, tf.round)
 	}
 	return outputBrief{}, false
+}
+
+// namesOtherFile reports whether the FILE TO WRITE of the brief data is the name
+// of a task file other than file.
+func namesOtherFile(data []byte, file string) bool {
+	value, _ := firstValue(data, fieldFileToWrite)
+	name := bareWord(value)
+	_, ok := parseFileName(name)
+	return ok && name != file
 }
 
 // checkOutput checks a report, a review, a verdict or a design against the
