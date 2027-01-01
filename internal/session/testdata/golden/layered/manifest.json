@@ -1362,7 +1362,7 @@
       "library": "core",
       "path": "task-templates/design.md",
       "version": "0.1.0",
-      "content_hash": "sha256:37b65dab2552bd1e8e93e60dc04176a3bb6a5d7b13722f734b82b4a4c162a82c"
+      "content_hash": "sha256:ebb9a08f46e6f3a7939c3f6586921ef0270df518d591f47b5c5891e847ee5ab5"
     },
     {
       "name": "findings",

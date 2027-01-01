@@ -16,8 +16,8 @@ import (
 
 // TestVerdictValuesMatchTemplates checks that the VERDICT values that the code
 // accepts are the ones that each output template lists: 4 for a report, 4 for a
-// review and 2 for a verdict (the table in section 5.1 of the team workflow
-// design).
+// review, 2 for a verdict and 4 for a design (the table in section 5.1 of the
+// team workflow design).
 func TestVerdictValuesMatchTemplates(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -28,8 +28,9 @@ func TestVerdictValuesMatchTemplates(t *testing.T) {
 		{templateReport, kindReport, 4},
 		{templateReview, kindReview, 4},
 		{templateVerdict, kindVerdict, 2},
+		{templateDesign, kindDesign, 4},
 	}
-	compared := testutil.CountCases(t, 3)
+	compared := testutil.CountCases(t, 4)
 	for _, c := range cases {
 		t.Run(c.template, func(t *testing.T) {
 			t.Parallel()

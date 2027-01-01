@@ -3,14 +3,14 @@
 TEMPLATE: design
 TASK ID: <the task id, also the name of the task folder>
 MEMBER: <the member of this design, as in the file name>
-VERDICT: <done, blocked, needs-decision or failed>
+VERDICT: <done | blocked | needs-decision | failed>
 SUMMARY: <one or two sentences>
 EVIDENCE: <the commands that you ran, each with its result>
 FILE: <the path of a file with the long material, or none>
 OPEN: <the open questions for the lead, or none>
 NEXT: <what happens next>
 DONE WHEN:
-- D1: <met or not met>: <the evidence or the reason>
+- D1: <met | not met>: <the evidence, or the reason>
 GOALS: <what the task must achieve, one item for each goal>
 NON GOALS: <what the task does not do, one item for each, or none: <reason>>
 ACCEPTANCE CRITERIA: <one item for each condition of the result that a check can show>

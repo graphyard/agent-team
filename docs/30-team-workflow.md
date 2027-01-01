@@ -331,8 +331,8 @@ members from writing `task-brief.md`.
 `outputs/design-<member>.md`, from the template `design`
 ([ADR 0065](90-decisions/0065-an-architect-writes-the-design.md); the core
 protocol [`design-file`](../library/protocols/design-file.md) says who writes
-and reads it). It is one document with no round section. `task check` reads it
-as it reads a report: the values of `VERDICT`, the conditions of `DONE WHEN`,
+and reads it). It starts with the header of a report (R11). It is one document
+with no round section. `task check` reads it as it reads a report: the values of `VERDICT`, the conditions of `DONE WHEN`,
 and an open question for `blocked` or `needs-decision`. Its field
 `CHANGE KINDS` has the form and the check of `DEPENDENTS`. A design that is
 `done` has no field whose whole value is the word `open`, which its writer puts
