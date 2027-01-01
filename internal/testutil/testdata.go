@@ -14,8 +14,8 @@ import (
 //
 // A program that a test runs is a committed file there, not one that the test
 // writes: a process that a parallel test starts can still hold a new program
-// open for writing, and its run then fails with ETXTBSY. Run a script whose text
-// depends on the test with sh <file>, which only reads it.
+// open for writing, and on Linux its run then fails with ETXTBSY. Run a script
+// whose text depends on the test with sh <file>, which only reads it.
 func Testdata(tb testing.TB, elem ...string) string {
 	tb.Helper()
 

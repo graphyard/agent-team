@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -164,6 +165,8 @@ const (
 	binary = "binary"
 	denied = "denied"
 	busy   = "busy"
+	// heldToRead has a claude that the test holds open to read.
+	heldToRead = "read"
 	// others has a claude that this user has no right to run, so it is no program.
 	others = "others"
 	// fails has a claude that runs and fails.
@@ -172,10 +175,13 @@ const (
 
 // TestAskWithToken runs the stand-in as the claude of a member: with a token in its
 // environment, it becomes the next claude on the PATH with the same arguments. It
-// passes over its own folder and each claude that ran before it.
+// passes over its own folder and each claude that ran before it. The cases busy and
+// read hold a claude open, to write and to read, and ask the system if it runs it:
+// where it does, that claude runs. Linux refuses the first one and runs the second
+// one, so both answers are checked there.
 func TestAskWithToken(t *testing.T) {
 	t.Parallel()
-	compared := testutil.CountCases(t, 15)
+	compared := testutil.CountCases(t, 16)
 	for name, c := range map[string]struct {
 		path  string // path are the folders of the PATH after that of the stand-in.
 		tried string // tried are the folders of the claudes that ran before.
@@ -195,6 +201,7 @@ func TestAskWithToken(t *testing.T) {
 		"a binary":           {binary + ":" + two, one, nil, two, oneTwo, binary, syscall.ENOEXEC},
 		"no right to run":    {denied + ":" + two, one, nil, two, oneTwo, denied, syscall.EACCES},
 		busy:                 {busy + ":" + two, one, nil, two, oneTwo, busy, syscall.ETXTBSY},
+		heldToRead:           {heldToRead + ":" + two, one, nil, two, oneTwo, heldToRead, syscall.ETXTBSY},
 		others:               {others + ":" + two, one, nil, two, oneTwo, "", nil},
 		"none that can run":  {broken, one, nil, "", "", broken, syscall.ENOENT},
 		"nothing left":       {oneTwo, oneTwo, nil, "", "", "", nil},
@@ -207,8 +214,11 @@ func TestAskWithToken(t *testing.T) {
 			m := newMember(t, judgeDir)
 			base := testutil.Testdata(t, pathFolder)
 			m.check(os.Symlink(filepath.Join(base, "own"), filepath.Join(m.dir, "bin")))
-			if name == busy || name == others {
+			if name == busy || name == heldToRead || name == others {
 				base = m.withProgram(base, name)
+			}
+			if (name == busy || name == heldToRead) && ranHeld(t, base, name) {
+				c.want, c.seen, c.over = name, one+":"+name, ""
 			}
 			cmd := m.asking("", c.args...)
 			cmd.Dir = base
@@ -232,25 +242,61 @@ func TestAskWithToken(t *testing.T) {
 	}
 }
 
+// ranHeld runs the claude of the folder name below base, which the test holds open, and reports
+// whether the system ran it. A system can refuse a program that is open for writing, with
+// ETXTBSY. Linux refuses the one held to write and runs the one held to read.
+func ranHeld(t *testing.T, base, name string) bool {
+	t.Helper()
+	file := filepath.Join(base, name, fakeName)
+	err := exec.CommandContext(t.Context(), file).Run() //nolint:gosec // G204: a program of the test.
+	if err != nil && !errors.Is(err, syscall.ETXTBSY) {
+		t.Fatalf("%s: %v", file, err)
+	}
+	ran := err == nil
+	t.Logf("the system ran the claude held open: %t", ran)
+	if runtime.GOOS == "linux" && ran != (name == heldToRead) {
+		t.Fatalf("Linux refuses a program held to write and runs one held to read: ran %t", ran)
+	}
+	return ran
+}
+
 // withProgram returns a folder with links to the folders of base, and with the folder name.
-// For busy, the test has the claude of that one open to write to it, so it cannot run. For
-// others, only other users have the right to run it.
+// Its claude has the text of that of the folder one. For busy, the test holds it open to
+// write to it, and for heldToRead to read it. For others, only other users have the right
+// to run it.
 func (m *member) withProgram(base, name string) string {
 	m.t.Helper()
 	const onlyOthers = 0o601
 	dir := filepath.Join(m.tmp, name)
 	m.check(errors.Join(os.Mkdir(dir, testPerm), os.Symlink(filepath.Join(base, one), filepath.Join(m.tmp, one)),
 		os.Symlink(filepath.Join(base, two), filepath.Join(m.tmp, two))))
-	//nolint:gosec // G302, G304: a program of the test.
-	f, err := os.OpenFile(filepath.Join(dir, fakeName), os.O_CREATE|os.O_WRONLY, testPerm)
+	text, err := os.ReadFile(filepath.Join(base, one, fakeName)) //nolint:gosec // G304: a program of the test.
 	m.check(err)
-	m.t.Cleanup(func() { m.check(f.Close()) })
-	_, err = f.WriteString("#!/bin/sh\n")
+	program := filepath.Join(dir, fakeName)
+	// A process that another test starts has a copy of each open file until its exec, and it would
+	// hold the program open to write. So no process starts while the text is written.
+	syscall.ForkLock.RLock()
+	err = os.WriteFile(program, text, testPerm) //nolint:gosec // G306, G703: a program of the test.
+	syscall.ForkLock.RUnlock()
 	m.check(err)
+	if name == busy {
+		m.holdOpen(program, os.O_WRONLY)
+	}
+	if name == heldToRead {
+		m.holdOpen(program, os.O_RDONLY)
+	}
 	if name == others {
-		m.check(f.Chmod(onlyOthers))
+		m.check(os.Chmod(program, onlyOthers)) //nolint:gosec // G302: a program of the test.
 	}
 	return m.tmp
+}
+
+// holdOpen opens file with flag, and closes it when the test ends.
+func (m *member) holdOpen(file string, flag int) {
+	m.t.Helper()
+	f, err := os.OpenFile(file, flag, 0) //nolint:gosec // G304: a program of the test.
+	m.check(err)
+	m.t.Cleanup(func() { m.check(f.Close()) })
 }
 
 // TestStartLine compares the choice of the programs that /bin/sh runs with that of
