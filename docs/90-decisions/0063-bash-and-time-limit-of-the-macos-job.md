@@ -36,6 +36,8 @@ minutes to at most 75. Within that limit:
   of the other packages.
 - Keep the limit of 20 minutes for the job. It ends the job before a package
   reaches its limit, and then the log does not name the tests that still run.
+- Install the GNU programs in the job, so that each form runs. A run with them
+  checks no program that a user of macOS has.
 
 ## Rationale
 
