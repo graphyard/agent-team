@@ -217,7 +217,7 @@ func TestSharedPhrases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const wantTexts, wantPairs = 35, 595
+	const wantTexts, wantPairs = 40, 780
 	if len(texts) != wantTexts || pairs != wantPairs {
 		t.Errorf("compared %d pairs of %d texts, want %d of %d", pairs, len(texts), wantPairs, wantTexts)
 	}

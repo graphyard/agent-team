@@ -1,4 +1,8 @@
 patches: core:personas/adversarial-reviewer
+tools:
+  deny:
+    add:
+      - "Edit(/{{team.work_dir}}/*/outputs/design-*.md)"
 prompt: |
   {{include "fragments/general-core-check.md"}}
 
@@ -29,6 +33,8 @@ prompt: |
   {{include "fragments/control-runs.md"}}
 
   {{include "fragments/personal-settings.md"}}
+
+  {{include "core:protocols/design-file.md#adversarial-reviewer"}}
 
   {{include "fragments/process-notes.md"}}
 

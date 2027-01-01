@@ -2,6 +2,8 @@ patches: core:personas/developer
 # Trial `I-95`: the developer keeps `/simplify`.
 tools:
   deny:
+    add:
+      - "Edit(/{{team.work_dir}}/*/outputs/design-*.md)"
     remove:
       - "Skill(simplify)"
 # Owner trial of 2026-12-31: sonnet with high effort, to use less quota than
@@ -53,6 +55,8 @@ prompt: |
   {{include "fragments/control-runs.md"}}
 
   {{include "fragments/personal-settings.md"}}
+
+  {{include "core:protocols/design-file.md#developer"}}
 
   {{include "fragments/process-notes.md"}}
 

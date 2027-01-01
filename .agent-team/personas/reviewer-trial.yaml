@@ -1,4 +1,8 @@
 patches: core:personas/reviewer
+tools:
+  deny:
+    add:
+      - "Edit(/{{team.work_dir}}/*/outputs/design-*.md)"
 prompt: |
   In a round whose scope is a fix, report on the changed code only P0 and P1
   findings that the fix caused. Put other new

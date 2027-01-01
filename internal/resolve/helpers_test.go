@@ -198,6 +198,7 @@ const (
 	changed            = "changed"
 	soloPersona        = "personas/x.yaml"
 	basePersona        = "personas/base.yaml"
+	architectPersona   = "personas/architect.yaml"
 	claudePersona      = "personas/claude.yaml"
 	claudeRef          = "core:personas/claude"
 	soloTeamBody       = "name: t\nmembers:\n  solo: {persona: x}\n"

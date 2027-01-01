@@ -639,8 +639,8 @@ func TestPersonaListsAddToTheLower(t *testing.T) {
 	if project == 0 {
 		t.Error("checked no persona file of the project layer")
 	}
-	// developer, lead, reviewer and adversarial-reviewer of core.
-	const wantPersonas, wantRules = 4, 95
+	// architect, developer, lead, reviewer and adversarial-reviewer of core.
+	const wantPersonas, wantRules = 5, 118
 	if checked != wantPersonas || rules != wantRules {
 		t.Errorf("checked %d personas and %d rules, want %d and %d", checked, rules, wantPersonas, wantRules)
 	}

@@ -540,9 +540,10 @@ A prompt takes one side of a contract between members with an include of a
 role section of a protocol (section 7.9).
 
 The core library has the personas `base`, `claude`, `lead`, `developer`,
-`reviewer` and `adversarial-reviewer`, and the default team has a member for
-each of the last four
-([ADR 0049](90-decisions/0049-merge-gate-in-core.md)).
+`reviewer`, `adversarial-reviewer` and `architect`. The default team has a
+member for `lead`, `developer`, `reviewer` and `adversarial-reviewer`
+([ADR 0049](90-decisions/0049-merge-gate-in-core.md)), and none for `architect`
+([ADR 0065](90-decisions/0065-an-architect-writes-the-design.md)).
 Each core persona writes its prompt text in its own file. `base` is
 provider-neutral: it includes the operating rules
 (`fragments/operating-rules.md`), the work folder text
@@ -559,22 +560,26 @@ for Claude Code only
 It sets the permission mode `auto`
 ([ADR 0035](90-decisions/0035-auto-mode-and-named-deny-rules.md)): a team
 that wants another mode sets `permission_mode` in a patch of `claude`.
-`lead`, `developer`, `reviewer` and `adversarial-reviewer` extend `claude`.
+`lead`, `developer`, `reviewer`, `adversarial-reviewer` and `architect` extend
+`claude`.
 `developer` also includes the coding workflow (`fragments/claude-coding.md`)
 ([ADR 0007](90-decisions/0007-core-developer-persona.md)). `developer`,
-`reviewer` and `adversarial-reviewer` include the design quality standard
-(`fragments/design-quality.md`), and `reviewer` and `adversarial-reviewer`
-include the review rubric (`fragments/review-rubric.md`), each as the one
-home of its text ([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
+`reviewer`, `adversarial-reviewer` and `architect` include the design quality
+standard (`fragments/design-quality.md`), and `reviewer`, `adversarial-reviewer`
+and `architect` include the review rubric (`fragments/review-rubric.md`), each as
+the one home of its text
+([ADR 0018](90-decisions/0018-review-rules-in-core.md)).
 The coding workflow and the rubric both include the red run rule
 (`fragments/red-run.md`). The standard includes the rule for the reason of a
 design choice (`fragments/recorded-reasons.md`,
 [ADR 0051](90-decisions/0051-recorded-design-reasons.md)). The definition of done and `adversarial-reviewer`
-include the rule of a mutant (`fragments/mutants.md`), and `reviewer` and
-`adversarial-reviewer` include the rule that they change no file of a worktree
-and remove nothing of the task in a probe (`fragments/no-worktree-change.md`). Both also take the rule that they write
-their own findings first (`fragments/own-findings-first.md`) and the questions for the
-review of a plan (`fragments/plan-questions.md`) through their protocols.
+include the rule of a mutant (`fragments/mutants.md`). `reviewer`,
+`adversarial-reviewer` and `architect` include the rule that they change no file
+of a worktree and remove nothing of the task in a probe
+(`fragments/no-worktree-change.md`), and `architect` includes the rule that it
+writes its own findings first (`fragments/own-findings-first.md`) for its fit
+check. `reviewer` and `adversarial-reviewer` take that rule and the questions for
+the review of a plan (`fragments/plan-questions.md`) through their protocols.
 `lead` and `developer` name the capability
 `superpowers` (section 7.6), and include the skill rule
 (`fragments/skills.md`): a skill changes no rule of the prompt or of the
@@ -1335,6 +1340,14 @@ setting, and each persona gets them, also a persona that includes nothing.
 | `red-run-exception` | `lead` | | the persona `lead` |
 | `red-run-exception` | `developer` | `lead` | the persona `developer` |
 | `red-run-exception` | `reviewer` | `lead` | the personas `reviewer` and `adversarial-reviewer` |
+| `design-file` | `lead` | | no core persona: a patch of the project |
+| `design-file` | `architect` | `lead` | the persona `architect` |
+| `design-file` | `developer` | `lead` | no core persona: a patch of the project |
+| `design-file` | `adversarial-reviewer` | `lead` | no core persona: a patch of the project |
+
+`design-file` is for a team with an architect
+([ADR 0065](90-decisions/0065-an-architect-writes-the-design.md)). The
+[user guide](07-user-guide.md#add-an-architect) shows the patches that add it.
 
 `review-round` has the limits `plan_rounds: 3` and `code_rounds: 3`. Its
 section `lead` uses them: while a P0 or P1 finding of the task is open, also
@@ -1915,7 +1928,8 @@ the guard cannot read as print only pass.
 
 **Git class.** The persona key `guard.git` gives a member its class,
 `worktree` or `coordinator`. Another value is an error of the build. The core
-personas `developer`, `reviewer` and `adversarial-reviewer` set `worktree`,
+personas `developer`, `reviewer`, `adversarial-reviewer` and `architect` set
+`worktree`,
 and `lead` sets `coordinator`. A persona without the key, such as `claude`,
 has no class: it works in the project, and the guard applies no git rule to
 it. A project persona sets the key for its own role, such as a process
@@ -3640,18 +3654,18 @@ built.
 
      | Kind | A problem of | The rule is in section 5.1 at |
      |---|---|---|
-     | `missing-field`, `unknown-field`, `field-order`, `empty-field`, `unfilled-field` | each checked file | Field lines; the header of a file; the rounds of an output file; the `DEPENDENTS` words; DESIGN CHOICES; the parts of the task brief that may be `none` |
+     | `missing-field`, `unknown-field`, `field-order`, `empty-field`, `unfilled-field` | each checked file | Field lines; the header of a file; the rounds of an output file; the `DEPENDENTS` words; DESIGN CHOICES; the parts of the task brief that may be `none`; the design file (a field left `open`) |
      | `heading-before-header` | each checked file | A heading before the header (the one problem of such a file, T-41, T-47) |
      | `unknown-template` | a brief | The header of a brief (`TEMPLATE`) |
-     | `bad-value` | each checked file | The header of a brief; the header of a report, a review and a verdict; DESIGN CHOICES |
+     | `bad-value` | each checked file | The header of a brief; the header of a report, a review, a verdict and a design; DESIGN CHOICES |
      | `done-when` | each checked file | DONE WHEN; the output `DONE WHEN`; the task brief |
      | `no-first-brief`, `round-gap` | a round file (the one that the rule names) | The edge cases |
      | `no-brief` | an output file | The edge cases |
      | `no-task-brief` | the task folder | The edge cases |
      | `misplaced` | a task file that is not in its place; a probe or data folder at the top | The edge cases |
      | `verdict-fit` | a review or a verdict | The table of `VERDICT` and counts |
-     | `open-fit` | a report | The edge cases |
-     | `no-control` | a brief from `change-brief` | The fields of a brief for one kind of member (`DEPENDENTS`) |
+     | `open-fit` | a report or a design | The edge cases |
+     | `no-control` | a brief from `change-brief`; a design | The fields of a brief for one kind of member (`DEPENDENTS`); the design file |
      | `repeated-kind` | a round file from `change-brief` | The three files of the lead |
      | `register-form` | `findings.md` | The three files of the lead |
      | `stale-status` | `status.md` | The three files of the lead |
@@ -3659,8 +3673,8 @@ built.
      | `not-verified` | `findings.md`, only with `--landing` | The three files of the lead |
 
      `no-task-brief` comes only from a checked brief that has the field
-     `TEMPLATE`: a run that names only a report, a review or a verdict does not
-     report a missing `task-brief.md`.
+     `TEMPLATE`: a run that names only a report, a review, a verdict or a design
+     does not report a missing `task-brief.md`.
 
      Which files get these checks, which are skipped with a note, and which
      round of an output file is checked are in section 5.1 (the
@@ -3931,7 +3945,7 @@ than before and is still under the target passes.
   unknown variables, unknown keys, missing capability mappings).
 - Task file test: each persona of the core and of this repository gets two
   members. The prompt and the allow rules of a member name only its own
-  brief, report, review and verdict files and its own probes and data
+  brief, report, review, verdict and design files and its own probes and data
   folders, or the generic `<member>` names. A later round of a brief is a file of its own,
   `brief-<member>-fix-<n>.md`. A prompt can write `*` in place of `<n>`.
   The test counts the personas and members that it compared

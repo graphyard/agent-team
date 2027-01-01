@@ -391,9 +391,10 @@ func TestFragmentsAreIncluded(t *testing.T) {
 	// sections lead, developer and reviewer of red-run-exception, the sections
 	// lead and reviewer of review-round, the sections lead and
 	// adversarial-reviewer of merge-verdict, and the sections lead, reviewer and
-	// adversarial-reviewer of task-design.
+	// adversarial-reviewer of task-design, and the sections lead, architect,
+	// developer and adversarial-reviewer of design-file.
 	// The project layer changes with the improve step, so its count is not fixed.
-	const wantCore = 29
+	const wantCore = 33
 	if scan.checked[libCore] != wantCore || scan.checked[libProject] == 0 {
 		t.Errorf("checked %d core and %d project fragments, want %d and at least 1",
 			scan.checked[libCore], scan.checked[libProject], wantCore)

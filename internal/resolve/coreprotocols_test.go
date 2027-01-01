@@ -42,6 +42,9 @@ func TestCoreProtocols(t *testing.T) {
 		exceptionProtocol: {
 			roles: map[string][]string{mLead: nil, mDev: needsLead, mReview: needsLead},
 		},
+		"protocols/design-file.md": {
+			roles: map[string][]string{mLead: nil, architect: needsLead, mDev: needsLead, adversarial: needsLead},
+		},
 	}
 	files, err := fs.Glob(corelib.FS, "protocols/*")
 	if err != nil {
@@ -50,7 +53,7 @@ func TestCoreProtocols(t *testing.T) {
 	if names := slices.Sorted(maps.Keys(want)); !slices.Equal(files, names) {
 		t.Fatalf("the core protocols = %v, want %v", files, names)
 	}
-	compared := testutil.CountCases(t, 5)
+	compared := testutil.CountCases(t, 6)
 	for file, protocol := range want {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()

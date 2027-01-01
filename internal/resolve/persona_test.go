@@ -124,6 +124,14 @@ func reviewRules(team *resolve.Team) []string {
 	return rootRules(team, toolEdit, "*/outputs/data-"+reviewer+"/**/*", "*/outputs/"+asMember(reviewFile, reviewer))
 }
 
+// architectRules returns the edit rules of the core architect for the work root
+// of team: its data folder, its design file and its review file in each task
+// folder.
+func architectRules(team *resolve.Team) []string {
+	return rootRules(team, toolEdit, "*/outputs/data-"+architect+"/**/*",
+		"*/outputs/design-"+architect+".md", "*/outputs/"+asMember(reviewFile, architect))
+}
+
 // verdictRules returns the allow rules that the core adversarial reviewer
 // adds for the work root of team: its verdict files and its probes folder.
 func verdictRules(team *resolve.Team) []string {
@@ -197,6 +205,8 @@ func TestCorePersonaTools(t *testing.T) {
 	solo := build(t, newFixture(t, map[string]string{
 		soloPersona: "extends: core:personas/claude\n", teamTFile: soloTeamBody,
 	}), teamT, "")
+	withArchitect := newFixture(t, architectFiles(t))
+	designed, designedRoot := build(t, withArchitect, defaultTeam, ""), withArchitect.root
 	tests := []struct {
 		member      string
 		team        *resolve.Team
@@ -213,8 +223,12 @@ func TestCorePersonaTools(t *testing.T) {
 			rulesBut(denied(addedDeny(f.root, team, developer)...), toolAgent),
 		},
 		{"solo", solo, allowed(), denied()},
+		{
+			architect, designed, allowed(architectRules(designed)...),
+			denied(addedDeny(designedRoot, designed, architect)...),
+		},
 	}
-	compared := testutil.CountCases(t, 5)
+	compared := testutil.CountCases(t, 6)
 	for _, tt := range tests {
 		t.Run(tt.member, func(t *testing.T) {
 			t.Parallel()
@@ -360,7 +374,7 @@ func TestOnlyTheLeadCleansUp(t *testing.T) {
 	_, project := buildProjectLayer(t)
 	core := build(t, newFixture(t, nil), defaultTeam, "")
 	members := slices.Concat(core.Members, project.Members)
-	compared := testutil.CountCases(t, 4+7)
+	compared := testutil.CountCases(t, 4+8)
 	for _, m := range members {
 		t.Run(m.PersonaRef+"/"+m.Name, func(t *testing.T) {
 			t.Parallel()
@@ -1525,7 +1539,10 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 	withoutLead := strings.Replace(section, leadBullet, "", 1)
 	leadRules := personaRules(t, leadPersona)
 	var inSection, inADR int
-	for _, p := range []string{claudePersona, devPersona, leadPersona, reviewPersona, adversarialPersona} {
+	personas := []string{
+		claudePersona, devPersona, leadPersona, reviewPersona, adversarialPersona, architectPersona,
+	}
+	for _, p := range personas {
 		for _, r := range personaRules(t, p) {
 			if r.adrDeny() {
 				inADR++
@@ -1548,9 +1565,9 @@ func TestDesignNamesPersonaRules(t *testing.T) {
 			}
 		}
 	}
-	// The rules that claude, developer, lead, reviewer and adversarial-reviewer
-	// write: the deny rules with an argument, and the others.
-	const wantADR, wantSection = 98, 26
+	// The rules that claude, developer, lead, reviewer, adversarial-reviewer and
+	// architect write: the deny rules with an argument, and the others.
+	const wantADR, wantSection = 118, 29
 	if inADR != wantADR || inSection != wantSection {
 		t.Errorf("compared %d rules in the ADRs and %d in section 7, want %d and %d",
 			inADR, inSection, wantADR, wantSection)

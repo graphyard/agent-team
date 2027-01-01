@@ -20,6 +20,7 @@ tools:
       - "Bash(go run ./cmd/agent-team explain:*)"
   deny:
     add:
+      - "Edit(/{{team.work_dir}}/*/outputs/design-*.md)"
       - "Edit(/{{team.work_dir}}/archive/**)"
       - "Edit(/{{repo.path}}/**)"
       - "Edit(/{{team.work_dir}}/CLAUDE.md)"
@@ -196,6 +197,8 @@ prompt: |
   {{include "fragments/task-file-kinds.md"}}
 
   {{include "core:fragments/recorded-reasons.md"}}
+
+  {{include "core:protocols/design-file.md#developer"}}
 
   {{include "fragments/process-notes.md"}}
 

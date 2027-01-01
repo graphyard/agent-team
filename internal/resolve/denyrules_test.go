@@ -64,7 +64,7 @@ func TestCoreDeniesSecretReads(t *testing.T) {
 func TestProjectDeniesTokenFile(t *testing.T) {
 	t.Parallel()
 	_, team := buildProjectLayer(t)
-	compared := testutil.CountCases(t, 7)
+	compared := testutil.CountCases(t, 8)
 	for _, m := range team.Members {
 		compared()
 		if !slices.Contains(ruleStrings(t, sub(t, m.Persona, "tools")[keyDeny]), denyTokenFile) {
@@ -115,7 +115,7 @@ func addedDeny(root string, team *resolve.Team, name string) []string {
 		return slices.Concat(repo, above, outputs, briefs, edit(
 			"*/outputs/review-*.md", "*/outputs/verdict-*.md", "*/log.md"), kept,
 			edit("*/outputs/probes-*/**"))
-	case reviewer:
+	case reviewer, architect:
 		return slices.Concat(repo, above, outputs, briefs, edit(
 			"*/outputs/report-*.md", "*/outputs/verdict-*.md", "*/log.md"), kept,
 			edit("*/outputs/probes-*/**"))
@@ -453,6 +453,26 @@ func TestProjectStewardAllowRules(t *testing.T) {
 	}
 }
 
+// TestOnlyTheArchitectWritesADesign checks that each member of the team of this
+// repository other than the architect denies the edit of a design file.
+func TestOnlyTheArchitectWritesADesign(t *testing.T) {
+	t.Parallel()
+	_, team := buildProjectLayer(t)
+	design := team.WorkRoot + "/t1/outputs/design-" + architect + ".md"
+	compared := testutil.CountCases(t, 8)
+	for _, m := range team.Members {
+		t.Run(m.Name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			deny := effective(t, sub(t, m.Persona, "tools")[keyDeny], m.Deny)
+			denied := len(matchingRules(deny, toolEdit, design)) > 0
+			if want := m.Name != architect; denied != want {
+				t.Errorf("denies the edit of a design: %v, want %v", denied, want)
+			}
+		})
+	}
+}
+
 // TestProjectLayerDenyRules checks the deny rules that this repository adds
 // in its project layer (ADR 0035): the rules of the project persona
 // process-steward. The core has the rules for findings.md (ADR 0049). The
@@ -466,6 +486,7 @@ func TestProjectLayerDenyRules(t *testing.T) {
 	}
 	steward := deny("personas/process-steward.yaml")
 	wantSteward := []string{
+		"Edit(/{{team.work_dir}}/*/outputs/design-*.md)",
 		"Edit(/{{team.work_dir}}/archive/**)", "Edit(/{{repo.path}}/**)",
 		"Edit(/{{team.work_dir}}/CLAUDE.md)", "Edit(/{{team.work_dir}}/CLAUDE.local.md)",
 		"Edit(/{{team.work_dir}}/*/CLAUDE.md)", "Edit(/{{team.work_dir}}/*/CLAUDE.local.md)",
@@ -480,7 +501,7 @@ func TestProjectLayerDenyRules(t *testing.T) {
 	}
 	other := map[string][]string{
 		"personas/process-steward.yaml": wantSteward,
-		adversarialTrial:                nil,
+		adversarialTrial:                {"Edit(/{{team.work_dir}}/*/outputs/design-*.md)"},
 		"personas/claude.yaml":          {"Skill(simplify)", "Bash(go clean*)", denyTokenFile},
 	}
 	for file, want := range other {

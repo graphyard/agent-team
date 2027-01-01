@@ -432,6 +432,31 @@ prompt: |
 These sections name each other. So include all of them also when the team has no
 adversarial reviewer or no reviewer.
 
+### Add an architect
+
+The core library has the persona `architect`, which no built-in team has. It
+writes the design of a task before any code. Add the member, and include the
+roles of the protocol `design-file` with patches:
+
+```yaml
+# .agent-team/teams/default.yaml
+patches: core:teams/default
+members:
+  architect: {persona: core:personas/architect}
+```
+
+```yaml
+# .agent-team/personas/lead-design.yaml
+patches: core:personas/lead
+prompt: |
+  {{include "core:protocols/design-file.md#lead"}}
+```
+
+Do the same with `#developer` for `core:personas/developer`, and with
+`#adversarial-reviewer` for `core:personas/adversarial-reviewer`. So that only
+the architect writes a design, add the deny rule
+`Edit(/{{team.work_dir}}/*/outputs/design-*.md)` in each of these patches.
+
 ## Project layout
 
 ```text

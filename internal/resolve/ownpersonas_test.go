@@ -5,6 +5,7 @@ package resolve_test
 
 import (
 	"io/fs"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -19,7 +20,10 @@ const (
 	// ownLeadStart is the start of the part of the user guide for a project with its
 	// own lead persona. It ends at the next section.
 	ownLeadStart = "\nIf your project has its own lead persona"
-	ownLeadEnd   = "\n## Project layout"
+	ownLeadEnd   = architectStart
+	// ownLeadNext is the section of the user guide after the parts that change a
+	// team.
+	ownLeadNext = "\n## Project layout"
 )
 
 // protocolsWith returns the core protocols, as paths below library/, that have a
@@ -40,9 +44,70 @@ func protocolsWith(t *testing.T, holds func(role string, needs []string) bool) [
 	})
 }
 
+// coreIncludes returns each role section of a core protocol that a persona or a
+// fragment of the core includes, as "protocols/<name>.md#<role>".
+func coreIncludes(t *testing.T) map[string]bool {
+	t.Helper()
+	include := regexp.MustCompile(`\{\{include "(protocols/[a-z-]+\.md#[a-z-]+)"\}\}`)
+	found := map[string]bool{}
+	for _, pattern := range []string{personaGlob, fragmentGlob} {
+		names, err := fs.Glob(corelib.FS, pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range names {
+			data, err := fs.ReadFile(corelib.FS, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, m := range include.FindAllStringSubmatch(string(data), -1) {
+				found[m[1]] = true
+			}
+		}
+	}
+	return found
+}
+
+// includedProtocols returns the protocols of [protocolsWith] that a persona or
+// a fragment of the core includes in such a role. included is [coreIncludes].
+func includedProtocols(
+	t *testing.T, included map[string]bool, holds func(role string, needs []string) bool,
+) []string {
+	t.Helper()
+	return slices.DeleteFunc(protocolsWith(t, holds), func(file string) bool {
+		for role, needs := range readProtocol(t, file).Roles {
+			if holds(role, needs) && included[file+"#"+role] {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// TestCoreIncludes checks which role sections [coreIncludes] finds.
+func TestCoreIncludes(t *testing.T) {
+	t.Parallel()
+	found := coreIncludes(t)
+	compared := testutil.CountCases(t, 4)
+	for section, want := range map[string]bool{
+		"protocols/brief-report.md#member":              true, // from a fragment
+		"protocols/design-file.md#architect":            true,
+		"protocols/design-file.md#adversarial-reviewer": false,
+		"protocols/design-file.md#lead":                 false,
+	} {
+		t.Run(section, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			if found[section] != want {
+				t.Errorf("included: %v, want %v", found[section], want)
+			}
+		})
+	}
+}
+
 // TestPagesNameRoleSections checks the pages that tell a project which sections a
 // persona of its own includes: each page names the section of each core protocol
-// that the persona needs.
+// that the core persona in that place includes.
 func TestPagesNameRoleSections(t *testing.T) {
 	t.Parallel()
 	hasRole := func(want string) func(string, []string) bool {
@@ -72,12 +137,13 @@ func TestPagesNameRoleSections(t *testing.T) {
 			hasRole(adversarial), 2,
 		},
 	}
+	included := coreIncludes(t)
 	compared := testutil.CountCases(t, 12)
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			part := testutil.PagePart(t, tt.page, tt.start, tt.end)
-			files := protocolsWith(t, tt.holds)
+			files := includedProtocols(t, included, tt.holds)
 			if len(files) != tt.want {
 				t.Errorf("%d protocols %v, want %d", len(files), files, tt.want)
 			}

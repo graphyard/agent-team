@@ -155,9 +155,9 @@ findings register and of the rule for P2 findings
 Two more review rules are in the core library:
 
 - The core `reviewer` runs on opus with high effort.
-- Both reviewers rank their findings with one rubric (P0 to P3), and the
-  `developer`, the `reviewer` and the adversarial reviewer share one design
-  quality standard (section 7).
+- The reviewers, and the `architect` in a fit check, rank their findings with
+  one rubric (P0 to P3), and the `developer`, the `reviewer`, the adversarial
+  reviewer and the `architect` share one design quality standard (section 7).
 
 ## 4. The home project
 
@@ -232,6 +232,7 @@ Each task has a folder in the work root:
   outputs/
     report-<member>.md  # the member: result, evidence, open questions
     review-<member>.md  # a reviewer: findings, verdict, the commits reviewed
+    design-<member>.md  # the architect: the design of the task
     verdict-<n>-<member>.md  # the adversarial reviewer: one file for each merge verdict
     data-<member>/      # each other member: its scripts, data and long material
     probes-<member>/    # the adversarial reviewer: its probe scripts, their output and long material
@@ -298,19 +299,21 @@ persona (R12). The file that a template produces keeps the name of its member
 | `change-brief` | `brief-<member>.md` and its round files, for a member that changes files | lead | that member, `task check` |
 | `review-brief` | the same, for a member that writes a review | lead | that member, `task check` |
 | `verdict-brief` | the same, for a member that writes a merge verdict | lead | that member, `task check` |
-| `report` | `report-<member>.md` | a member that writes no review and no verdict | lead, `task check` |
+| `report` | `report-<member>.md` | a member that writes no review, no verdict and no design | lead, `task check` |
 | `review` | `review-<member>.md` | a reviewer | lead, `task check` |
 | `verdict` | `verdict-<n>-<member>.md` | an adversarial reviewer | lead, `task check` |
 | `status` | `status.md` | lead | lead (to resume), the user, `task check` |
 | `log` | `log.md` | lead | lead, `task check` |
 | `findings` | `findings.md` | lead | lead, `task check` |
+| `design` | `design-<member>.md` | an architect | lead, developer, adversarial reviewer, `task check` |
 
 A brief template ends in `-brief`, so that no template name has the form
 `brief-<member>.md` of a task file. The `TEMPLATE` of a brief for a member names
 a template that ends in `-brief` and is not `task-brief`.
 
-**The task brief (R6, R9).** The task brief is the ask of the user, written once
-and not changed. Until an orchestrator exists, the lead writes it, as
+**The task brief (R6, R9).** The task brief is the ask of the user, written once.
+It changes only when the owner approves or changes the acceptance criteria of a
+design (core protocol `design-file`). Until an orchestrator exists, the lead writes it, as
 `task-brief.md` in the task folder, from the template `task-brief`. Its fields,
 in order, are `TASK ID`, `GOAL`, `CONTEXT`, `PERSONAS`, `CONSTRAINTS`,
 `STOP AT`, `DONE WHEN` and `REPORT` (the parts of R6). The `DONE WHEN` of the task
@@ -323,6 +326,17 @@ member copies `GOAL` into `TASK GOAL`, and the items of `DONE WHEN`, each with
 its ID, into `TASK DONE WHEN`, word for word (R6). The byte check of that copy
 belongs to the orchestrator task, as do the deny rules that keep the other
 members from writing `task-brief.md`.
+
+**The design file.** In a team with an architect, the design of a task is
+`outputs/design-<member>.md`, from the template `design`
+([ADR 0065](90-decisions/0065-an-architect-writes-the-design.md); the core
+protocol [`design-file`](../library/protocols/design-file.md) says who writes
+and reads it). It is one document with no round section. `task check` reads it
+as it reads a report: the values of `VERDICT`, the conditions of `DONE WHEN`,
+and an open question for `blocked` or `needs-decision`. Its field
+`CHANGE KINDS` has the form and the check of `DEPENDENTS`. A design that is
+`done` has no field whose whole value is the word `open`, which its writer puts
+into a field that is not filled yet (`unfilled-field`).
 
 **Field lines.** A template is Markdown. `task check` reads three kinds of line:
 
@@ -1077,8 +1091,8 @@ is missing, the lead tells the user and removes nothing by hand
   environment of a process and for the login file of Claude Code, are in
   the table of
   [ADR 0053](90-decisions/0053-start-and-stop.md#boundaries-and-rules).
-  `lead`, `developer`, `reviewer` and `adversarial-reviewer` add to these
-  lists and remove from them
+  `lead`, `developer`, `reviewer`, `adversarial-reviewer` and `architect` add to
+  these lists and remove from them
   ([generator design, section 8](20-config-generator.md#8-merge-rules)),
   so each rule of `claude` is written one time. In the `manual` mode, each
   other `Bash` command asks the user. A prefix rule does not match
@@ -1200,7 +1214,7 @@ is missing, the lead tells the user and removes nothing by hand
   |---|---|
   | `done` (report) | Compare the evidence of each `DONE WHEN` item, run the gates of the task, rewrite `status.md`, and give the work to the next member or reviewer |
   | `blocked` (report or review) | Read `OPEN`, give the member the missing input in a new round file, or ask the user when only the user can give it |
-  | `needs-decision` (report) | Answer the question in the next round file. When the brief, the plan and the earlier owner decisions do not answer it, "Questions after the batch" of the core protocol `task-design` says who decides |
+  | `needs-decision` (report) | Answer the question in the next round file. When the brief, the plan and the earlier owner decisions do not answer it, "Questions after the batch" of the core protocol `task-design` says who decides; a question about a design goes to its architect (core protocol `design-file`) |
   | `failed` (report) | Read `EVIDENCE`, write a new round file that changes the approach or the scope, and tell the user when the same task fails twice |
   | a value of a review | What "Review round" of the core protocol `review-round` says |
   | a value of a verdict | What "Merge verdict" of the core protocol `merge-verdict` says |
@@ -1248,7 +1262,7 @@ is missing, the lead tells the user and removes nothing by hand
   of [ADR 0018](90-decisions/0018-review-rules-in-core.md)). A reviewer writes its
   own findings before it reads a report or the register: the fragment
   [`own-findings-first.md`](../library/fragments/own-findings-first.md) holds the
-  part that it shares with the adversarial reviewer. The prompt also asks for the review
+  part that it shares with the adversarial reviewer and the architect. The prompt also asks for the review
   of a plan, and for the top risks of the brief first: the role `reviewer` of the core
   protocol [`task-design`](../library/protocols/task-design.md) has the rules.
 - `adversarial-reviewer` gives the merge verdict of a task, and the review of a plan. Its
@@ -1303,7 +1317,18 @@ is missing, the lead tells the user and removes nothing by hand
   checked. It writes no `report-<member>.md`, puts its probes in
   `outputs/probes-<member>/` of the task folder and not in a worktree,
   changes no file in a worktree, and does not commit.
-- The rubric that `reviewer` and `adversarial-reviewer` share is the
+- `architect` writes the design of a task before any code, and checks that the
+  build matches it (core protocol
+  [`design-file`](../library/protocols/design-file.md),
+  [ADR 0065](90-decisions/0065-an-architect-writes-the-design.md)). The default
+  team has no member on it. It runs on opus with high effort (owner decision of
+  2027-01-01). It adds three `Edit` rules,
+  `Edit(/{{team.work_dir}}/*/outputs/design-{{persona.name}}.md)` for its design,
+  `Edit(/{{team.work_dir}}/*/outputs/review-{{persona.name}}.md)` for a fit check
+  and `Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)` for its
+  data folder. Its deny rules are those of `reviewer`, and it sets the guard
+  class `worktree`, so it changes no file of a worktree.
+- The rubric that `reviewer`, `adversarial-reviewer` and `architect` share is the
   fragment `fragments/review-rubric.md`. It ranks a finding by its result:
   P0 blocker, P1 must fix, P2 fix or defer (the lead decides), P3
   nit (not reported). Only P0 and P1 stop the merge. A gap in test code is
@@ -1315,7 +1340,7 @@ is missing, the lead tells the user and removes nothing by hand
   ranks the violations of the design quality standard and a design choice with no
   recorded reason, so the ranking has one home.
 - The design quality standard is the fragment `fragments/design-quality.md`.
-  `developer`, `reviewer` and `adversarial-reviewer` include it. It asks for
+  `developer`, `reviewer`, `adversarial-reviewer` and `architect` include it. It asks for
   one home for each rule, no conflicts, cohesive and not disjoint code, only
   the complexity that the requirements need, aligned and cohesive docs, no
   orphans and no filler. It includes the fragment
@@ -1357,7 +1382,7 @@ is missing, the lead tells the user and removes nothing by hand
   and, for `findings.md`, of
   [ADR 0049](90-decisions/0049-merge-gate-in-core.md#boundaries-and-rules).
 - The nine deny rules for the instruction files of `lead`, `developer`,
-  `reviewer` and `adversarial-reviewer` keep a member from writing
+  `reviewer`, `adversarial-reviewer` and `architect` keep a member from writing
   `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md` in the work folder: the allow
   rule `*/*.md` of the lead matches `<task>/CLAUDE.md`, and in the `auto` mode
   no allow rule binds. Claude Code loads no `CLAUDE.md` from a folder in

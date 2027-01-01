@@ -281,15 +281,15 @@ func besideRules() []contractRule {
 	}
 }
 
-// TestContractRulesCoverProtocols checks that the rows hold each part of each
-// role section of the protocols, so that a sentence that a later change adds
+// TestContractRulesCoverProtocols checks that the rows, with those of
+// [designRules], hold each part of each role section of the protocols, so that a sentence that a later change adds
 // needs a row. Headings are not rules.
 func TestContractRulesCoverProtocols(t *testing.T) {
 	t.Parallel()
 
-	rules := contractRules()
+	rules := slices.Concat(contractRules(), designRules())
 	heading := regexp.MustCompile(`(?m)^#.*$`)
-	compared := testutil.CountCases(t, 13)
+	compared := testutil.CountCases(t, 17)
 	for _, section := range phraseTexts(t, corelib.FS) {
 		_, role, ok := strings.Cut(section.name, "#")
 		if !ok {

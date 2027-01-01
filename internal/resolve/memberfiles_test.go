@@ -22,9 +22,9 @@ import (
 )
 
 // taskFile matches the name of a file or folder of a task folder that belongs
-// to one member: brief, report, review, verdict, probes and data. A data
+// to one member: brief, report, review, verdict, design, probes and data. A data
 // folder has a name after "data-", so that the folder "data/" is none.
-var taskFile = regexp.MustCompile(`\b(?:(?:brief|report|review|verdict)` +
+var taskFile = regexp.MustCompile(`\b(?:(?:brief|report|review|verdict|design)` +
 	`(?:-(?:<[a-z ]+>|\*|[A-Za-z0-9_]+))*\.md|probes(?:-(?:<[a-z ]+>|[A-Za-z0-9_]+))*/` +
 	`|data(?:-(?:<[a-z ]+>|[A-Za-z0-9_]+))+/)`)
 
@@ -34,6 +34,7 @@ const (
 	kindReport  = "report"
 	kindReview  = "review"
 	kindVerdict = "verdict"
+	kindDesign  = "design"
 	kindProbes  = "probes"
 	kindData    = "data"
 )
@@ -64,6 +65,7 @@ func namesOf(member string) map[string][]string {
 		kindReport:  {"report-" + member + ".md"},
 		kindReview:  {"review-" + member + ".md"},
 		kindVerdict: {"verdict-<n>-" + member + ".md", "verdict-*-" + member + ".md"},
+		kindDesign:  {"design-" + member + ".md"},
 		kindProbes:  {"probes-" + member + "/"},
 		kindData:    {"data-" + member + "/"},
 	}
@@ -136,6 +138,8 @@ func TestOwnKind(t *testing.T) {
 		{"review-a-2.md", kindReview, true},
 		{"verdict-<n>-a-2.md", kindVerdict, true},
 		{"verdict-*-a-2.md", kindVerdict, true},
+		{"design-a-2.md", kindDesign, true},
+		{"design-a.md", kindDesign, false},
 		{"probes-a-2/", kindProbes, true},
 		{"brief-a-2-fix-<n>.md", kindBrief, true},
 		{"brief-a-2-fix-*.md", kindBrief, true},
@@ -158,7 +162,7 @@ func TestOwnKind(t *testing.T) {
 		{"data-a/", kindData, false},
 		{"data-<name>/", kindData, false},
 	}
-	compared := testutil.CountCases(t, 26)
+	compared := testutil.CountCases(t, 28)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -377,7 +381,7 @@ func personaRefs(t *testing.T, files map[string]string) []string {
 }
 
 // wantMembers is the number of members of the team of twoMembersEach.
-const wantMembers = 12
+const wantMembers = 14
 
 // twoMembersEach builds a team with two members for each persona of
 // personaRefs: one named as the persona and one with the suffix -2.
@@ -407,6 +411,7 @@ func TestMembersNameOwnTaskFiles(t *testing.T) {
 		"developer":            {kindData, kindReport},
 		"reviewer":             {kindData, kindReview},
 		"adversarial-reviewer": {kindProbes, kindVerdict},
+		architect:              {kindData, kindDesign, kindReview},
 		"process-steward":      {kindBrief, kindData, kindReport},
 	}
 	team := twoMembersEach(t)
@@ -430,7 +435,7 @@ func TestMembersNameOwnTaskFiles(t *testing.T) {
 			t.Errorf("member %s names own files of the kinds %q, want %q", m.Name, got.kinds, want)
 		}
 	}
-	const wantPersonas = 6
+	const wantPersonas = 7
 	if len(personas) != wantPersonas || compared != wantMembers {
 		t.Errorf("compared %d personas and %d members, want %d and %d",
 			len(personas), compared, wantPersonas, wantMembers)

@@ -1,5 +1,6 @@
 patches: core:teams/default
 members:
   developer-2: {persona: core:personas/developer}
+  architect: {persona: core:personas/architect}
   reviewer-2: {persona: core:personas/reviewer}
   process-steward: {persona: project:personas/process-steward}

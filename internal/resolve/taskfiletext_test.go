@@ -585,6 +585,8 @@ var templatePath = regexp.MustCompile(`\{\{team\.task_templates_dir\}\}/([a-z-]+
 // template.
 func TestPromptTemplateNamesExist(t *testing.T) {
 	t.Parallel()
+	// The design is the template of a team with an architect.
+	names := append(templateNames(), "design")
 	seen := map[string]bool{}
 	files := 0
 	for _, glob := range []string{"personas/*.yaml", "fragments/*.md", "protocols/*.md"} {
@@ -600,17 +602,17 @@ func TestPromptTemplateNamesExist(t *testing.T) {
 			files++
 			for _, m := range templatePath.FindAllStringSubmatch(string(b), -1) {
 				seen[m[1]] = true
-				if !slices.Contains(templateNames(), m[1]) {
+				if !slices.Contains(names, m[1]) {
 					t.Errorf("%s names the template %s, which the core lacks", p, m[1])
 				}
 			}
 		}
 	}
-	const wantFiles = 27
+	const wantFiles = 29
 	if files != wantFiles {
 		t.Errorf("read %d files, want %d", files, wantFiles)
 	}
-	for _, name := range templateNames() {
+	for _, name := range names {
 		if !seen[name] {
 			t.Errorf("no core persona, fragment or protocol names the template %s", name)
 		}

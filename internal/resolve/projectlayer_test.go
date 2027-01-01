@@ -190,6 +190,7 @@ func projectMarks() map[string][]string {
 	// items are the marks of the fragment backlog-rows.md, which the lead does not include.
 	items := []string{itemNoWrite, itemReport, itemBriefConflict, itemException, itemLessonWait}
 	developerMarks := slices.Concat(items, []string{
+		designBuildMark,
 		"10. **Red run.**", "- Check 5, docs agree. Lesson `I-98`:", "- Check 6, same kind. Trial `I-100`:",
 		"`sh scripts/same-kind.sh '<pattern>'`",
 		"- Check 7, checks and simplify. The linter is `make lint` and the full checks are `make check`.",
@@ -211,13 +212,31 @@ func projectMarks() map[string][]string {
 		adversarial: slices.Concat(items,
 			[]string{
 				probeRules, rulesInWorktree, adversarialPlanReview, adversarialScratch, adversarialClone,
+				designReviewMark,
 			},
 			shared),
-		lead: slices.Concat(leadMarks(), shared),
+		lead: slices.Concat(leadMarks(), []string{designLeadMark, designRule9, designRule23}, shared),
 		stewardName: slices.Concat(stewardMarks(), reasonSentences(),
-			[]string{waitsOnColumn, noteLessonID, noteSearchIndex}),
+			[]string{designBuildMark, waitsOnColumn, noteLessonID, noteSearchIndex}),
+		architect: slices.Concat([]string{rulesInWorktree, architectNotes}, shared),
 	}
 }
+
+// The marks of a team with an architect: a sentence of each role of the core
+// protocol design-file that a patch includes, the words of the lead rules 9 and
+// 23 that send the search to the architect, and where the architect writes its
+// process notes.
+const (
+	designLeadMark   = "This rule, and not \"Plan review\", says which of these tasks needs a written plan."
+	designBuildMark  = "A design that your brief names is the plan of the task."
+	designReviewMark = "When your brief names a design as the plan, break it for completeness and fit, " +
+		"not only for flaws:"
+	designRule9 = "In a task with a design, the architect does the searches of this rule, in `CHANGE KINDS`, " +
+		"and not you: its brief asks for them, and `DEPENDENTS` of the brief of a developer points there."
+	designRule23 = "In a task with a design, the architect names the generated texts in `CHANGE KINDS`, " +
+		"and the field points there and still asks for the prompts before and after."
+	architectNotes = "In a fit check, it is `review-architect.md`, in `### Process notes` at the end of each round."
+)
 
 // rule26 is the whole of rule 26 of the lead. It names item d of rule 13 as the
 // one home of the commit check and of the place where it runs, and links to
@@ -518,7 +537,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 
 	_, built := buildProjectLayer(t)
 
-	const wantMembers = 7
+	const wantMembers = 8
 	if len(built.Members) != wantMembers {
 		t.Fatalf("the team has %d members, want %d", len(built.Members), wantMembers)
 	}
@@ -526,7 +545,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 217)
+	comparedMarks := testutil.CountCases(t, 232)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {

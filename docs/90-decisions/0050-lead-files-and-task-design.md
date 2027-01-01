@@ -1,6 +1,6 @@
 # ADR 0050: The files of the lead and the design of a task
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0065](0065-an-architect-writes-the-design.md) (a design question goes to the architect, and the plan of a task can be a design)
 - Date: 2026-12-23
 - Amends: [ADR 0018](0018-review-rules-in-core.md) (the lead decides an owner question
   after the batch, and lists its rulings before a landing),

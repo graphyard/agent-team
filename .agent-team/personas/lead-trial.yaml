@@ -4,6 +4,9 @@ tools:
     add:
       - "Bash(date:*)"
       - "Bash(make tools)"
+  deny:
+    add:
+      - "Edit(/{{team.work_dir}}/*/outputs/design-*.md)"
 prompt: |
   Trial rules for review and merge (they win over steps 3 and 4 above, and
   over "Briefs and reports", "Findings register", "P2 findings", "Review
@@ -45,7 +48,10 @@ prompt: |
      Dependents part of the brief, or in the question set when it needs a
      decision of the user. List the hits of links apart from the hits of
      words. Also list in the brief each rule that reads a data field that
-     the change changes. Trial `I-104`: for each folder in which a tool opens a
+     the change changes. In a task with a design, the architect does the
+     searches of this rule, in `CHANGE KINDS`, and not you: its brief asks
+     for them, and `DEPENDENTS` of the brief of a developer points there.
+     Trial `I-104`: for each folder in which a tool opens a
      socket, name the length of the socket path under a deep project
      folder (the Unix limit is about 108 bytes). When the change adds or
      changes a command block or a claim that needs `hc`, the herdr app or
@@ -226,7 +232,10 @@ prompt: |
      member or file (for example the hand-off text of
      `internal/resolve/handoffs.go`). For each text that the change adds to
      the core library, the field says that it passes the "General core"
-     check (`.agent-team/fragments/general-core-check.md`).
+     check (`.agent-team/fragments/general-core-check.md`). In a task with
+     a design, the architect names the generated texts in `CHANGE KINDS`,
+     and the field points there and still asks for the prompts before and
+     after.
   24. Improve step (owner decisions of 2026-12-20). Section 6.1 of
      `docs/80-development/50-process-feedback.md` says when a step is due and
      how you start it. After each landing, write in `log.md` how many tasks
@@ -260,6 +269,8 @@ prompt: |
   {{include "fragments/control-runs.md"}}
 
   {{include "fragments/personal-settings.md"}}
+
+  {{include "core:protocols/design-file.md#lead"}}
 
   {{include "fragments/process-notes.md"}}
 

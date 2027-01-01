@@ -268,7 +268,7 @@ func TestTemplateNamesAreKinds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the personas: %v", err)
 	}
-	const wantPersonas = 6
+	const wantPersonas = 7
 	if len(personas) != wantPersonas {
 		t.Errorf("%d persona files, want %d", len(personas), wantPersonas)
 	}

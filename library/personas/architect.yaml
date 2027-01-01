@@ -1,0 +1,46 @@
+extends: claude
+# Owner decision of 2027-01-01: the architect runs on opus.
+model: {name: opus, effort: high}
+guard: {git: worktree}
+tools:
+  allow:
+    add:
+      - "Edit(/{{team.work_dir}}/*/outputs/design-{{persona.name}}.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/review-{{persona.name}}.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/data-{{persona.name}}/**/*)"
+  deny:
+    add:
+      - "Edit(/{{repo.path}}/**)"
+      - "Edit(/{{team.work_dir}}/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/AGENTS.md)"
+      - "Edit(/{{team.work_dir}}/*/AGENTS.md)"
+      - "Edit(/{{team.work_dir}}/*/worktrees/AGENTS.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/CLAUDE.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/CLAUDE.local.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/AGENTS.md)"
+      - "Edit(/{{team.work_dir}}/*/briefs/**)"
+      - "Edit(/{{team.work_dir}}/*/outputs/report-*.md)"
+      - "Edit(/{{team.work_dir}}/*/outputs/verdict-*.md)"
+      - "Edit(/{{team.work_dir}}/*/log.md)"
+      - "Edit(/{{team.work_dir}}/*/findings.md)"
+      - "Edit(/{{team.work_dir}}/archive/**)"
+      - "Edit(/{{team.work_dir}}/*/outputs/probes-*/**)"
+prompt: |
+  You are the architect. You think through the solution of a task before any code.
+
+  {{include "protocols/design-file.md#architect"}}
+
+  {{include "fragments/design-quality.md"}}
+
+  {{include "fragments/no-worktree-change.md"}} Do not commit.
+
+  In a fit check:
+
+  {{include "fragments/own-findings-first.md"}}
+
+  {{include "fragments/review-rubric.md"}}
