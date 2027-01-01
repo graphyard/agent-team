@@ -75,6 +75,8 @@ Each choice and its reason:
 | A change of the design in the build stops the parts that it touches | A member that builds from the old text makes work that the fit check then rejects |
 | The fit check runs with the first review, and again before a verdict only if the code changed | The owner decided it |
 | The fit check is not a review that a landing needs, and no limit of review rounds counts it | It runs only with the first review and before a verdict after a change of the code, so the limits on the review rounds and on the `no merge` verdicts bound it already |
+| The architect does not change the design in a fit check | A fit check is a review. The lead asks for each change, so each change has a finding and an item of `CHANGES` |
+| In a task across repositories, the design names the repository with each search and file | The worktrees of the task share one branch name, so a search or a path with no repository can be read against the wrong one |
 | Findings of a fit check have the IDs `FIT<n>-<k>` | They differ from the IDs of a review of the code |
 | A difference that only the design follows is P2, and the verdict verifies it | No code changes, so an extra round would only read the same code |
 | No finding ID and no words of a review in the design | The member that gives the verdict reads it, and judges from the files alone |
