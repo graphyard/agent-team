@@ -4,6 +4,7 @@
 package resolve_test
 
 import (
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -224,6 +225,39 @@ func rulesFor(member string, texts []string) []contractRule {
 		rules[i] = contractRule{text: text, members: []string{member}}
 	}
 	return rules
+}
+
+// TestArchitectPersona checks the parts of the core architect that no rule of
+// the protocol design-file pins: its model, its git guard, and the text that it
+// writes or includes itself.
+func TestArchitectPersona(t *testing.T) {
+	t.Parallel()
+	m := member(t, designTeam(t), architect)
+	// Owner decision of 2027-01-01: the architect runs on opus.
+	if got := m.Persona["model"]; !reflect.DeepEqual(got, model("opus", "high")) {
+		t.Errorf("model = %v, want opus with high effort", got)
+	}
+	if got := sub(t, m.Persona, "guard")["git"]; got != "worktree" {
+		t.Errorf("guard git = %v, want worktree", got)
+	}
+	prompt := words(personaPrompt(t, m))
+	compared := testutil.CountCases(t, 5)
+	for _, text := range []string{
+		"You are the architect. You think through the solution of a task before any code.",
+		"This standard is a requirement of each change.",
+		"make no link from the copy into a worktree. Do not commit.",
+		"In a fit check: Write your own findings before you read a report of another member, " +
+			"also when your brief names the report.",
+		"Rank each finding with this rubric.",
+	} {
+		t.Run(text[:12], func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			if got := strings.Count(prompt, text); got != 1 {
+				t.Errorf("the prompt has %q %d times, want 1", text, got)
+			}
+		})
+	}
 }
 
 // TestDesignRules checks that each rule of the protocol design-file is one time

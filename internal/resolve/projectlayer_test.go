@@ -218,7 +218,9 @@ func projectMarks() map[string][]string {
 		lead: slices.Concat(leadMarks(), []string{designLeadMark, designRule9, designRule23}, shared),
 		stewardName: slices.Concat(stewardMarks(), reasonSentences(),
 			[]string{designBuildMark, waitsOnColumn, noteLessonID, noteSearchIndex}),
-		architect: slices.Concat([]string{rulesInWorktree, architectNotes}, shared),
+		architect: slices.Concat([]string{
+			probeRules, rulesInWorktree, generalCoreMark, taskFileKindsMark, architectNotes, architectNoteParts,
+		}, shared),
 	}
 }
 
@@ -236,6 +238,11 @@ const (
 	designRule23 = "In a task with a design, the architect names the generated texts in `CHANGE KINDS`, " +
 		"and the field points there and still asks for the prompts before and after."
 	architectNotes = "In a fit check, it is `review-architect.md`, in `### Process notes` at the end of each round."
+	// The first lines of the fragments general-core-check and task-file-kinds.
+	generalCoreMark    = "**General core.** The core library serves any project."
+	taskFileKindsMark  = "## Task file kinds Trial `I-36`."
+	architectNoteParts = "Note the parts of a brief that were unclear or wrong, each question or fit finding " +
+		"that your design should have answered, and friction of tools and permissions."
 )
 
 // rule26 is the whole of rule 26 of the lead. It names item d of rule 13 as the
@@ -545,7 +552,7 @@ func TestProjectPatchesBuild(t *testing.T) {
 	marks := projectMarks()
 	compared := testutil.CountCases(t, wantMembers)
 	// Each mark counts, so a member name with no match cannot hide its marks.
-	comparedMarks := testutil.CountCases(t, 232)
+	comparedMarks := testutil.CountCases(t, 236)
 
 	for _, m := range built.Members {
 		t.Run(m.Name, func(t *testing.T) {
