@@ -25,9 +25,9 @@ minutes to at most 75. Within that limit:
   new bash that breaks it. A pin also needs a change for each new version.
 - Keep the limit of 10 minutes for a package. Two packages reached it in the
   macOS run of 2026-12-28, so many tests did not run to their end.
-- Keep the limit of 30 minutes of `make test` for a package. In the macOS run of
-  2027-01-01, `internal/claude` took 1798 seconds with the race detector, 2
-  seconds less than that limit.
+- Keep the limit of 30 minutes of `make test` for a package. In the first macOS
+  run of 2027-01-01, `internal/claude` took 1798 seconds with the race detector,
+  2 seconds less than that limit.
 - Run the job without the race detector. The estimate for `internal/claude`
   without it was 17 to 34 minutes, which does not surely fit in 30, and no run
   measured it. Also, no run then looks for a data race in the code that only macOS
@@ -50,12 +50,12 @@ the macOS run finished took 1 to 17 times as long there as on Linux: about 4
 times for the tests of `internal/claude`, and 7 for the slowest large package.
 The estimate for `internal/claude` with the race detector was 25 to 46 minutes.
 
-The run 53166230925 of 2027-01-01 was the first one with these limits. It had 3
-processors and a limit of 1333 processes. `internal/claude` took 1798 seconds
-and `cmd/agent-team` 503 seconds, in one run of all packages with the race
-detector, and the test step ran from 16:30 to 17:01 UTC. The run failed: 8
-tests did not expect what macOS does differently from Linux. No package reached
-its limit.
+The run 53186069002 of 2027-01-01 passed on `5f00e503` with these limits. It had
+3 processors and a limit of 1333 processes. `internal/claude` took 1716 seconds
+and `cmd/agent-team` 431 seconds, in one run of all packages with the race
+detector. The test step ran from 19:13 to 19:42 UTC, and the whole job from
+19:13 to 19:43 UTC. The first run of that day, 53166230925, failed, and
+`internal/claude` took 1798 seconds there.
 
 `go test` runs the packages at the same time. A package that reaches its limit
 leaves 15 minutes of the limit of the job for all other work of the job, before
