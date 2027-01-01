@@ -1358,6 +1358,13 @@
       "content_hash": "sha256:3f450d9b83ba0d4f6eef0f49b154fbb17363a63ff59ab73756a05a1bff9fef78"
     },
     {
+      "name": "design",
+      "library": "core",
+      "path": "task-templates/design.md",
+      "version": "0.1.0",
+      "content_hash": "sha256:37b65dab2552bd1e8e93e60dc04176a3bb6a5d7b13722f734b82b4a4c162a82c"
+    },
+    {
       "name": "findings",
       "library": "core",
       "path": "task-templates/findings.md",

@@ -88,7 +88,8 @@ func layoutCases(t *testing.T) []layoutCase {
 			name: "a wrong name in outputs", in: good.with("outputs/report.md", "x"), checked: 4,
 			want: []string{
 				"report.md: file-name: is not the name of a task file: use task-brief.md, brief-<member>.md, " +
-					"brief-<member>-fix-<n>.md, report-<member>.md, review-<member>.md, verdict-<n>-<member>.md, " +
+					"brief-<member>-fix-<n>.md, report-<member>.md, review-<member>.md, " +
+					"design-<member>.md, verdict-<n>-<member>.md, " +
 					"findings.md, status.md or log.md",
 			},
 		},
@@ -260,7 +261,7 @@ func strayCases(t *testing.T) []layoutCase {
 			want: []string{
 				"probes-adversarial-reviewer: file-name: is not the name of a task file: use task-brief.md, " +
 					"brief-<member>.md, brief-<member>-fix-<n>.md, report-<member>.md, review-<member>.md, " +
-					"verdict-<n>-<member>.md, findings.md, status.md or log.md",
+					"design-<member>.md, verdict-<n>-<member>.md, findings.md, status.md or log.md",
 			},
 		},
 		{

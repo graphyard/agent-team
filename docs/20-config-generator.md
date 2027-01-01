@@ -3600,7 +3600,7 @@ built.
   A repeated name is checked once. Without a `<file>`, the command checks each
   regular file at the top, in `briefs/` and in `outputs/` whose name is
   `task-brief.md`, `findings.md`, `status.md` or `log.md`, or starts with `brief`,
-  `report`, `review` or `verdict` and ends in `.md`. It checks the files of no
+  `report`, `review`, `verdict` or `design` and ends in `.md`. It checks the files of no
   other folder. For a path in `DESIGN CHOICES` it looks in `worktrees/`: it
   follows a link in the path of the file, and a link in place of `worktrees/` itself.
   A link in place of one worktree is no worktree.

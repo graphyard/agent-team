@@ -41,8 +41,8 @@ func fullPrompt(t *testing.T, name string) string {
 }
 
 // TestLeadPromptTemplates checks A14 and A25: the lead prompt names each of the
-// 10 templates once, names the command, and has the rules for status.md and
-// log.md.
+// 10 templates of a team with no architect once, names the command, and has the
+// rules for status.md and log.md.
 func TestLeadPromptTemplates(t *testing.T) {
 	t.Parallel()
 	prompt := fullPrompt(t, lead)

@@ -680,7 +680,7 @@ their use by the orchestrator, belong to the
 checks the task files of a task folder against the templates in effect and the
 rules for the three files of the lead. The folder of a file follows from its name:
 `task-brief.md`, `findings.md`, `status.md` and `log.md` are at the top, a brief is
-in `briefs/`, and a report, a review and a verdict are in `outputs/`
+in `briefs/`, and a report, a review, a verdict and a design are in `outputs/`
 ([ADR 0047](90-decisions/0047-subfolders-of-a-task-folder.md)). `--landing` is the
 form for a landing ("The three files of the lead"). A `<file>` is
 the bare name. The lead runs the command on a file before it hands the file

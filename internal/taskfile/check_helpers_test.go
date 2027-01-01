@@ -136,7 +136,7 @@ func (f fields) text(title string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// coreTemplates returns the 10 templates of the core library by name.
+// coreTemplates returns the 11 templates of the core library by name.
 func coreTemplates(t *testing.T) map[string][]byte {
 	t.Helper()
 	out := map[string][]byte{}
@@ -175,7 +175,7 @@ func taskBrief(t *testing.T) fields {
 func brief(t *testing.T, tmpl, member string) fields {
 	t.Helper()
 	return filled(t, tmpl, map[string]string{
-		"TEMPLATE": tmpl, fTaskID: folderName, "MEMBER": member, "ROUND": "first brief", "BUILDS ON": noneValue,
+		fTemplate: tmpl, fTaskID: folderName, fMember: member, "ROUND": "first brief", "BUILDS ON": noneValue,
 		"TASK GOAL": "Add the thing", "TASK DONE WHEN": taskItems, fDoneWhen: validItems,
 		fDependents: "none: no name is added", fCommit: someCommit, "VERDICT NUMBER": "1",
 	})
@@ -191,7 +191,7 @@ func round(t *testing.T, n int, builds string) fields {
 func output(t *testing.T, tmpl string) fields {
 	t.Helper()
 	over := map[string]string{
-		"VERDICT": doneValue, "FILE": noneValue, "OPEN": noneValue, fDoneWhen: metItems,
+		fVerdict: doneValue, fFile: noneValue, fOpen: noneValue, fDoneWhen: metItems,
 		fCommit: someCommit, "FINDINGS": zeroCounts, fChoices: "none: a bug fix only",
 	}
 	switch tmpl {
@@ -255,7 +255,8 @@ func pathOf(name string) string {
 		return name
 	case strings.HasPrefix(name, "brief"):
 		return "briefs/" + name
-	case strings.HasPrefix(name, "report"), strings.HasPrefix(name, "review"), strings.HasPrefix(name, "verdict"):
+	case strings.HasPrefix(name, "report"), strings.HasPrefix(name, "review"), strings.HasPrefix(name, "verdict"),
+		strings.HasPrefix(name, "design"):
 		return "outputs/" + name
 	default:
 		return name

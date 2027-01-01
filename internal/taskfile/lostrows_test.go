@@ -160,7 +160,9 @@ func TestNoRowIsLost(t *testing.T) {
 	t.Parallel()
 	// The check of findings.md reads no template, so each one has only one field.
 	field := []byte("A: x\n")
-	l := &lostRows{templates: map[string][]byte{tTaskBrief: field, tReport: field, tReview: field, tVerdict: field}}
+	l := &lostRows{templates: map[string][]byte{
+		tTaskBrief: field, tReport: field, tReview: field, tVerdict: field, tDesign: field,
+	}}
 	t.Cleanup(func() {
 		o, f, g, x := l.withOpen.Load(), l.fenced.Load(), l.good.Load(), l.other.Load()
 		if o != 39414 || f != 246 || g != 1454 || x != 20766 {

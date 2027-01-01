@@ -20,7 +20,7 @@ const (
 	briefSuffix = "-brief"
 	// nameForms lists the names of the task files, for the message of file-name.
 	nameForms = "task-brief.md, brief-<member>.md, brief-<member>-fix-<n>.md, report-<member>.md, " +
-		"review-<member>.md, verdict-<n>-<member>.md, findings.md, status.md or log.md"
+		"review-<member>.md, design-<member>.md, verdict-<n>-<member>.md, findings.md, status.md or log.md"
 	// maxListed is the most missing round numbers that a message lists.
 	maxListed = 10
 	// listSep joins the names in a list, and itemSep the problems of one field.
@@ -46,7 +46,7 @@ func dirOf(name string) string {
 	if tf.kind == kindBrief {
 		return BriefsDir
 	}
-	if tf.kind == kindReport || tf.kind == kindReview || tf.kind == kindVerdict {
+	if tf.kind == kindReport || tf.kind == kindReview || tf.kind == kindVerdict || tf.kind == kindDesign {
 		return outputsDir
 	}
 	return topDir
@@ -91,10 +91,10 @@ type folder struct {
 
 // Check checks the task files of a task folder against the templates. The task
 // brief, findings.md, status.md and log.md are at the top of the folder, a brief
-// in briefs/ and a report, a review or a verdict in outputs/; a file in another
+// in briefs/ and a report, a review, a verdict or a design in outputs/; a file in another
 // of these places is misplaced. A name is the bare name of a file. With no names
 // it checks each regular file of these three places that has a name of the first
-// four files, or starts with brief, report, review or verdict and ends in .md,
+// four files, or starts with brief, report, review, verdict or design and ends in .md,
 // and it reports a probe or data folder at the top; with names it checks those
 // files, each one time. When a checked brief
 // has a TEMPLATE field, it also checks task-brief.md, which the conditions of
@@ -166,7 +166,7 @@ func openFolder(
 	for name, data := range templates {
 		f.headers[name] = HeaderFields(data)
 	}
-	for _, name := range []string{templateTaskBrief, templateReport, templateReview, templateVerdict} {
+	for _, name := range []string{templateTaskBrief, templateReport, templateReview, templateVerdict, templateDesign} {
 		if len(f.headers[name]) == 0 {
 			return nil, fmt.Errorf("%w: %s", ErrNoTemplates, name)
 		}
@@ -298,7 +298,7 @@ func (f *folder) checkFile(s *sink) {
 	case kindBrief:
 		f.checkBrief(s, tf, data)
 		f.checkSequence(s, tf)
-	case kindReport, kindReview, kindVerdict:
+	case kindReport, kindReview, kindVerdict, kindDesign:
 		f.checkOutput(s, tf, data)
 	case kindFindings:
 		checkRegister(s, parseRegister(data))
@@ -414,7 +414,7 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 		}
 	}
 	if v, ok := values[fieldDependents]; ok {
-		checkDependents(s, v)
+		checkDependents(s, fieldDependents, v)
 		// Only a brief for a change has DEPENDENTS, and only a change fixes a finding.
 		if tf.round > 0 {
 			f.checkRepeatedKinds(s, values[fieldOpenFindings])
@@ -422,14 +422,15 @@ func (f *folder) checkBrief(s *sink, tf taskFile, data []byte) {
 	}
 }
 
-// checkDependents checks a DEPENDENTS value.
-func checkDependents(s *sink, value string) {
+// checkDependents checks the value of a field that says what depends on the
+// change: DEPENDENTS of a brief, or CHANGE KINDS of a design.
+func checkDependents(s *sink, field, value string) {
 	if msg := noneProblem(value); msg != "" {
 		s.addf(EmptyField, `%s %s: write what depends on each thing that the change touches, or "none: <reason>"`,
-			fieldDependents, msg)
+			field, msg)
 	}
 	if msg := searchProblem(value); msg != "" {
-		s.addf(NoControl, "%s %s", fieldDependents, msg)
+		s.addf(NoControl, "%s %s", field, msg)
 	}
 }
 
@@ -609,8 +610,8 @@ func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 	return outputBrief{}, false
 }
 
-// checkOutput checks a report, a review or a verdict against the template of its
-// kind and against the brief that it answers.
+// checkOutput checks a report, a review, a verdict or a design against the
+// template of its kind and against the brief that it answers.
 func (f *folder) checkOutput(s *sink, tf taskFile, data []byte) {
 	brief, ok := f.briefOf(s, tf)
 	if !ok {
@@ -625,13 +626,33 @@ func (f *folder) checkOutput(s *sink, tf taskFile, data []byte) {
 	checkOutputDoneWhen(s, tf, values, brief)
 	checkOpenFit(s, tf, values)
 	f.checkChoices(s, values)
+	if tf.kind == kindDesign {
+		f.checkDesign(s, values)
+	}
 }
 
-// checkOpenFit checks that a report that is blocked or needs a decision has an
-// open question for the lead.
+// checkDesign checks the fields that only a design has: CHANGE KINDS, and that a
+// design that is done left no field open.
+func (f *folder) checkDesign(s *sink, values map[string]string) {
+	if v, ok := values[fieldChangeKinds]; ok {
+		checkDependents(s, fieldChangeKinds, v)
+	}
+	if values[fieldVerdict] != verdictDone {
+		return
+	}
+	for _, field := range f.headers[templateDesign] {
+		if isOpenWord(values[field.Name]) {
+			s.addf(UnfilledField, "the field %s is left open, but %s is %s: fill it, or report %s",
+				field.Name, fieldVerdict, verdictDone, verdictNeeds)
+		}
+	}
+}
+
+// checkOpenFit checks that a report or a design that is blocked or needs a
+// decision has an open question for the lead.
 func checkOpenFit(s *sink, tf taskFile, values map[string]string) {
 	verdict, open := values[fieldVerdict], values[fieldOpen]
-	if tf.kind == kindReport && (verdict == verdictBlocked || verdict == verdictNeeds) && isNoneWord(open) {
+	if tf.kind.reportsWork() && (verdict == verdictBlocked || verdict == verdictNeeds) && isNoneWord(open) {
 		s.addf(OpenFit, "%s is %q, but %s %s needs an open question for the lead",
 			fieldOpen, open, fieldVerdict, verdict)
 	}
@@ -684,7 +705,7 @@ func checkOutputDoneWhen(s *sink, tf taskFile, values map[string]string, brief o
 			bad = append(bad, fmt.Sprintf("%s is not a condition of %s", id, brief.name))
 		}
 	}
-	if values[fieldVerdict] == verdictDone && tf.kind == kindReport && len(got.unmet) > 0 {
+	if values[fieldVerdict] == verdictDone && tf.kind.reportsWork() && len(got.unmet) > 0 {
 		bad = append(bad, fmt.Sprintf("%s is %s, but %s is not met",
 			fieldVerdict, verdictDone, strings.Join(got.unmet, listSep)))
 	}

@@ -17,10 +17,15 @@ const (
 	kindReport
 	kindReview
 	kindVerdict
+	kindDesign
 	kindFindings
 	kindStatus
 	kindLog
 )
+
+// reportsWork reports whether a file of the kind says what its member did: a
+// report and a design. Their VERDICT values and the checks of them are the same.
+func (k fileKind) reportsWork() bool { return k == kindReport || k == kindDesign }
 
 // taskFile is a task file name read by the forms of the work folder.
 type taskFile struct {
@@ -31,13 +36,14 @@ type taskFile struct {
 	round int
 }
 
-// The names of the templates that the file kinds follow. A report, a review and
-// a verdict file have the same word in their names.
+// The names of the templates that the file kinds follow. A report, a review, a
+// verdict and a design file have the same word in their names.
 const (
 	templateTaskBrief = "task-brief"
 	templateReport    = "report"
 	templateReview    = "review"
 	templateVerdict   = "verdict"
+	templateDesign    = "design"
 )
 
 const (
@@ -51,13 +57,13 @@ const (
 	memberForm = `[a-z][a-z0-9_-]{0,31}`
 	numberForm = `[1-9]\d*`
 	// scanWords are the words that start the name of a file that the default scan reads.
-	scanWords = `brief|report|review|verdict`
+	scanWords = `brief|report|review|verdict|design`
 )
 
 var (
 	roundBrief = regexp.MustCompile(`^brief-(` + memberForm + `?)-fix-(` + numberForm + `)\.md$`)
 	firstBrief = regexp.MustCompile(`^brief-(` + memberForm + `)\.md$`)
-	ofMember   = regexp.MustCompile(`^(report|review)-(` + memberForm + `)\.md$`)
+	ofMember   = regexp.MustCompile(`^(report|review|design)-(` + memberForm + `)\.md$`)
 	verdictRe  = regexp.MustCompile(`^verdict-(` + numberForm + `)-(` + memberForm + `)\.md$`)
 	roundTail  = regexp.MustCompile(`-fix-\d+$`)
 	numberRe   = regexp.MustCompile(`^` + numberForm + `$`)
@@ -107,7 +113,7 @@ func leadFiles() map[string]fileKind {
 
 // parseFileName reads name by the forms of the work folder: a name of leadFiles,
 // brief-<member>.md, brief-<member>-fix-<n>.md, report-<member>.md,
-// review-<member>.md and verdict-<n>-<member>.md. A number is from 1, with no
+// review-<member>.md, design-<member>.md and verdict-<n>-<member>.md. A number is from 1, with no
 // leading zero, and fits an int.
 func parseFileName(name string) (taskFile, bool) {
 	if kind, ok := leadFiles()[name]; ok {
@@ -121,8 +127,12 @@ func parseFileName(name string) (taskFile, bool) {
 	}
 	if g := groups(ofMember, name); len(g) > 1 && !HasRoundSuffix(g[1]) {
 		kind := kindReport
-		if g[0] == templateReview {
+		switch g[0] {
+		case templateReview:
 			kind = kindReview
+		case templateDesign:
+			kind = kindDesign
+		default: // a report
 		}
 		return taskFile{kind: kind, member: g[1]}, true
 	}

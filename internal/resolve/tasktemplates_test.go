@@ -129,7 +129,7 @@ func byName(t *testing.T, list []resolve.TaskTemplate, name string) resolve.Task
 	return resolve.TaskTemplate{}
 }
 
-// TestTaskTemplatesCore checks that the core alone gives its 10 templates,
+// TestTaskTemplatesCore checks that the core alone gives its 11 templates,
 // sorted, with their library, path and bytes.
 func TestTaskTemplatesCore(t *testing.T) {
 	t.Parallel()
@@ -137,7 +137,7 @@ func TestTaskTemplatesCore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = 10
+	const want = 11
 	if len(list) != want {
 		t.Fatalf("%d templates, want %d", len(list), want)
 	}
@@ -176,7 +176,7 @@ func TestTemplatesOverrideByName(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			const wantTemplates = 10
+			const wantTemplates = 11
 			if len(list) != wantTemplates {
 				t.Errorf("%d templates, want %d: one for each name", len(list), wantTemplates)
 			}
@@ -452,9 +452,9 @@ func TestTaskTemplateNewBriefHeader(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				const wantTemplates = 11
+				const wantTemplates = 12
 				if len(list) != wantTemplates {
-					t.Errorf("%d templates, want %d: the 10 of the core and the new one", len(list), wantTemplates)
+					t.Errorf("%d templates, want %d: the 11 of the core and the new one", len(list), wantTemplates)
 				}
 				return
 			}
@@ -537,7 +537,7 @@ func TestTaskTemplatesReadErrors(t *testing.T) {
 		env := templateEnv(t, nil, nil, nil)
 		env.Project.Libraries = append(env.Project.Libraries, projectLib("gone"))
 		list, err := resolve.TaskTemplates(env)
-		const wantTemplates = 10
+		const wantTemplates = 11
 		if err != nil || len(list) != wantTemplates {
 			t.Errorf("%d templates, err = %v; want %d and no error", len(list), err, wantTemplates)
 		}

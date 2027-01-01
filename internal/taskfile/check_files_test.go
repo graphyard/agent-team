@@ -57,14 +57,16 @@ func TestCheckUnreadableFolder(t *testing.T) {
 }
 
 // TestCheckNoTemplates checks that Check needs the templates of the task brief
-// and of the three output files.
+// and of the four output files.
 func TestCheckNoTemplates(t *testing.T) {
 	t.Parallel()
 	dir := writeFolder(t, goodFolder(t))
 	without := coreTemplates(t)
 	delete(without, tReview)
-	cases := []map[string][]byte{nil, {}, without}
-	compared := testutil.CountCases(t, 3)
+	noDesign := coreTemplates(t)
+	delete(noDesign, tDesign)
+	cases := []map[string][]byte{nil, {}, without, noDesign}
+	compared := testutil.CountCases(t, 4)
 	for _, templates := range cases {
 		_, err := taskfile.Check(dir, nil, templates)
 		if !errors.Is(err, taskfile.ErrNoTemplates) {

@@ -30,6 +30,8 @@ const (
 	fieldCommit     = "COMMIT"
 	fieldOpen       = "OPEN"
 	fieldChoices    = "DESIGN CHOICES"
+	// fieldChangeKinds is a field of a design.
+	fieldChangeKinds = "CHANGE KINDS"
 	// fieldVerdictNumber is a field of a verdict brief.
 	fieldVerdictNumber = "VERDICT NUMBER"
 	// fieldOpenFindings is a field of a brief and of status.md.
@@ -61,7 +63,7 @@ var (
 // verdictValues returns the values of VERDICT of the file kind k: nil for a kind
 // that has none.
 func verdictValues(k fileKind) []string {
-	if k == kindReport {
+	if k.reportsWork() {
 		return []string{verdictDone, verdictBlocked, verdictNeeds, verdictFailed}
 	}
 	if k == kindReview {
@@ -80,6 +82,9 @@ func outputTemplate(k fileKind) string {
 	}
 	if k == kindVerdict {
 		return templateVerdict
+	}
+	if k == kindDesign {
+		return templateDesign
 	}
 	return templateReport
 }

@@ -22,8 +22,8 @@ func TestPagesListTaskFiles(t *testing.T) {
 		{"docs/20-config-generator.md", " Without a `<file>`, the command checks each", " It checks the files of no"},
 	}
 	names, words := taskfile.TopNames(), taskfile.ScanWords()
-	if len(names) != 4 || len(words) != 4 {
-		t.Fatalf("the command reads %q and the names that start with %q, want 4 and 4", names, words)
+	if len(names) != 4 || len(words) != 5 {
+		t.Fatalf("the command reads %q and the names that start with %q, want 4 and 5", names, words)
 	}
 	fileName := regexp.MustCompile("`([a-z-]+\\.md)`")
 	compared := testutil.CountCases(t, 2)

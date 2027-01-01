@@ -24,6 +24,7 @@ const (
 	tReview       = "review"
 	tVerdict      = "verdict"
 	tFindings     = "findings"
+	tDesign       = "design"
 )
 
 // Names of fields that the tests use more than once.
@@ -36,12 +37,18 @@ const (
 	fReviewScope = "REVIEW SCOPE"
 	fCommit      = "COMMIT"
 	fChoices     = "DESIGN CHOICES"
+	fChangeKinds = "CHANGE KINDS"
+	fTemplate    = "TEMPLATE"
+	fMember      = "MEMBER"
+	fVerdict     = "VERDICT"
+	fFile        = "FILE"
+	fOpen        = "OPEN"
 )
 
 // briefHeader returns the header that the three brief templates share (R10).
 func briefHeader() []string {
 	return []string{
-		"TEMPLATE", fTaskID, "MEMBER", "LEAD", "ROUND", "BUILDS ON", "TASK GOAL", "MEMBER GOAL", "WORKTREES",
+		fTemplate, fTaskID, fMember, "LEAD", "ROUND", "BUILDS ON", "TASK GOAL", "MEMBER GOAL", "WORKTREES",
 		"READ FIRST", "SCOPE", "OUT OF SCOPE", "TASK DONE WHEN", fDoneWhen, "MAY NOT READ", "FILE TO WRITE",
 		"HOW TO REPORT",
 	}
@@ -49,7 +56,7 @@ func briefHeader() []string {
 
 // outputHeader returns the header that the three output templates share (R11).
 func outputHeader() []string {
-	return []string{"VERDICT", "SUMMARY", "EVIDENCE", "FILE", "OPEN", "NEXT", fDoneWhen}
+	return []string{fVerdict, "SUMMARY", "EVIDENCE", fFile, fOpen, "NEXT", fDoneWhen}
 }
 
 // template returns the text of the core template name.
@@ -243,14 +250,14 @@ func coreTemplateFiles(t *testing.T) []string {
 	return names
 }
 
-// TestTemplateNamesAreKinds checks A8: the core has the 10 templates, named by
+// TestTemplateNamesAreKinds checks A8: the core has the 11 templates, named by
 // the kind of file, with no member or persona name.
 func TestTemplateNamesAreKinds(t *testing.T) {
 	t.Parallel()
 	names := coreTemplateFiles(t)
 	want := []string{
 		tChangeBrief, "log", tReport, tReviewBrief, tReview, "status", tTaskBrief, tVerdictBrief, tVerdict,
-		tFindings,
+		tFindings, tDesign,
 	}
 	slices.Sort(want)
 	slices.Sort(names)
@@ -281,7 +288,7 @@ func TestTemplateNamesAreKinds(t *testing.T) {
 func TestTemplatesHaveNoVariables(t *testing.T) {
 	t.Parallel()
 	names := coreTemplateFiles(t)
-	const wantTemplates = 10
+	const wantTemplates = 11
 	if len(names) != wantTemplates {
 		t.Fatalf("%d templates, want %d", len(names), wantTemplates)
 	}
@@ -289,6 +296,18 @@ func TestTemplatesHaveNoVariables(t *testing.T) {
 		if text := template(t, name); strings.Contains(text, "{{") {
 			t.Errorf("template %s holds a {{ variable", name)
 		}
+	}
+}
+
+// TestDesignTemplateFields checks the fields of the design template, in order.
+func TestDesignTemplateFields(t *testing.T) {
+	t.Parallel()
+	wantHeader(t, tDesign, []string{fTemplate, fTaskID, fMember}, slices.Concat(outputHeader(), []string{
+		"GOALS", "NON GOALS", "ACCEPTANCE CRITERIA", "PRODUCT QUESTIONS", "APPROVAL", "APPROACH", "CASES",
+		fChangeKinds, "UNKNOWNS", "FILES", "SIZE AND LANDINGS", "FIT", "TESTS", "CHANGES",
+	}))
+	if v := value(t, tDesign, fTemplate); v != tDesign {
+		t.Errorf("template design: TEMPLATE is %q, want its own name", v)
 	}
 }
 
@@ -303,13 +322,13 @@ func TestReviewScopeNamesThePlan(t *testing.T) {
 	}
 }
 
-// TestTemplatesStartWithTitle checks R3-6: each of the 10 core templates starts
+// TestTemplatesStartWithTitle checks R3-6: each of the 11 core templates starts
 // with one level-1 title line, and has no other.
 func TestTemplatesStartWithTitle(t *testing.T) {
 	t.Parallel()
 	titleRe := regexp.MustCompile(`(?m)^# `)
 	names := coreTemplateFiles(t)
-	const wantTemplates = 10
+	const wantTemplates = 11
 	if len(names) != wantTemplates {
 		t.Fatalf("%d templates, want %d", len(names), wantTemplates)
 	}

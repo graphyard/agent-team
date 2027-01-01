@@ -200,21 +200,30 @@ func outputItems(value string) itemList {
 }
 
 // isNoneWord reports whether s is a word that says "nothing" and says nothing
-// else: none, n/a, na, -, nothing or no, in any case, with blanks, backticks, stars
-// and a final full stop around it, alone or as one list item.
+// else: none, n/a, na, -, nothing or no, as [bareWord] reads it.
 func isNoneWord(s string) bool {
+	switch bareWord(s) {
+	case "none", "n/a", "na", "-", "nothing", "no":
+		return true
+	default:
+		return false
+	}
+}
+
+// isOpenWord reports whether s is the word open and nothing else, as [bareWord]
+// reads it.
+func isOpenWord(s string) bool { return bareWord(s) == "open" }
+
+// bareWord returns s in lower case without the blanks, backticks, stars and a
+// final full stop around it, and without the mark of a list item.
+func bareWord(s string) string {
 	const marks = "*` \t"
 	s = strings.TrimSpace(s)
 	if item := named(listItem, s); item != nil {
 		s = item[groupText]
 	}
 	s = strings.Trim(strings.TrimSuffix(strings.Trim(s, marks), "."), marks)
-	switch strings.ToLower(s) {
-	case "none", "n/a", "na", "-", "nothing", "no":
-		return true
-	default:
-		return false
-	}
+	return strings.ToLower(s)
 }
 
 // noneProblem returns what is wrong with the word for none of a value, or "". Such

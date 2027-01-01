@@ -626,12 +626,13 @@ func coreTemplates(t *testing.T) []string {
 	return names
 }
 
-// TestCoreHasTemplates checks that the embedded core library holds the 10 task
+// TestCoreHasTemplates checks that the embedded core library holds the 11 task
 // file templates.
 func TestCoreHasTemplates(t *testing.T) {
 	t.Parallel()
 	want := []string{
-		"change-brief.md", "findings.md", "log.md", "report.md", "review-brief.md", "review.md", "status.md",
+		"change-brief.md", "design.md", "findings.md", "log.md", "report.md", "review-brief.md", "review.md",
+		"status.md",
 		"task-brief.md", "verdict-brief.md", "verdict.md",
 	}
 	if got := coreTemplates(t); !slices.Equal(got, want) {
