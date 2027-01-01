@@ -339,6 +339,12 @@ a commit that passed them, and does not run them again for that commit.
     first run was stopped.
   - The cost: a test that hangs fails after 30 minutes, and not after 10.
   - A plain `go test` keeps the limit of 10 minutes.
+- `cmd/agent-team` and `internal/claude` together run fewer than 500 processes at
+  a time, threads counted. On 2027-01-01,
+  `go test -race -count=1 -shuffle=on ./cmd/agent-team ./internal/claude` on 21
+  processors took 27 and 101 seconds, and had at most 131 processes, or 384 with
+  their threads. On 4 processors it had at most 92 processes, or 169 with their
+  threads, and `internal/claude` took 390 seconds with a high load.
 - The macOS job of the Platforms workflow runs the tests of the root module in
   the same two runs, so that the timing test runs alone there too. It runs the
   second one also after a failed first one. A test of `internal/tools` fails when
@@ -348,9 +354,10 @@ a commit that passed them, and does not run them again for that commit.
     So the job first installs the bash of Homebrew, puts it first on the `PATH`
     and prints its version. The version is not pinned: a new bash can break the
     job, and the person who starts the job sees that.
-  - Each package has the limit `TEST_LIMIT` of the `Makefile`, which a test
-    compares. The job has 75 minutes: two packages that reach their limit one
-    after the other, and the other steps.
+  - Each package has a limit of 60 minutes, `TEST_LIMIT` in the job, and the job
+    has 75. The packages run at the same time, so the job needs the time of the
+    longest one and of the other steps. A test of `internal/tools` checks that
+    the limit of a package ends before that of the job.
   - A run on macOS does not compare the guard with bash in these nine tests of
     `internal/claude`, which skip there:
     - The removal forms, which need the GNU programs:
@@ -367,6 +374,9 @@ a commit that passed them, and does not run them again for that commit.
     each one, leaves out the forms of a program or an option that the system
     refuses, and logs their number. The guard still decides these forms. On
     Linux the number is 0, and the test fails if it is not.
+  - The first step of the job prints what the machine is: the processors, the
+    limits on processes, the architecture, and where `timeout`, `gtimeout`,
+    `cp` and `install` are. It cannot fail the job.
   - [ADR 0063](../90-decisions/0063-bash-and-time-limit-of-the-macos-job.md)
     has the reasons for the bash and the limits.
 - `make test` runs the tests that compare the paths of their folders also with a

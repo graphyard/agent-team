@@ -4,11 +4,14 @@
 package tools_test
 
 import (
+	"errors"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestMakefileTestRuns checks each line of the Makefile that runs go test, in
@@ -46,9 +49,10 @@ func TestMakefileTestRuns(t *testing.T) {
 }
 
 // TestMacJobRunsTimingTestAlone checks that the macOS job of the Platforms
-// workflow names the timing test and the limit of a package as the Makefile does.
-// TestWorkflows pins the steps of the job. The pattern matches one test of
-// internal/session: go test -run passes when no test matches.
+// workflow names the timing test as the Makefile does, and that its limit of a
+// package ends before the limit of the job, so that the log names the tests that
+// still run. TestWorkflows pins the values and the steps of the job. The pattern
+// matches one test of internal/session: go test -run passes when no test matches.
 func TestMacJobRunsTimingTestAlone(t *testing.T) {
 	t.Parallel()
 
@@ -60,15 +64,19 @@ func TestMacJobRunsTimingTestAlone(t *testing.T) {
 		t.Fatalf("%s has no macos job", platformsWorkflow)
 	}
 
-	limit := makeVariable(t, "TEST_LIMIT")
-	compared := countCases(t, 2)
+	if got := mapping(job["env"])["TIMING_TEST"]; got != pattern {
+		t.Errorf("the macos job has TIMING_TEST %q, want %q", got, pattern)
+	}
 
-	for name, want := range map[string]string{"TIMING_TEST": pattern, "TEST_LIMIT": limit} {
-		compared()
+	// macOS runs the tests slower, so a package has more time there than in make test.
+	shortest, errMake := time.ParseDuration(makeVariable(t, "TEST_LIMIT"))
+	limit, errLimit := time.ParseDuration(fmt.Sprint(mapping(job["env"])["TEST_LIMIT"]))
+	longest, errJob := time.ParseDuration(fmt.Sprintf("%vm", job["timeout-minutes"]))
 
-		if got := mapping(job["env"])[name]; got != want {
-			t.Errorf("the macos job has %s %q, want %q", name, got, want)
-		}
+	err := errors.Join(errMake, errLimit, errJob)
+	if err != nil || limit <= shortest || limit >= longest {
+		t.Errorf("the macos job has %s for a package and %s in all (%v), want a package limit between %s and that",
+			limit, longest, err, shortest)
 	}
 
 	if matched := matchingTests(t, pattern, "session"); len(matched) != 1 {

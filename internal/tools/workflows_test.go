@@ -285,8 +285,10 @@ func pinnedWorkflows() map[string]workflowPin {
 		platformsWorkflow: {[]string{"macos"}, []string{
 			`on: {"workflow_dispatch":null}`,
 			readOnly,
-			`job macos: {"env":{"TEST_LIMIT":"30m","TIMING_TEST":"^TestBuildUnder200ms$"},` +
+			`job macos: {"env":{"TEST_LIMIT":"60m","TIMING_TEST":"^TestBuildUnder200ms$"},` +
 				`"runs-on":"macos-latest","timeout-minutes":75}`,
+			`  step {"name":"The machine of this run",` +
+				`"run sha256":"9efea8009de57e7c313099363081d359567f4f9f24ecf3b3cf93cb150ddb6038"}`,
 			checkoutStep,
 			`  step {"uses":"actions/setup-go","with":{"cache-dependency-path":"go.sum","go-version-file":"go.mod"}}`,
 			`  step {"run":"brew install bash && echo \"$(brew --prefix)/bin\" >>\"$GITHUB_PATH\""}`,

@@ -2,7 +2,7 @@
 
 - Status: Accepted; amended by [ADR 0059](0059-ci-always-runs-the-tests.md) (the
   skip by a tested note in `ci.yml`), [ADR 0063](0063-bash-and-time-limit-of-the-macos-job.md)
-  (the time limit of the macOS job)
+  (the time limit of the macOS job, and the bash that it installs)
 - Date: 2026-12-22
 - Amends: [ADR 0006](0006-tool-source-follow-ups.md) (when the scheduled CI
   runs, and on which systems)

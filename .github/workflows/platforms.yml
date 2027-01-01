@@ -13,14 +13,27 @@ jobs:
   # ratchet, because its baseline comes from Linux.
   macos:
     runs-on: macos-latest
-    # The limit leaves room for two packages that reach TEST_LIMIT one after the
-    # other, and for the other steps. It stops a run that hangs.
+    # The limit of the job is longer than TEST_LIMIT: the packages run at the same
+    # time, and the other steps need the rest. It stops a run that hangs.
     timeout-minutes: 75
     env:
+      # macOS runs the tests slower than Linux, so it has more time for a package
+      # than make test. A test checks that it ends before the limit of the job.
+      TEST_LIMIT: 60m
       # As in the Makefile; a test compares them.
-      TEST_LIMIT: 30m
       TIMING_TEST: ^TestBuildUnder200ms$
     steps:
+      # What the machine is, for the reading of a run that fails or takes long.
+      # Each line is an echo, so the step cannot fail the job.
+      - name: The machine of this run
+        run: |
+          echo "processors: $(sysctl -n hw.ncpu)"
+          echo "ulimit -u: $(ulimit -u)"
+          echo "kern.maxprocperuid: $(sysctl -n kern.maxprocperuid)"
+          echo "uname -m: $(uname -m)"
+          for program in timeout gtimeout cp install; do
+            echo "$program: $(command -v "$program" || echo none)"
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
