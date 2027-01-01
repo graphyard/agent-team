@@ -81,10 +81,10 @@ func TestServeEnds(t *testing.T) {
 //nolint:revive // stays is what the test wants and controls nothing else.
 func (m *member) ended(stays bool) {
 	m.t.Helper()
-	if !until(func() bool { return !runs(m.service()) }) {
+	if !until(func() bool { return !runs(m.t, m.service()) }) {
 		m.t.Error("the service stays")
 	}
-	if !until(func() bool { return runs(m.self()) == stays }) {
+	if !until(func() bool { return runs(m.t, m.self()) == stays }) {
 		m.t.Errorf("the member runs: %t, want %t", !stays, stays)
 	}
 }
@@ -108,10 +108,10 @@ func TestServeAgain(t *testing.T) {
 	old, first := m.service(), m.cmd.Process.Pid
 	m.start()
 	m.check(syscall.Kill(first, syscall.SIGKILL))
-	if !until(func() bool { return !runs(old) }) {
+	if !until(func() bool { return !runs(m.t, old) }) {
 		t.Fatal("the old service stays")
 	}
-	if got := m.ask(aText, fixed()...); got.code != 0 || m.service() == old || !runs(m.service()) {
+	if got := m.ask(aText, fixed()...); got.code != 0 || m.service() == old || !runs(m.t, m.service()) {
 		t.Errorf("answer %+v, services %v; want an answer of the new one", got, m.services())
 	}
 }

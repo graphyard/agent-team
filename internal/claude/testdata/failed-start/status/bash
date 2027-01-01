@@ -1,0 +1,4 @@
+#!/bin/sh
+# A bash that ends with the status 254 for a text with a }, as bash can when it
+# cannot start another program.
+case "$5" in *\}*) exit 254 ;; esac

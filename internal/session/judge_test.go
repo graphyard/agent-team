@@ -276,8 +276,10 @@ func TestLaunchFirstClaude(t *testing.T) {
 	// env gives a file with an unknown format to this shell.
 	//nolint:gosec // G204: a file of the test.
 	byShell := exec.CommandContext(t.Context(), "/bin/sh", filepath.Join(stub, "binary", "claude"))
-	if byShell.Run() == nil {
-		t.Fatal("a shell runs the binary of another format")
+	err := byShell.Run()
+	exit, ok := errors.AsType[*exec.ExitError](err)
+	if !ok || !exit.Exited() {
+		t.Fatalf("a shell runs the binary of another format, or gives no answer: %v", err)
 	}
 	refused := firstEnd{byShell.ProcessState.ExitCode(), "", "binary/claude"}
 	byText := firstEnd{0, filepath.Join(stub, textFolder), ""}

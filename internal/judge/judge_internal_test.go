@@ -269,7 +269,10 @@ func TestStartLine(t *testing.T) {
 			}
 			//nolint:gosec // a file of the test.
 			cmd := exec.CommandContext(t.Context(), "bash", "-c", `exec "$0"`, file)
-			_ = cmd.Run() //nolint:errcheck // The code tells it.
+			err := cmd.Run() // The exit code tells if bash runs the file.
+			if cmd.ProcessState == nil || !cmd.ProcessState.Exited() {
+				t.Fatalf("bash gave no answer: %v", err)
+			}
 			if (cmd.ProcessState.ExitCode() != noStart) != runs || !slices.Equal(line, want) {
 				t.Errorf("%q, want %q; bash ends with %v", line, want, cmd.ProcessState)
 			}
@@ -854,7 +857,7 @@ func TestAskWithNoService(t *testing.T) {
 	first := m.ask(aText, fixed()...)
 	m.start()
 	m.check(syscall.Kill(m.service(), syscall.SIGKILL))
-	if !until(func() bool { return !runs(m.service()) }) {
+	if !until(func() bool { return !runs(m.t, m.service()) }) {
 		t.Fatal("the service still runs")
 	}
 	for _, got := range []answer{first, m.ask(aText, fixed()...)} {

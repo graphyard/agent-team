@@ -534,6 +534,9 @@ func TestIsExitRefusesCrash(t *testing.T) {
 			t.Parallel()
 			//nolint:gosec // G204: the scripts of the test
 			err := exec.CommandContext(t.Context(), "bash", "-c", "ulimit -c 0; "+tc.script).Run()
+			if _, ran := errors.AsType[*exec.ExitError](err); !ran {
+				t.Fatalf("bash does not start, or does not exit as the script says: %v", err)
+			}
 			if got := isExit(err); got != tc.want {
 				t.Errorf("isExit(%v) = %t, want %t", err, got, tc.want)
 			}

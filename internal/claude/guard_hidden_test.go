@@ -4,6 +4,8 @@
 package claude_test
 
 import (
+	"errors"
+	"fmt"
 	"math/rand/v2"
 	"os/exec"
 	"slices"
@@ -87,24 +89,49 @@ func (m *hiddenMaker) call() hiddenCall {
 	return hiddenCall{text, separator, text + separator + harms[m.dice.IntN(len(harms))][1] + "\n" + end}
 }
 
-// bashReads reports whether bash can read text as a whole. It runs nothing of it.
-func bashReads(t *testing.T, text string) bool {
+// noAnswer returns err, the error of a run of bash, when the run gave no answer: bash
+// did not start, a signal ended it, or it exited with 126 or more, as when it cannot
+// start another program. It returns nil for each other run.
+func noAnswer(err error) error {
+	exit, ok := errors.AsType[*exec.ExitError](err)
+	if err == nil || ok && exit.ExitCode() >= 0 && exit.ExitCode() < 126 {
+		return nil
+	}
+	return fmt.Errorf("bash gave no answer: %w", err)
+}
+
+// bashReads reports whether bash can read text as a whole. It runs nothing of it. It
+// returns an error when bash gives no answer.
+func bashReads(t *testing.T, text string) (bool, error) {
 	t.Helper()
 	//nolint:gosec // G204: -n, so bash only reads the text
 	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-n", "-c", text+"\n")
 	bash.Env = []string{}
 	out, err := bash.CombinedOutput()
-	return err == nil && len(out) == 0
+	return err == nil && len(out) == 0, noAnswer(err)
 }
 
 // startsCommand reports whether bash reads the text behind c.text and c.separator as a new
 // command. There, bash can read a command and not a }. In a quote or a comment, and behind
 // a word of a command, it can read both. Behind an open text, it can read neither. A \ at
-// the end of c.text takes a part of the separator.
+// the end of c.text takes a part of the separator. When bash gives no answer, it fails t
+// and reports false.
 func (c hiddenCall) startsCommand(t *testing.T) bool {
 	t.Helper()
+	if strings.HasSuffix(c.text, `\`) {
+		return false
+	}
 	before := c.text + c.separator
-	return !strings.HasSuffix(c.text, `\`) && bashReads(t, before+":") && !bashReads(t, before+"}")
+	command, err := bashReads(t, before+":")
+	var brace bool
+	if command {
+		brace, err = bashReads(t, before+"}")
+	}
+	if err != nil {
+		t.Error(err)
+		return false
+	}
+	return command && !brace
 }
 
 // TestHiddenCallStartsCommand gives startsCommand holes, and texts that it must not take
@@ -131,6 +158,36 @@ func TestHiddenCallStartsCommand(t *testing.T) {
 				t.Errorf("startsCommand of %q and %q = %t, want %t", c.text, c.separator, got, want)
 			}
 		}
+	}
+}
+
+// TestStartsCommandReportsAFailedStart gives the helpers of TestGuardHiddenCommand a
+// bash that the system cannot start, and one that a signal ends at the second question.
+// Each time they fail with the error of the system, and they report no hole. The child
+// has the folder of that bash as its PATH.
+func TestStartsCommandReportsAFailedStart(t *testing.T) {
+	t.Parallel()
+	const name, path, hole = "TestStartsCommandReportsAFailedStart", "PATH", "a hole"
+	if testutil.ChildValue(path) != "" {
+		if (hiddenCall{text: ":", separator: "\n"}).startsCommand(t) {
+			t.Error(hole)
+		}
+		return
+	}
+	compared := testutil.CountCases(t, 3)
+	// A test that writes the program can keep it open in another process that starts,
+	// so each one is a file of testdata.
+	for folder, want := range map[string]string{
+		"format": "exec format error", "signal": "signal: killed", "status": "exit status 254",
+	} {
+		t.Run(folder, func(t *testing.T) {
+			t.Parallel()
+			out, passed := testutil.RunChild(t, "^"+name+"$", path, testutil.Testdata(t, "failed-start", folder))
+			compared()
+			if passed || !strings.Contains(out, want) || strings.Contains(out, hole) {
+				t.Errorf("the child passes: %t, want a failure with %q and no hole:\n%s", passed, want, out)
+			}
+		})
 	}
 }
 

@@ -164,12 +164,12 @@ func (m *member) clean(cmd *exec.Cmd) {
 	}
 	_ = cmd.Wait() //nolint:errcheck // A signal ended it.
 	for _, p := range append(m.services(), m.groups...) {
-		if until(func() bool { return !runs(p) }) {
+		if until(func() bool { return !runs(m.t, p) }) {
 			continue
 		}
 		m.t.Errorf("process %d stayed", p)
 		_ = syscall.Kill(p, syscall.SIGKILL) //nolint:errcheck // It can be gone now.
-		if !until(func() bool { return !runs(p) }) {
+		if !until(func() bool { return !runs(m.t, p) }) {
 			m.t.Errorf("process %d is left", p)
 		}
 	}
@@ -310,14 +310,35 @@ func until(what func() bool) bool {
 }
 
 // runs reports whether the process pid runs. A dead one whose parent did not
-// wait for it does not run.
-func runs(pid int) bool {
+// wait for it does not run. It fails tb when ps gives no answer: ps ends with
+// exit code 1 for a process that is gone.
+func runs(tb testing.TB, pid int) bool {
+	tb.Helper()
 	if syscall.Kill(pid, 0) != nil {
 		return false
 	}
 	//nolint:gosec,noctx // G204: a number.
 	out, err := exec.Command("ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
+	exit, ended := errors.AsType[*exec.ExitError](err)
+	if err != nil && (!ended || exit.ExitCode() != 1) {
+		tb.Errorf("ps gave no answer for the process %d: %v", pid, err)
+	}
 	return err == nil && !strings.HasPrefix(strings.TrimSpace(string(out)), "Z")
+}
+
+// TestRunsReportsAFailedPs gives runs a PATH with no ps. It fails, and gives no answer of its
+// own: a test that waits for the end of a process does not pass on it.
+func TestRunsReportsAFailedPs(t *testing.T) {
+	t.Parallel()
+	const name, path = "TestRunsReportsAFailedPs", "PATH"
+	if testutil.ChildValue(path) != "" {
+		runs(t, os.Getpid())
+		return
+	}
+	out, passed := testutil.RunChild(t, "^"+name+"$", path, t.TempDir())
+	if passed || !strings.Contains(out, "ps gave no answer") {
+		t.Errorf("the child passes: %t, want a failure that says that ps gave no answer:\n%s", passed, out)
+	}
 }
 
 // groupRuns reports whether the group has a process.

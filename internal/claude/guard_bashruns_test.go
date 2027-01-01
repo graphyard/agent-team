@@ -231,7 +231,12 @@ func (b *bashFixture) judge(t *testing.T, forms, more []string) []judged {
 func hasFunctionSubstitution(t *testing.T) bool {
 	t.Helper()
 	bash := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", `[ "${ echo a; }" = a ]`)
-	return bash.Run() == nil
+	err := bash.Run()
+	lost := noAnswer(err)
+	if lost != nil {
+		t.Fatal(lost)
+	}
+	return err == nil
 }
 
 // TestGuardReadsFormsAsBash gives forms that are easy to read in another way than

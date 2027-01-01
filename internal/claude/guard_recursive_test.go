@@ -764,6 +764,10 @@ func TestGuardShellVariables(t *testing.T) {
 			true | true; echo "$` + name + `"`
 		//nolint:gosec // G204: the variables of bash
 		got, err := exec.CommandContext(t.Context(), "bash", "--norc", "--noprofile", "-c", run).Output()
+		lost := noAnswer(err)
+		if lost != nil {
+			t.Fatal(name, ": ", lost)
+		}
 		if err == nil && strings.TrimSpace(string(got)) == "/tmp/x" {
 			continue
 		}

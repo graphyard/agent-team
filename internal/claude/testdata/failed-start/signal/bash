@@ -1,0 +1,4 @@
+#!/bin/sh
+# A bash that a signal ends when the text that it reads, the fifth argument, has
+# a "}". Each other text it reads.
+case "$5" in *\}*) kill -9 $$ ;; esac

@@ -136,7 +136,8 @@ func manyDecisions(t *testing.T, commands []string) []string {
 }
 
 // splitDecisions is commandDecisions of g in the folder cwd, with formShells processes. Each
-// command goes to the guard as it is: a \r at its start is a part of its first word.
+// command goes to the guard as it is: a \r at its start is a part of its first word. When one
+// of these processes gives no decisions, the test stops.
 func splitDecisions(t *testing.T, g guardHook, cwd string, commands []string, extraEnv ...string) []string {
 	t.Helper()
 	found := make([]string, len(commands))
@@ -149,7 +150,27 @@ func splitDecisions(t *testing.T, g guardHook, cwd string, commands []string, ex
 		})
 	}
 	group.Wait()
+	// The Fatalf of a failed process ended its own goroutine only.
+	if slices.Contains(found, "") {
+		t.FailNow()
+	}
 	return found
+}
+
+// TestSplitDecisionsStopsAfterAFailedRun gives splitDecisions a guard that does not run. The
+// test stops there: it reads no decision of a run that gave none.
+func TestSplitDecisionsStopsAfterAFailedRun(t *testing.T) {
+	const name, script, went = "TestSplitDecisionsStopsAfterAFailedRun", "AGENT_TEAM_GUARD_SCRIPT", "it went on"
+	if path := testutil.ChildValue(script); path != "" {
+		splitDecisions(t, guardHook{script: path}, t.TempDir(), []string{"true"})
+		t.Error(went)
+		return
+	}
+	t.Parallel()
+	out, passed := testutil.RunChild(t, "^"+name+"$", script, filepath.Join(t.TempDir(), "guard.py"))
+	if passed || !strings.Contains(out, "batch run of") || strings.Contains(out, went) {
+		t.Errorf("the child passes: %t, want a failure of the batch run that ends the test:\n%s", passed, out)
+	}
 }
 
 // shapeValues are the ways to write the value of D, each with the start of the
