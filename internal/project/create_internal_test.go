@@ -263,17 +263,23 @@ func TestCreateNoAccess(t *testing.T) {
 }
 
 // TestFillSyncs checks that fill puts the data on the disk before it ends, and that an
-// error of this leaves no file. A named pipe takes a write and refuses a sync.
+// error of this leaves no file. A socket takes a write and refuses a sync. The test gives
+// the socket the name of a file, and fill removes that file.
 func TestFillSyncs(t *testing.T) {
 	t.Parallel()
-	name := filepath.Join(t.TempDir(), "pipe")
-	err := syscall.Mkfifo(name, 0o600)
+	name := filepath.Join(t.TempDir(), "f")
+	err := os.WriteFile(name, nil, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := os.OpenFile(name, os.O_RDWR, 0) //nolint:gosec // a pipe of the test
+	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
 	if err != nil {
 		t.Fatal(err)
+	}
+	defer func() { _ = syscall.Close(pair[1]) }() //nolint:errcheck // Nothing reads it.
+	f := os.NewFile(uintptr(pair[0]), name)
+	if f.Sync() == nil {
+		t.Skip("this system syncs a socket, so the test has no file whose sync fails; run it on Linux")
 	}
 	err = fill(f, []byte("x"), 0o600)
 	if err == nil || !strings.HasPrefix(err.Error(), "sync "+name+": ") {

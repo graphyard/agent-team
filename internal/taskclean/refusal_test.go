@@ -468,14 +468,25 @@ func TestNoRefusal(t *testing.T) {
 		}},
 		{"names that a shell would change", func(tb testing.TB, w *world, _ *taskclean.Options, _ *taskclean.Hooks) {
 			tb.Helper()
-			for _, name := range []string{"a b", "-rf", "a\nb", `a"b`, "$HOME", "*", "\xff"} {
+			for _, name := range []string{"a b", "-rf", "a\nb", `a"b`, "$HOME", "*"} {
 				put(tb, filepath.Join(w.task, "outputs", name, name), name)
 			}
+		}},
+		{"a name that is not UTF-8", func(tb testing.TB, w *world, _ *taskclean.Options, _ *taskclean.Hooks) {
+			tb.Helper()
+			const name = "\xff"
+			err := os.MkdirAll(filepath.Join(w.task, "outputs", name), 0o750)
+			if errors.Is(err, syscall.EILSEQ) {
+				tb.Skipf("the file system of this folder takes no name that is not UTF-8: %v; "+
+					"run it on one that does, as those of Linux do", err)
+			}
+			check(tb, err)
+			put(tb, filepath.Join(w.task, "outputs", name, name), name)
 		}},
 		{"empty folders in worktrees/", placed(taskID+"/worktrees/x/y", emptyFolder)},
 		{"a mount next to the folder", withMounts(taskID+"-x", "")},
 	}
-	compared := testutil.CountCases(t, 10)
+	compared := testutil.CountCases(t, 11)
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

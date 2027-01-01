@@ -140,6 +140,11 @@ func TestTaskCleanupDefaults(t *testing.T) {
 	}
 	t.Chdir(gone)
 	remove(t, gone)
+	dir, err := os.Getwd()
+	if err == nil {
+		t.Skipf("this system still names the removed working folder %s, so the command does not fail on it; "+
+			"run it on Linux", dir)
+	}
 	r = w.exec(t.Context(), applyFlag, w.task)
 	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "working folder: ") || !isThere(w.task) {
 		t.Errorf("in a removed folder: %+v", r)
