@@ -473,8 +473,8 @@ the architect.
    personas `base`, `claude`, `lead`, `developer`, `reviewer`,
    `adversarial-reviewer` and `architect`. The default team has a member for
    `lead`, `developer`, `reviewer` and `adversarial-reviewer`
-   ([ADR 0049](90-decisions/0049-merge-gate-in-core.md)), and none for
-   `architect` ([ADR 0065](90-decisions/0065-an-architect-writes-the-design.md))."
+   (ADR 0049), and none for `architect` (ADR 0065)." Each of the two numbers
+   is a link to its record.
 2. Section 7.3, the sentences that follow name `architect` with the personas that
    extend `claude`, that include the design quality standard, the review rubric,
    the rule on the worktree and the rule on the own findings.

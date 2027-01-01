@@ -34,3 +34,4 @@ Implementation plans are in [plans/](plans/):
 - [Help, a first step, and errors that say what to do next](plans/2026-12-24-cli-first-steps-plan.md)
 - [Three small rules of the guard](plans/2026-12-25-guard-rules-plan.md)
 - [The values of variables in the guard](plans/2026-12-29-guard-variables-plan.md)
+- [The architect persona](plans/2027-01-01-architect-persona-plan.md)
