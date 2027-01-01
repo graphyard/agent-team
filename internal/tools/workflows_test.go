@@ -293,7 +293,7 @@ func pinnedWorkflows() map[string]workflowPin {
 			`  step {"uses":"actions/setup-go","with":{"cache-dependency-path":"go.sum","go-version-file":"go.mod"}}`,
 			`  step {"run":"brew install bash && echo \"$(brew --prefix)/bin\" >>\"$GITHUB_PATH\""}`,
 			`  step {"run":"bash --version"}`,
-			`  step {"run":"go test -race -shuffle=on -timeout \"$TEST_LIMIT\" -skip \"$TIMING_TEST\" ./..."}`,
+			`  step {"run":"go test -race -shuffle=on -v -timeout \"$TEST_LIMIT\" -skip \"$TIMING_TEST\" ./..."}`,
 			`  step {"if":"success() || failure()",` +
 				`"run":"go test -count=1 -v -timeout \"$TEST_LIMIT\" -run \"$TIMING_TEST\" ./internal/session/"}`,
 			`  step {"if":"success() || failure()","run":"make sources-check"}`,

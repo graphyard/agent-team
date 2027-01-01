@@ -48,9 +48,9 @@ the macOS run finished took 1 to 17 times as long there as on Linux: about 4
 times for the tests of `internal/claude`, and 7 for the slowest large package.
 No run of the macOS job has shown the estimate yet.
 
-`go test` runs the packages at the same time. The limit of the job leaves 15
-minutes after a package that reaches its limit, for the other steps. A minute on
-macOS costs about ten times a minute on Linux
+`go test` runs the packages at the same time. A package that reaches its limit
+leaves 15 minutes of the limit of the job for all other work of the job, before
+and after the tests. A minute on macOS costs about ten times a minute on Linux
 ([ADR 0006](0006-tool-source-follow-ups.md)), so the job still has a limit,
 which ends a run that hangs.
 

@@ -13,8 +13,9 @@ jobs:
   # ratchet, because its baseline comes from Linux.
   macos:
     runs-on: macos-latest
-    # The limit of the job is longer than TEST_LIMIT: the packages run at the same
-    # time, and the other steps need the rest. It stops a run that hangs.
+    # The limit of the job is longer than TEST_LIMIT. The packages run at the same
+    # time, and the rest is for all other work of the job, before and after the
+    # tests. The limit stops a run that hangs.
     timeout-minutes: 75
     env:
       # macOS runs the tests slower than Linux, so it has more time for a package
@@ -45,7 +46,9 @@ jobs:
       # of macOS. The later steps find the bash of Homebrew first on the PATH.
       - run: brew install bash && echo "$(brew --prefix)/bin" >>"$GITHUB_PATH"
       - run: bash --version
-      - run: go test -race -shuffle=on -timeout "$TEST_LIMIT" -skip "$TIMING_TEST" ./...
+      # -v, so that the log of a run that passes also shows the tests that skip
+      # and the forms that a comparison leaves out.
+      - run: go test -race -shuffle=on -v -timeout "$TEST_LIMIT" -skip "$TIMING_TEST" ./...
       # The timing test runs alone and without -race, as in make test: tests that
       # run at the same time and the race detector distort it. It also runs after
       # a failed test, so that the time of the build is always in the log.

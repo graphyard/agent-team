@@ -356,8 +356,9 @@ a commit that passed them, and does not run them again for that commit.
     job, and the person who starts the job sees that.
   - Each package has a limit of 60 minutes, `TEST_LIMIT` in the job, and the job
     has 75. The packages run at the same time, so the job needs the time of the
-    longest one and of the other steps. A test of `internal/tools` checks that
-    the limit of a package ends before that of the job.
+    longest one and of all its other work, such as the build of the tests. A
+    test of `internal/tools` checks that the limit of a package ends before
+    that of the job.
   - A run on macOS does not compare the guard with bash in these nine tests of
     `internal/claude`, which skip there:
     - The removal forms, which need the GNU programs:
@@ -375,6 +376,10 @@ a commit that passed them, and does not run them again for that commit.
     each one, leaves out the forms of a program or an option that the system
     refuses, and logs their number. The guard still decides these forms. On
     Linux the number is 0, and the test fails if it is not.
+  - The job runs its tests with `-v`. Without it, `go test` prints one `ok` line
+    for a package that passes. With it, the log of the test step shows each
+    number of left out forms in a line with `forms left out`, and each test that
+    skips in a line with `--- SKIP`, next to its reason.
   - The first step of the job prints what the machine is: the processors, the
     limits on processes, the architecture, and where `timeout`, `gtimeout`,
     `cp` and `install` are. It cannot fail the job.
