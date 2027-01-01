@@ -17,7 +17,8 @@ These rules apply when you write or change pages in `docs/`.
 - Research notes are in `docs/10-research/`. A research note records what
   was found on its date. It is not changed as the code changes.
 - Plans are in `docs/80-development/plans/`. Run reports are written next to
-  their plan. Reports are git-ignored. Never commit a report.
+  their plan. Reports are git-ignored. Never commit a report. A task with a
+  design file has no plan there (`workflow.md`).
 - Outstanding work that is smaller than a slice, or that waits for a slice,
   is one file for each item, `docs/80-development/backlog/B-<number>.md`.
   `docs/80-development/40-backlog.md` is the index of them, and `make index`

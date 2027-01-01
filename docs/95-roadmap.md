@@ -11,7 +11,8 @@
 agent-team is delivered in slices. Each slice is one of the
 [three projects](05-overview.md#the-three-projects). Each slice gets its own
 implementation plan in `docs/80-development/plans/`. The plan for a slice is
-written when the slice starts, not before.
+written when the slice starts, not before. A slice that a team run with an
+architect builds has a design file and no plan file.
 
 The slices run in order: S1 → S2 → S3.
 

@@ -88,7 +88,7 @@ func checkPageTexts(t *testing.T, texts []pageText, want int32) {
 func TestRulesOfATask(t *testing.T) {
 	t.Parallel()
 
-	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules(), shellTextRules()), 71)
+	checkPageTexts(t, slices.Concat(oneToThreeRules(), fourToSixRules(), twoTaskRules(), shellTextRules()), 74)
 }
 
 // oneToThreeRules returns the sentences of the rule of GV-18 and of parts 1 to
@@ -122,6 +122,8 @@ func oneToThreeRules() []pageText {
 		ruleSection("13.2 result", "The writer gives the result as the section `## Self-check` of the plan, "+
 			"with the evidence of each item."),
 		ruleSection("13.2 reviewer", "The reviewer gets the self-check with the plan and reads it."),
+		ruleSection("13.2 design", "A design file is a plan: its writer adds the section `## Self-check` "+
+			"after its fields."),
 
 		ruleSection("13.3 who", "**Who and when:** the lead, at the verdict and after it."),
 		ruleSection("13.3 lesson", "**Lesson:** `L-20261222-8dc3c8`."),
@@ -163,7 +165,8 @@ func fourToSixRules() []pageText {
 		ruleSection("13.5 quality batch", "The line \"Find the open questions. Ask the owner. Do not choose "+
 			"for the owner.\" of section 1 of `.claude/rules/quality.md` asks for the one batch."),
 		ruleSection("13.5 later question", "An open question that comes up after the batch, also before the "+
-			"code of a plan task or of a fix, is for the lead to decide."),
+			"code of a plan task or of a fix, is for the lead to decide, but a question about a design goes "+
+			"to its architect (core protocol `design-file`)."),
 		ruleSection("13.5 user input", "These are inputs that only the user can give: a missing access, and a "+
 			"probe that members may not run."),
 		ruleSection("13.5 repo approval", "An approval of the owner that a file of `.claude/rules/` asks for "+
@@ -185,8 +188,10 @@ func fourToSixRules() []pageText {
 		ruleSection("13.6 questions", "After the questions of the core, the adversarial reviewer asks those of "+
 			"`.agent-team/feedback/plan-attack-list.md`, which it reads in its worktree."),
 		ruleSection("13.6 bookkeeping", "Bookkeeping stays in the self-check and with the ordinary reviewer."),
-		ruleSection("13.6 no plan", "An improve step, a backlog-only task and a light check have no plan, so "+
-			"they have no plan review."),
+		ruleSection("13.6 improve", "An improve step has no plan, unless the lead asks for a design for it: "+
+			"the lead judges each improve step and writes the reason in `log.md` (owner decision, 2027-01-01)."),
+		ruleSection("13.6 no plan", "A backlog-only task and a light check have no plan, so they have no "+
+			"plan review."),
 		ruleSection("13.6 list", "The attack list grows only from a finding that escaped a plan review, "+
 			"and the improve step prunes a question that has stopped catching anything."),
 		ruleSection("13.6 steward", "The process steward proposes each change of the list in the batch "+
@@ -217,6 +222,8 @@ func twoTaskRules() []pageText {
 		ruleSection("13.7 landing", "Landing stays one at a time, fast-forward only: the second task rebases "+
 			"on the first and runs its checks again before its verdict."),
 		ruleSection("13.7 dialogs", "Owner dialogs name their task."),
+		ruleSection("13.7 architect", "The team has one architect, which both tasks share. When it goes from "+
+			"one task to the other, it gets a new process, which goes on from the files of that task."),
 	}
 }
 
@@ -467,7 +474,13 @@ func TestMeasureRows(t *testing.T) {
 		row("verdict file", "\"Verdicts\": one for each file, except a plan review, whose field "+
 			"`REVIEW SCOPE` is `the plan`: it counts as \"Plan review\" |"),
 		row("findings file", "| `findings.md` | top | lead | `findings` | none | P0, P1 and P2 findings |"),
-	}, 7)
+		row("task brief file", "| `task-brief.md` | top | lead | none; written once for each task from the "+
+			"template `task-brief` ([team workflow, section 5.1](../30-team-workflow.md#51-the-task-file-"+
+			"templates)); it changes only when the owner approves or changes the acceptance criteria of a design |"),
+		row("design file", "| `design-<member>.md` | `outputs/` | architect | one current document; its field "+
+			"`CHANGES` lists each change after the review | `## Process notes`, at the end of the file | none |"),
+		row("fit check file", "| `review-<member>.md` | `outputs/` | reviewer, and the architect for a fit check |"),
+	}, 10)
 
 	section := words(testutil.PagePart(t, processFeedbackPage, "\n### 7.1 Measures", "\n## 8. "))
 	compared := testutil.CountCases(t, 3)

@@ -33,8 +33,12 @@ does not need an ADR.
 - Write each report from a plan execution next to its plan. Name the file
   `YYYY-MM-DD-<topic>-report.md`. Reports are git-ignored. Never commit a
   report.
-- Each slice in the roadmap gets its own plan. Write the plan when the slice
-  starts.
+- Each slice in the roadmap gets its own plan, or a design file (the bullet
+  below). Write it when the slice starts.
+- In a team run with an architect, the design file of the task is its plan (the
+  core protocol `design-file`): write no file in `docs/80-development/plans/`,
+  also for a slice of the roadmap. Older plans stay. The developer moves what
+  lasts into `docs/` in the commit of the code.
 
 ## Worktrees
 

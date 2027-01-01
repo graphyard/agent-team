@@ -127,7 +127,10 @@ reviewer, whose briefs wait in a queue, and use `reviewer` and `reviewer-2`.
 [Section 13.7](#137-two-tasks-at-one-time) gives the rule for two tasks. Work on
 two tasks is not the trial of
 [parallel developers](../45-parallel-developers.md), which is about one
-task. The project layer holds the other rules of the reviewers, in the patch files
+task. This project also adds `architect`, a member on `core:personas/architect`
+that writes the design of a task before any code
+([ADR 0065](../90-decisions/0065-an-architect-writes-the-design.md)). The two
+open tasks share it. The project layer holds the other rules of the reviewers, in the patch files
 [`reviewer-trial.yaml`](../../.agent-team/personas/reviewer-trial.yaml) and
 [`adversarial-reviewer-trial.yaml`](../../.agent-team/personas/adversarial-reviewer-trial.yaml)
 and in the fragments that they include.
@@ -187,6 +190,7 @@ things:
 | `reviewer` | What the brief left out, rules that were unclear, and findings that the checks of the developer should have found. |
 | `adversarial-reviewer` | For each finding, the earlier step that should have found it (the developer checks, a review round, the brief), and rules that slowed the verdict. |
 | `process-steward` | Gaps in the notes of the others, and friction in its own step. |
+| `architect` | Parts of the brief that were unclear or wrong, questions and fit findings that its design should have answered, and friction of tools and permissions. |
 
 Each member also notes each permission prompt, refused tool and open
 dialog that stopped it.
@@ -616,11 +620,12 @@ form of a round file is in the role `lead` of the core protocol `brief-report`
 
 | Task file | Folder | Written by | Round | Process notes | Counts in |
 |---|---|---|---|---|---|
-| `task-brief.md` | top | lead | none; written once for each task from the template `task-brief` ([team workflow, section 5.1](../30-team-workflow.md#51-the-task-file-templates)) | none | none |
+| `task-brief.md` | top | lead | none; written once for each task from the template `task-brief` ([team workflow, section 5.1](../30-team-workflow.md#51-the-task-file-templates)); it changes only when the owner approves or changes the acceptance criteria of a design | none | none |
 | `brief-<member>.md` | `briefs/` | lead | the first brief of a member | none | "Fix briefs": each fix section in it, for a run before round files existed (lesson `I-23`) |
 | `brief-<member>-fix-<n>.md` | `briefs/` | lead | a later round of the member. Its field `ROUND` names the kind: `Fix round <n>`, `Review round <n>` or `Verdict <n>` (a brief from before the templates: its title) | none | "Fix briefs", only when the kind is a fix round. A round file that brings decisions of the owner and closes no finding (its field `OPEN FINDINGS` is `none`) is not a fix brief in this measure. A round file of a review or a verdict counts in no measure: its round counts through its review section or its verdict file |
 | `report-<member>.md` | `outputs/` | developer, process steward | one report; a later round adds a section | `## Process notes` | none |
-| `review-<member>.md` | `outputs/` | reviewer | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for the first round at the top and one for each round section |
+| `design-<member>.md` | `outputs/` | architect | one current document; its field `CHANGES` lists each change after the review | `## Process notes`, at the end of the file | none |
+| `review-<member>.md` | `outputs/` | reviewer, and the architect for a fit check | one section for each review round | `### Process notes` at the end of each round | "Review rounds": one for the first round at the top and one for each round section |
 | `verdict-<n>-<member>.md` | `outputs/` | adversarial reviewer | one file for each verdict, and one for the plan review ([section 13.6](#136-the-plan-review)) | `## Process notes`, at the end of the file, after the section `Not checked` | "Verdicts": one for each file, except a plan review, whose field `REVIEW SCOPE` is `the plan`: it counts as "Plan review" |
 | `status.md` | top | lead | none; rewritten after each hand-off | none | none |
 | `log.md` | top | lead | none | `## Process notes` | owner questions, exceptions to the limits, time |
@@ -1186,7 +1191,8 @@ checklist and not a script (GV-16):
 
 The writer gives the result as the section `## Self-check` of the plan, with the
 evidence of each item. The reviewer gets the self-check with the plan and reads
-it.
+it. A design file is a plan: its writer adds the section `## Self-check` after
+its fields.
 
 ### 13.3 P2 findings
 
@@ -1233,7 +1239,8 @@ has only the parts of this repository.
 The line "Find the open questions. Ask the owner. Do not choose for the owner." of
 section 1 of `.claude/rules/quality.md` asks for the one batch. An open question
 that comes up after the batch, also before the code of a plan task or of a fix, is
-for the lead to decide.
+for the lead to decide, but a question about a design goes to its architect (core
+protocol `design-file`).
 
 These are inputs that only the user can give: a missing access, and a probe that
 members may not run. An approval of the owner that a file of `.claude/rules/` asks
@@ -1257,8 +1264,10 @@ The lead starts the plan review only after the self-check of the plan (section
 13.2), and trial `I-76` says how it restarts the adversarial reviewer. After the
 questions of the core, the adversarial reviewer asks those of
 `.agent-team/feedback/plan-attack-list.md`, which it reads in its worktree.
-Bookkeeping stays in the self-check and with the ordinary reviewer. An improve step,
-a backlog-only task and a light check have no plan, so they have no plan review.
+Bookkeeping stays in the self-check and with the ordinary reviewer. An improve step
+has no plan, unless the lead asks for a design for it: the lead judges each
+improve step and writes the reason in `log.md` (owner decision, 2027-01-01). A
+backlog-only task and a light check have no plan, so they have no plan review.
 
 The attack list grows only from a finding that escaped a plan review, and the
 improve step prunes a question that has stopped catching anything. The process
@@ -1274,7 +1283,9 @@ One lead may run two tasks at the same time when their files do not overlap. Eac
 task has its own worktree, task folder, status file, log, findings and reviewer
 slot (`reviewer` and `reviewer-2`; a fresh adversarial reviewer for each
 verdict). The team has one adversarial reviewer, so the plan reviews and verdicts
-of the two tasks run one at a time.
+of the two tasks run one at a time. The team has one architect, which both tasks
+share. When it goes from one task to the other, it gets a new process, which goes
+on from the files of that task.
 
 Before the lead starts the second task, it lists in `log.md` the files that each
 task will change and confirms that the two lists do not overlap, except for small
