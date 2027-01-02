@@ -5,8 +5,10 @@
 - Amends: [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (a core persona
   with boundaries), [ADR 0037](0037-task-file-templates.md) (a template, the
   brief of an output file, and the change of the task brief),
-  [ADR 0050](0050-lead-files-and-task-design.md) (a design question after the
-  batch goes to the architect, and the plan of a task can be a design)
+  [ADR 0039](0039-protocols-between-members.md) (a sixth core protocol,
+  `design-file`), [ADR 0050](0050-lead-files-and-task-design.md) (a design
+  question after the batch goes to the architect, and the plan of a task can be
+  a design)
 
 ## Decision
 
@@ -111,7 +113,6 @@ Each choice and its reason:
 ## Related
 
 - [`B-316`](../80-development/backlog/B-316.md), `B-319`, `B-320`,
-  [ADR 0039](0039-protocols-between-members.md),
   [ADR 0046](0046-rules-of-a-task.md),
   [ADR 0047](0047-subfolders-of-a-task-folder.md),
   [ADR 0051](0051-recorded-design-reasons.md).

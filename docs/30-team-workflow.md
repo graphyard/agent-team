@@ -300,7 +300,7 @@ persona (R12). The file that a template produces keeps the name of its member
 | `review-brief` | the same, for a member that writes a review | lead | that member, `task check` |
 | `verdict-brief` | the same, for a member that writes a merge verdict | lead | that member, `task check` |
 | `report` | `report-<member>.md` | a member that writes no review, no verdict and no design | lead, `task check` |
-| `review` | `review-<member>.md` | a reviewer | lead, `task check` |
+| `review` | `review-<member>.md` | a reviewer, and an architect for a fit check | lead, `task check` |
 | `verdict` | `verdict-<n>-<member>.md` | an adversarial reviewer | lead, `task check` |
 | `status` | `status.md` | lead | lead (to resume), the user, `task check` |
 | `log` | `log.md` | lead | lead, `task check` |
