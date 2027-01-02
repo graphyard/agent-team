@@ -104,7 +104,6 @@ None.
 | [B-309](backlog/B-309.md) | Close two weak points of the tests of the guard limits | bug | open | tests | Report of the developer, first review and `verdict-1-adversarial-reviewer.md` (F9), task 2026-12-31-guard-test-folders, 2026-12-31 |
 | [B-310](backlog/B-310.md) | Give a refused git call in a scratch clone advice that works there | bug | open | product | Report of the task 2026-12-31-test-repairs of shellwarden, on `9540492f` and the build before it, approved as an item by the owner, 2026-12-31; lesson `L-20261224-56714a` |
 | [B-313](backlog/B-313.md) | Bring what is left of the scripts of the outside session into agent-team | feature | open | S2 | Request of the owner of 2027-01-01: look at backporting the scripts of the outside session into the core where possible, one item for what no other item has |
-| [B-316](backlog/B-316.md) | Add an architect persona that writes the design of a task | feature | open | S3 | Owner decision of 2027-01-01; R28 of `docs/80-development/plans/2026-12-13-orchestration-requirements.md`; `B-087`, closed as expired |
 | [B-317](backlog/B-317.md) | Send the messages between members in a way that works for each provider | feature | open | later | Decision of the owner of 2027-01-01: file an item for messages between members that work across the model providers, linked to R31 and to the message broker of S2 |
 | [B-318](backlog/B-318.md) | Check the places of a finding and the stop after five rounds in task check | feature | blocked | product | Owner decisions Q1 and Q3 of 2027-01-01, task 2027-01-01-fewer-rounds |
 | [B-319](backlog/B-319.md) | Decide on a product-manager persona that prepares the decisions of the owner | decision | blocked | S3 | Owner decision of 2027-01-01: measure first, and decide on the persona after a few tasks with the architect |
@@ -202,6 +201,7 @@ None.
 | [B-306](backlog/done/B-306.md) | Update golang.org/x/text in the root module | done | 2026-12-31 2026-12-31-text-module: the root module needs v0.43.0, which has both fixes. In a message of a schema error, a number with an exponent loses two spaces |
 | [B-311](backlog/done/B-311.md) | Take the updates of the two open Dependabot pull requests | done | 2027-01-01 2027-01-01-dependency-updates: the module files and the lock files have the versions of both pull requests, and each updated tool finds a planted mistake |
 | [B-312](backlog/done/B-312.md) | Run the lead on opus with medium effort | done | 2027-01-01 2027-01-01-lead-effort: the core persona `lead` runs on opus with medium effort, and no other member changes |
+| [B-316](backlog/done/B-316.md) | Add an architect persona that writes the design of a task | done | 2027-01-01 2027-01-01-architect-persona: the core library has the persona `architect`, the design template and the protocol `design-file`, and the team of this repository uses them |
 
 ## Closed
 

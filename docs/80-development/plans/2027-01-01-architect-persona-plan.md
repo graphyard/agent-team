@@ -1,6 +1,6 @@
 # Architect persona: plan
 
-This is the plan for [B-316](../backlog/B-316.md). It has no code. The start tip
+This is the plan for [B-316](../backlog/done/B-316.md). It has no code. The start tip
 is `d7ebed6ac339800bedcb9ea456e0ff57f48cfb76`. The decisions of the owner are in
 the item. Files that this plan calls "the data folder" are in
 `outputs/data-developer-2/` of the task folder. The plan review found V1-1 to
@@ -671,7 +671,7 @@ Each choice and its reason:
 
 ## Related
 
-- [`B-316`](../80-development/backlog/B-316.md), `B-319`, `B-320`,
+- [`B-316`](../80-development/backlog/done/B-316.md), `B-319`, `B-320`,
   [ADR 0039](0039-protocols-between-members.md),
   [ADR 0046](0046-rules-of-a-task.md),
   [ADR 0047](0047-subfolders-of-a-task-folder.md),

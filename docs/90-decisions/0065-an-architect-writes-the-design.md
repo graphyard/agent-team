@@ -111,7 +111,7 @@ Each choice and its reason:
 
 ## Related
 
-- [`B-316`](../80-development/backlog/B-316.md), `B-319`, `B-320`,
+- [`B-316`](../80-development/backlog/done/B-316.md), `B-319`, `B-320`,
   [ADR 0046](0046-rules-of-a-task.md),
   [ADR 0047](0047-subfolders-of-a-task-folder.md),
   [ADR 0051](0051-recorded-design-reasons.md).
