@@ -98,19 +98,22 @@ The design is `outputs/design-<member>.md` of the task folder, one for each task
 4. Send each answer, and each later change of a requirement, in a round file with
    the words of the owner and their date. At the approval and at each such change,
    write each acceptance criterion, word for word, as an item of `DONE WHEN` of
-   `task-brief.md`. Nothing else changes that file after you wrote it.
+   `task-brief.md`. Give a new criterion the next free ID. Keep the item of a
+   criterion that the owner takes away, and mark it as taken away, with the
+   date. Nothing else changes that file after you wrote it.
 5. Hand the first brief to a member that changes files only after the approval
    and the review of the design. Copy the design to
-   `outputs/data-{{persona.name}}/reviewed-copy.md` of the task folder when you
-   hand it to its review, again at each further round of that review, or before
-   that first brief when it has no review.
+   `outputs/data-{{persona.name}}/reviewed-copy.md` of the task folder one time:
+   when you first hand it to its review, or before that first brief when it has
+   no review.
 
 Treat each hand-over of the design as that of a report ("Briefs and reports").
 In each brief of a member that changes files, name the design under `READ FIRST`,
 and point its `DEPENDENTS` to the field `CHANGE KINDS` of the design without a
 copy of the searches. In the brief of a verdict, name the design and the copy
-under `REQUIREMENT SOURCES`. With no adversarial reviewer, compare the two
-yourself before you land: each difference has an item of `CHANGES`.
+under `REQUIREMENT SOURCES`. With no adversarial reviewer, compare the fields
+from `GOALS` on of the two yourself before you land: each difference has an item
+of `CHANGES`.
 
 ### Questions and changes in the build
 
@@ -129,12 +132,14 @@ changed fields.
 With the first review of the change, or before the first verdict in a team with no
 reviewer, ask the architect for a fit check, with a brief from the template of a
 review brief with `REVIEW SCOPE: the fit with the design`. Ask again before a
-verdict only if the code changed after it: compare its `COMMIT` with the tip of
-the task branch. A fit check is not a review that a landing needs, and no limit
-of review rounds counts it. Put its findings into `findings.md` with a rank. Ask
-for no new fit check only for their fixes: the one before the verdict reads them.
-When a finding says that the design has to follow the build, ask the architect
-for that change. The finding is `fix claimed` when `CHANGES` has its item.
+verdict, or before the landing check in a team with no adversarial reviewer, only
+if the code changed after it: compare its `COMMIT` with the tip of the task
+branch. A fit check is not a review that a landing needs, and no limit of review
+rounds counts it. Put its findings into `findings.md` with a rank. Ask for no new
+fit check only for their fixes: the one before the verdict or the landing check
+reads a change of the code. When a finding says that the design has to follow the
+build, ask the architect for that change. The finding is `fix claimed` when
+`CHANGES` has its item.
 
 ## architect
 
@@ -145,7 +150,8 @@ Run each throwaway test in your scratchpad, not in a worktree.
 Write the design as `outputs/design-{{persona.name}}.md` of the task folder,
 from `{{team.task_templates_dir}}/design.md`, in place of a report. Only you
 write it. It is one current document: change it in place and add no round
-section, also in a later round. Run `agent-team task check` on it before each
+section, also in a later round. For the design, this replaces the rule on a new
+round of an output file. Run `agent-team task check` on it before each
 hand-over, and write `open` in each field that you did not fill yet.
 
 Work in this order:
@@ -170,7 +176,8 @@ have the answer, and name the place. A question of design that they do not answe
 is yours to decide inside the approved requirements, with its reason. A question
 that needs a new or changed requirement, or that conflicts with a record, is for
 the owner: write it in `OPEN` and set `VERDICT: needs-decision`. Write each
-answer into the field that it changes.
+answer into the field that it changes. When no field changes, give the answer and
+its place as the evidence of the item in `DONE WHEN`.
 
 Fix the findings of the review of the design in the design. After you hand it
 over with `VERDICT: done`, each change gets an item in `CHANGES`: the date, who
@@ -210,11 +217,13 @@ not only for flaws:
 - Find an item of `UNKNOWNS` with no test that ran.
 - Find a page or a record that the task touches and that `FIT` leaves out, or a
   conflict with one that it does not report.
+- Find a difference between `ACCEPTANCE CRITERIA` and the `DONE WHEN` of
+  `task-brief.md`, but for an item that is marked as taken away.
 
-When your brief names a copy of the reviewed design, compare it with the design
-of today. Each difference has an item in `CHANGES`, and a requirement that the
-owner approved changes only with the words of the owner. Rank a difference
-without these P1.
+When your brief names a copy of the reviewed design, compare its fields from
+`GOALS` on with the design of today. Each difference has an item in `CHANGES`,
+and a requirement that the owner approved changes only with the words of the
+owner. Rank a difference without these P1.
 ````
 
 ### 3.2 `library/personas/architect.yaml` (new)
@@ -273,17 +282,14 @@ prompt: |
 ```markdown
 # Design
 
-TEMPLATE: design
-TASK ID: <the task id, also the name of the task folder>
-MEMBER: <the member of this design, as in the file name>
-VERDICT: <done, blocked, needs-decision or failed>
+VERDICT: <done | blocked | needs-decision | failed>
 SUMMARY: <one or two sentences>
 EVIDENCE: <the commands that you ran, each with its result>
 FILE: <the path of a file with the long material, or none>
 OPEN: <the open questions for the lead, or none>
 NEXT: <what happens next>
 DONE WHEN:
-- D1: <met or not met>: <the evidence or the reason>
+- D1: <met | not met>: <the evidence, or the reason>
 GOALS: <what the task must achieve, one item for each goal>
 NON GOALS: <what the task does not do, one item for each, or none: <reason>>
 ACCEPTANCE CRITERIA: <one item for each condition of the result that a check can show>
@@ -328,9 +334,9 @@ prompt: |
   Your output file for process notes is `design-{{persona.name}}.md`, in the
   section `## Process notes` at its end. In a fit check, it is
   `review-{{persona.name}}.md`, in `### Process notes` at the end of each round.
-  Note the parts of a brief that were unclear or wrong, each question or fit
-  finding that your design should have answered, and friction of tools and
-  permissions.
+  In the design, note only the parts of a brief that were unclear or wrong, and
+  friction of tools and permissions. Note a question or a finding that your
+  design should have answered only in `review-{{persona.name}}.md`.
 ```
 
 The other changes. Each include stands before the include of
@@ -483,8 +489,9 @@ the architect.
 4. Section 9, the guard: "the personas `developer`, `reviewer`,
    `adversarial-reviewer` and `architect` set `worktree`".
 5. Section 10.1, the table of problem kinds: a design is in `bad-value`,
-   `open-fit`, `no-control`, `empty-field` and `unfilled-field` (the field left
-   `open` of a `done` design). A run that names only a design reports no missing
+   `open-fit`, `no-control`, `empty-field`, `unfilled-field` and `field-order`
+   (the rules of section 5 of this plan for a `done` design and for a second
+   round section). A run that names only a design reports no missing
    `task-brief.md`. The list of the files that a prompt names has the design.
 
 `docs/30-team-workflow.md`:
@@ -582,8 +589,10 @@ the index and "amended by ADR 0065" in the status of ADR 0035, 0037 and 0050:
 - Amends: [ADR 0035](0035-auto-mode-and-named-deny-rules.md) (a core persona
   with boundaries), [ADR 0037](0037-task-file-templates.md) (a template, the
   brief of an output file, and the change of the task brief),
-  [ADR 0050](0050-lead-files-and-task-design.md) (a design question after the
-  batch goes to the architect, and the plan of a task can be a design)
+  [ADR 0039](0039-protocols-between-members.md) (a sixth core protocol,
+  `design-file`), [ADR 0050](0050-lead-files-and-task-design.md) (a design
+  question after the batch goes to the architect, and the plan of a task can be
+  a design)
 
 ## Decision
 
@@ -600,10 +609,11 @@ the index and "amended by ADR 0065" in the status of ADR 0035, 0037 and 0050:
   become items of `DONE WHEN` of the task brief.
 - The check that the build matches the design is a review of that member.
 - `agent-team task check` checks a design against its template, and its
-  `CHANGE KINDS` as it checks `DEPENDENTS`. It refuses a design that is `done`
-  and has a field whose whole value is `open`.
+  `CHANGE KINDS` as it checks `DEPENDENTS`. It refuses a second round section
+  in a design, and a design that is `done` with a field left open, a word for
+  none with no reason, or no approval.
 - A report, a review and a design answer the newest brief of the member whose
-  `FILE TO WRITE` does not name another task file.
+  `FILE TO WRITE` does not name another task file of the member.
 - The architect has the boundaries of a reviewer: the deny rules for the main
   checkout, the instruction files and the files that other members write.
 
@@ -632,26 +642,37 @@ the index and "amended by ADR 0065" in the status of ADR 0035, 0037 and 0050:
 The owner: "While an architect persona might spend more tokens, the intent is
 force documenting the design in a more complete way that will save tokens in
 development." A template with required fields forces it: the check refuses an
-empty field, the text of the template and a field left `open`. Only this team
-uses the persona until `B-320` compares rounds and tokens.
+empty field, the text of the template, a field left `open` and a word for none
+with no reason. Only this team uses the persona until `B-320` compares rounds
+and tokens.
 
 Each choice and its reason:
 
 | Choice | Reason |
 |---|---|
 | A protocol of its own | One home for the contract of the architect. The protocol `task-design` is about each task |
-| Opus at high effort | The owner chose opus. The other members on opus run at high effort |
+| Opus at high effort | The owner chose opus. The architect judges and designs, as the reviewers do, and they run on opus at high effort. The lead runs at medium effort to use less quota ([ADR 0064](0064-the-lead-runs-with-medium-effort.md)) |
+| A small task gets no design | A design of a small task cannot save rounds of development, which is the goal of the persona |
+| Only the architect writes the design | With one author, each change of a design shows in its copy and in `CHANGES` |
+| Above about 1,500 changed lines, a design names its landings, or why the change is one landing | The owner set no fixed split. A large task needs a plan for its landings, but a fixed split did not save rounds: large tasks had more rounds for each task, and fewer for each line (change 28 of [`B-216`](../80-development/backlog/B-216.md)) |
 | A new context for each task, kept through the task | The context of an earlier task costs tokens and can bring its decisions into the new design. Inside one task, the context saves a second read of the design |
 | Two open tasks of this repository share the one architect, with a new process at each switch | The same reason: one context would mix the decisions of the two tasks. The cost is one more restart |
 | The architect reads the pages before the requirements go to the owner | A conflict with a page is then in the same batch, so the owner stops one time |
 | The owner approves the requirements, and only the owner changes them | A requirement is the ask of the user, not a design choice |
 | The approved criteria become items of `task-brief.md`, and this is its only change | Each brief serves the items of that file, and `task check` refuses an ID that the file lacks |
+| A criterion that the owner takes away stays an item of `task-brief.md`, marked, and a new one gets the next free ID | Older briefs serve these IDs. `task check` refuses an ID that the file lacks, and an ID that is used again gives an older brief another criterion with no sign |
 | No brief for a change before the approval and the review of the design | A conflict with a page or a gap in a requirement goes to the owner before any code |
-| A copy of the design at the hand-over to its review, in the data folder of the lead | A silent change must show against a text that the architect does not write. A copy that is made after the fixes of the review does not show a removal with a fix |
+| One copy of the design, made at its first hand-over to the review, in the data folder of the lead | A silent change must show against a text that the architect does not write. A copy that is made after the fixes of the review, also a new copy at a further round, does not show a removal with a fix. Its name, `reviewed-copy.md`, does not start with `design`, which `task check` reads as a design file |
+| The comparison with the copy starts at `GOALS` | The fields before it change at each hand-over, so each of them is a false difference |
+| The plan review compares `ACCEPTANCE CRITERIA` with the `DONE WHEN` of the task brief | A criterion that the architect changes between the approval and the review of the design is in the copy too, so it would show only at the verdict |
 | A design question goes to the architect, not to the lead. The architect decides one that the pages do not answer, inside the approved requirements | The owner wants an architect that answers the design questions, and the lead is the one hub of the messages |
 | A change of the design in the build stops the parts that it touches | A member that builds from the old text makes work that the fit check then rejects |
+| An answer that changes no field goes into the evidence of `DONE WHEN` of the design | The lead sends each answer on from the hand-over of the design, so the answer needs a place in it |
 | The fit check runs with the first review, and again before a verdict only if the code changed | The owner decided it |
-| The fit check is not a review that a landing needs, and no limit of review rounds counts it | It runs only with the first review and before a verdict after a change of the code, so the limits on the review rounds and on the `no merge` verdicts bound it already |
+| The fit check is not a review that a landing needs, and no limit of review rounds counts it | It runs with the first review, and again only after a change, before a verdict or a landing check, so the limits on the review rounds and on the `no merge` verdicts bound it already |
+| With no adversarial reviewer, the fit check runs again before the landing check when the code changed | Such a team has no verdict, so nobody would read the code that fixes a finding of a fit check |
+| The architect does not change the design in a fit check | A fit check is a review. The lead asks for each change, so each change has a finding and an item of `CHANGES` |
+| In a task across repositories, the design names the repository with each search and file | The worktrees of the task share one branch name, so a search or a path with no repository can be read against the wrong one |
 | Findings of a fit check have the IDs `FIT<n>-<k>` | They differ from the IDs of a review of the code |
 | A difference that only the design follows is P2, and the verdict verifies it | No code changes, so an extra round would only read the same code |
 | No finding ID and no words of a review in the design | The member that gives the verdict reads it, and judges from the files alone |
@@ -659,9 +680,12 @@ Each choice and its reason:
 | The developer moves what lasts into the docs, and stops on a design choice that the design lacks | The owner decided that the developer builds from the design. A choice made in the build is in no design and no test |
 | `outputs/design-<member>.md`, one current document | See "Rejected alternatives" |
 | Each field of the template answers one duty of the item of the task | A field that the check refuses when empty makes the architect answer it |
+| The design starts with the header of a report, with no `TEMPLATE`, `TASK ID` or `MEMBER` | Nothing reads these fields of an output file: its name gives the kind and the member, and its folder gives the task. A value that nothing checks can be wrong with no sign |
 | `CHANGE KINDS` has the form of `DEPENDENTS`, and the brief of a developer points to it | One form and one check for a search, and one home for the search of each kind of change |
 | A `done` design with a field left `open` is refused | The architect writes `open` in a field that it did not fill, so without this rule an empty design passes as `done` |
-| A report, a review and a design answer the newest brief that does not name another task file | The architect has two output files. Without this rule, the brief of a fit check changes which conditions the design must answer. A brief with no file name, or a value in another form, keeps today's rule |
+| From `GOALS` on, a `done` design gives a reason with each word for none, and `APPROVAL` is no word for none and does not start with `open` | A bare `none` answers no duty of the item, and `APPROVAL: none` or `open: waits for the owner` says that the owner approved nothing |
+| A design with a second round section is refused | A check reads only the newest round, so a later section hides what the top part left open |
+| A report, a review and a design answer the newest brief that does not name another task file of the member | The architect has two output files. Without this rule, the brief of a fit check changes which conditions the design must answer. A name of another member is a slip of the lead: if the brief were skipped for it, an older brief would count, and a condition of the newest one would go unanswered. A brief with no file name, or a value in another form, keeps today's rule |
 | The brief of the architect is a `review-brief` | See "Rejected alternatives" |
 | Guard `worktree` and the deny rules of a reviewer | The architect reads a worktree and writes only its task files |
 | A deny rule for design files in the project patches | Only the architect writes a design. The core personas do not know the file, and a team with no architect needs no rule |
@@ -672,7 +696,6 @@ Each choice and its reason:
 ## Related
 
 - [`B-316`](../80-development/backlog/done/B-316.md), `B-319`, `B-320`,
-  [ADR 0039](0039-protocols-between-members.md),
   [ADR 0046](0046-rules-of-a-task.md),
   [ADR 0047](0047-subfolders-of-a-task-folder.md),
   [ADR 0051](0051-recorded-design-reasons.md).
@@ -694,8 +717,15 @@ All in `internal/taskfile/`:
   the word `open` is `unfilled-field`. The word is read as the word for none is:
   in any case, with blanks, backticks, stars, a final full stop or a list mark
   around it.
+- `check.go`: in that design, each field from `GOALS` on gives a reason with a
+  word for none (`empty-field`), but `CHANGE KINDS`, which the search check
+  reads. `APPROVAL` is no word for none (`empty-field`) and does not start with
+  the word `open` (`unfilled-field`).
+- `check.go`: a design with a second round section is `field-order`, with any
+  `VERDICT`.
 - `check.go`, `briefOf`: a report, a review and a design answer the newest brief
-  whose `FILE TO WRITE` does not name another task file, else the newest brief.
+  whose `FILE TO WRITE` does not name another task file of the member, else the
+  newest brief.
   Today it is the newest brief.
 - `values.go`: the template of a design is `design`, and its `VERDICT` values are
   those of a report.
@@ -706,8 +736,9 @@ output files. Without it, the brief of a fit check changes which conditions the
 design must answer. Tried on: the `FILE TO WRITE` lines of the archived tasks
 (`file_to_write.py` on a search result): 58 tasks, 136 members of a task, 0
 members whose briefs name two output files. So the rule picks the same brief as
-today for each of them. A brief with no `FILE TO WRITE`, or with a value that is
-not the name of a task file, keeps today's rule.
+today for each of them. A brief with no `FILE TO WRITE`, with a value that is
+not the name of a task file, or with a file of another member, keeps today's
+rule.
 
 ## 5. Forms of a design file
 
@@ -721,6 +752,10 @@ file. Each row is a case of a new test `TestDesignFile`.
 | an empty file | `missing-field` for each field | the same |
 | a field with the text of the template | `unfilled-field` | the same |
 | `VERDICT: done` and a field whose whole value is `open` | `unfilled-field` | the same |
+| `VERDICT: done` and a field from `GOALS` on with a word for none and no reason | `empty-field` | the same |
+| `VERDICT: done` and `APPROVAL` with a word for none | `empty-field` | the same |
+| `VERDICT: done` and `APPROVAL` that starts with the word `open` | `unfilled-field` | the same |
+| a second section with field lines | `field-order` | the same |
 | `needs-decision` with fields left `open` | 0 problems: the first hand-over | the same |
 | `design.md`, or `design-x-fix-1.md` | `file-name` | `file-name` |
 | at the top or in `briefs/` | `misplaced` | `misplaced` |
@@ -745,12 +780,12 @@ The architect can change each field. The requirements (`GOALS`, `NON GOALS`,
 words of the owner. After the hand-over with `VERDICT: done`, each change has an
 item in `CHANGES`, also a fix of the review of the design.
 
-A silent change is found by a comparison with the copy that the lead makes when
-it hands the design to its review (`outputs/data-<lead>/reviewed-copy.md`), and
-again at each further round of that review. A team with no review of the design
-makes the copy before the first brief of a developer. The adversarial reviewer
-compares the two at the verdict, and the lead compares them in a team with no
-such reviewer. This is a rule, not a check of the program: `task check` has no
+A silent change is found by a comparison with the copy that the lead makes one
+time (`outputs/data-<lead>/reviewed-copy.md`): when it first hands the design to
+its review, or before the first brief of a member that changes files when the
+design has no review. The adversarial reviewer compares the fields from `GOALS`
+on of the two at the verdict, and the lead compares them in a team with no such
+reviewer. This is a rule, not a check of the program: `task check` has no
 earlier version. The copy is safe only by the rule that a member writes in no
 folder of another member.
 
