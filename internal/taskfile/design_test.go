@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/taskfile"
@@ -21,8 +23,19 @@ const (
 	fileDesign    = "design-architect.md"
 )
 
-// designFields is the number of fields of the design template.
-const designFields = 21
+// designFields is the number of fields of the design template, and ownFields the
+// number of those that only a design has, from GOALS on.
+const (
+	designFields = 21
+	ownFields    = 14
+)
+
+// The field of the approval of the owner, and the kind of an empty field.
+const (
+	fApproval = "APPROVAL"
+	kEmpty    = "empty-field"
+	kUnfilled = "unfilled-field"
+)
 
 // A search of CHANGE KINDS with a place that it must find, and one without.
 const (
@@ -213,6 +226,118 @@ func TestDesignOpenFields(t *testing.T) {
 			}
 			in := designFolder(t).with(fileDesign, design(t).with(t, name, "open").text("Design"))
 			wantKinds(t, run(t, in), want...)
+		})
+	}
+}
+
+// TestDesignNoneWords sets each field that only a design has to each word for
+// none, with and without a reason. A done design has no such word without a
+// reason, and no word for none as the approval of the owner.
+func TestDesignNoneWords(t *testing.T) {
+	t.Parallel()
+	own := header(t, tDesign)[len(outputHeader()):]
+	if len(own) != ownFields || own[0] != "GOALS" {
+		t.Fatalf("the design template has the own fields %q, want %d from GOALS on", own, ownFields)
+	}
+	compared := testutil.CountCases(t, ownFields*6*2)
+	for _, name := range own {
+		for _, word := range noneWords() {
+			for _, reason := range []string{"", ": the task has one place"} {
+				value := word + reason
+				t.Run(name+" "+value, func(t *testing.T) {
+					t.Parallel()
+					defer compared()
+					var want []string
+					if reason == "" || name == fApproval {
+						want = one(fileDesign, kEmpty)
+					}
+					in := designFolder(t).with(fileDesign, design(t).with(t, name, value).text("Design"))
+					wantKinds(t, run(t, in), want...)
+				})
+			}
+		}
+	}
+}
+
+// TestDesignApproval checks the values of APPROVAL in a done design, each with a
+// near value that is an approval, and that a design that is not done has no such
+// check.
+func TestDesignApproval(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		value string
+		want  string // the kind of the problem, or ""
+	}{
+		{"open: waits for the owner", kUnfilled},
+		{"Open (to do)", kUnfilled},
+		{"- open\n- open", kUnfilled},
+		{"**open** until Friday", kUnfilled},
+		{"none, not asked", kEmpty},
+		{"- None yet", kEmpty},
+		{"2027-01-01: yes, with no open question", ""},
+		{"opened by the owner on 2027-01-01: yes", ""},
+		{"no objections, 2027-01-01", ""},
+		{"nonetheless approved on 2027-01-01", ""},
+	}
+	compared := testutil.CountCases(t, 10)
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			var want []string
+			if tt.want != "" {
+				want = one(fileDesign, tt.want)
+			}
+			in := designFolder(t).with(fileDesign, design(t).with(t, fApproval, tt.value).text("Design"))
+			wantKinds(t, run(t, in), want...)
+		})
+	}
+	t.Run("needs-decision", func(t *testing.T) {
+		t.Parallel()
+		waits := design(t).with(t, fVerdict, vNeeds).with(t, fOpen, "the owner approves the requirements").
+			with(t, fApproval, noneValue).with(t, "CASES", noneValue)
+		wantKinds(t, run(t, designFolder(t).with(fileDesign, waits.text("Design"))))
+	})
+}
+
+// TestDesignOneRound checks that a design has no second round section, and that
+// a section with no field line is not a round.
+func TestDesignOneRound(t *testing.T) {
+	t.Parallel()
+	top := design(t).with(t, "CASES", "open").text("Design")
+	later := "\n## Round 2\n\n" + design(t).text("")
+	line := strings.Count(top, "\n") + 2
+	waits := design(t).with(t, fVerdict, vNeeds).with(t, fOpen, "the owner approves the requirements")
+	tests := []struct {
+		name string
+		text string
+		want []string
+	}{
+		{
+			"a second round hides an open field",
+			top + later,
+			[]string{fileDesign + ": field-order: line " + strconv.Itoa(line) + `: the section "Round 2" is a ` +
+				"second round, but a design is one document: change its fields in place"},
+		},
+		{"a second round of a design that is not done", waits.text("Design") + later, []string{
+			fileDesign + ": field-order: line " + strconv.Itoa(strings.Count(waits.text("Design"), "\n")+2) +
+				`: the section "Round 2" is a second round, but a design is one document: change its fields in place`,
+		}},
+		{
+			"sections with no field line",
+			design(t).text("Design") + "\n## Process notes\n\n- **Observation:** x\n\n## Self-check\n\nNone.\n",
+			nil,
+		},
+	}
+	compared := testutil.CountCases(t, 3)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			defer compared()
+			r := run(t, designFolder(t).with(fileDesign, tt.text))
+			if got := lines(r); !slices.Equal(got, tt.want) {
+				t.Errorf("problems %q, want %q", got, tt.want)
+			}
 		})
 	}
 }

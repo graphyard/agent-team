@@ -32,8 +32,9 @@ const (
 	fieldChoices    = "DESIGN CHOICES"
 	// fieldFileToWrite is the field of a brief that names the output file.
 	fieldFileToWrite = "FILE TO WRITE"
-	// fieldChangeKinds is a field of a design.
+	// fieldChangeKinds and fieldApproval are fields of a design.
 	fieldChangeKinds = "CHANGE KINDS"
+	fieldApproval    = "APPROVAL"
 	// fieldVerdictNumber is a field of a verdict brief.
 	fieldVerdictNumber = "VERDICT NUMBER"
 	// fieldOpenFindings is a field of a brief and of status.md.

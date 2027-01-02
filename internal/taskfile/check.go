@@ -649,24 +649,54 @@ func (f *folder) checkOutput(s *sink, tf taskFile, data []byte) {
 	checkOpenFit(s, tf, values)
 	f.checkChoices(s, values)
 	if tf.kind == kindDesign {
-		f.checkDesign(s, values)
+		f.checkDesign(s, data, values)
 	}
 }
 
-// checkDesign checks the fields that only a design has: CHANGE KINDS, and that a
-// design that is done left no field open.
-func (f *folder) checkDesign(s *sink, values map[string]string) {
+// checkDesign checks what only a design has: CHANGE KINDS, one round, and an
+// answer in each field of a design that is done.
+func (f *folder) checkDesign(s *sink, data []byte, values map[string]string) {
 	if v, ok := values[fieldChangeKinds]; ok {
 		checkDependents(s, fieldChangeKinds, v)
 	}
-	if values[fieldVerdict] != verdictDone {
-		return
+	checkOneRound(s, data)
+	if values[fieldVerdict] == verdictDone {
+		checkAnswered(s, f.headers[templateDesign], values)
 	}
-	for _, field := range f.headers[templateDesign] {
-		if isOpenWord(values[field.Name]) {
+}
+
+// checkOneRound checks that a design has no second round section. Its writer
+// changes it in place, and a check reads only the newest round.
+func checkOneRound(s *sink, data []byte) {
+	if rounds := scan(data).shape().rounds; len(rounds) > 1 {
+		s.addf(FieldOrder, "line %d: the section %q is a second round, but a design is one document: "+
+			"change its fields in place", rounds[1].heading.Line, rounds[1].heading.Text)
+	}
+}
+
+// checkAnswered checks the values of a design that is done, whose template has
+// the fields of header. No field is left open. A field after DONE WHEN, which
+// only a design has, has no word for none without a reason. The approval of the
+// owner is no form of none and does not start with the word open.
+// [checkDependents] reports the word for none of CHANGE KINDS.
+func checkAnswered(s *sink, header []Field, values map[string]string) {
+	own := false // the field is one that only a design has
+	for _, field := range header {
+		value, approval := values[field.Name], field.Name == fieldApproval
+		word, _, _ := strings.Cut(value, ":")
+		none := noneProblem(value)
+		switch {
+		case isOpenWord(value) || approval && saysOpen.MatchString(value):
 			s.addf(UnfilledField, "the field %s is left open, but %s is %s: fill it, or report %s",
 				field.Name, fieldVerdict, verdictDone, verdictNeeds)
+		case approval && (isNoneWord(word) || saysNone.MatchString(value)):
+			s.addf(EmptyField, "%s is a word for none, but %s is %s: write the date and the words of the owner, "+
+				"or report %s", field.Name, fieldVerdict, verdictDone, verdictNeeds)
+		case own && field.Name != fieldChangeKinds && none != "":
+			s.addf(EmptyField, `%s %s: fill it, or write "none: <reason>"`, field.Name, none)
+		default: // the field has its answer
 		}
+		own = own || field.Name == fieldDoneWhen
 	}
 }
 

@@ -23,9 +23,14 @@ var (
 	listItem   = regexp.MustCompile(`^(?:[-*]|\d+\.)[ \t]+(?P<text>.*)$`)
 	searchForm = regexp.MustCompile("(?i)^search:|`(?:git\\s+grep|grep|rg)\\s")
 	mustFind   = regexp.MustCompile(`(?i)must\s+find:\s*(?P<place>[^;\n]*)`)
-	// saysNone matches a value that starts with the word none, also in backticks or in bold.
-	saysNone = regexp.MustCompile("(?i)^(?:[-*][ \t]+)?[*`]*none\\b")
+	// saysNone and saysOpen match a value that starts with the word none or open.
+	saysNone = regexp.MustCompile(wordStart + "none\\b")
+	saysOpen = regexp.MustCompile(wordStart + "open\\b")
 )
+
+// wordStart is the start of a value before its first word: a list mark, and
+// backticks or stars of bold.
+const wordStart = "(?i)^(?:[-*][ \t]+)?[*`]*"
 
 // The names of the groups of the item forms.
 const (

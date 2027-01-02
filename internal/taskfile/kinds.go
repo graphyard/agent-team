@@ -29,12 +29,14 @@ const (
 	MissingField
 	// UnknownField is a field line that the template does not have.
 	UnknownField
-	// FieldOrder is a field that is repeated or out of the order of the template.
+	// FieldOrder is a field that is repeated or out of the order of the template,
+	// or a second round of a design.
 	FieldOrder
-	// EmptyField is a field with no value, or a DEPENDENTS or DESIGN CHOICES value
-	// that is only a word for none.
+	// EmptyField is a field with no value, or a value of DEPENDENTS, DESIGN
+	// CHOICES or a field of a design that is only a word for none.
 	EmptyField
-	// UnfilledField is a field that still has the placeholder text of the template.
+	// UnfilledField is a field that still has the placeholder text of the
+	// template, or that a design that is done left open.
 	UnfilledField
 	// UnknownTemplate is a TEMPLATE that names no brief template.
 	UnknownTemplate

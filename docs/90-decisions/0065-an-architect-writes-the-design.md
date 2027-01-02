@@ -23,8 +23,9 @@
   become items of `DONE WHEN` of the task brief.
 - The check that the build matches the design is a review of that member.
 - `agent-team task check` checks a design against its template, and its
-  `CHANGE KINDS` as it checks `DEPENDENTS`. It refuses a design that is `done`
-  and has a field whose whole value is `open`.
+  `CHANGE KINDS` as it checks `DEPENDENTS`. It refuses a second round section
+  in a design, and a design that is `done` with a field left open, a word for
+  none with no reason, or no approval.
 - A report, a review and a design answer the newest brief of the member whose
   `FILE TO WRITE` does not name another task file of the member.
 - The architect has the boundaries of a reviewer: the deny rules for the main
@@ -87,6 +88,8 @@ Each choice and its reason:
 | The design starts with the header of a report, with no `TEMPLATE`, `TASK ID` or `MEMBER` | Nothing reads these fields of an output file: its name gives the kind and the member, and its folder gives the task. A value that nothing checks can be wrong with no sign |
 | `CHANGE KINDS` has the form of `DEPENDENTS`, and the brief of a developer points to it | One form and one check for a search, and one home for the search of each kind of change |
 | A `done` design with a field left `open` is refused | The architect writes `open` in a field that it did not fill, so without this rule an empty design passes as `done` |
+| From `GOALS` on, a `done` design gives a reason with each word for none, and `APPROVAL` is no word for none and does not start with `open` | A bare `none` answers no duty of the item, and `APPROVAL: none` or `open: waits for the owner` says that the owner approved nothing |
+| A design with a second round section is refused | A check reads only the newest round, so a later section hides what the top part left open |
 | A report, a review and a design answer the newest brief that does not name another task file of the member | The architect has two output files. Without this rule, the brief of a fit check changes which conditions the design must answer. A name of another member is a slip of the lead: if the brief were skipped for it, an older brief would count, and a condition of the newest one would go unanswered. A brief with no file name, or a value in another form, keeps today's rule |
 | The brief of the architect is a `review-brief` | See "Rejected alternatives" |
 | Guard `worktree` and the deny rules of a reviewer | The architect reads a worktree and writes only its task files |
