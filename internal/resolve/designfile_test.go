@@ -122,18 +122,17 @@ func designLeadRules() []contractRule {
 			"send the answer to the architect.",
 		"When the design changes during the build, tell each member that builds from it to stop the parts that " +
 			"the change touches, and send it a round file that names the changed fields.",
-		"With the first review of the change, or before the first verdict in a team with no reviewer, or before " +
-			"the landing check in a team with neither, ask the architect for a fit check, with a brief from the " +
-			"template of a review brief with `REVIEW SCOPE: the fit with the design`.",
+		"With the first review of the change, or before the first verdict in a team with no reviewer, ask the " +
+			"architect for a fit check, with a brief from the template of a review brief with " +
+			"`REVIEW SCOPE: the fit with the design`.",
 		"Ask again before a verdict, or before the landing check in a team with no adversarial reviewer, only " +
 			"if the code changed after it: compare its `COMMIT` with the tip of the task branch.",
 		"A fit check is not a review that a landing needs, and no limit of review rounds counts it.",
 		"Put its findings into `findings.md` with a rank.",
-		"Ask for no new fit check only for their fixes: the next one reads them.",
+		"Ask for no new fit check only for their fixes: the one before the verdict or the landing check reads " +
+			"a change of the code.",
 		"When a finding says that the design has to follow the build, ask the architect for that change.",
 		"The finding is `fix claimed` when `CHANGES` has its item.",
-		"With no adversarial reviewer, ask for a fit check before the landing check also when only the design " +
-			"changed for one of its findings, because no other member reads that change.",
 	}
 	return rulesFor(lead, texts)
 }
@@ -281,7 +280,7 @@ func TestDesignRules(t *testing.T) {
 	if len(prompts) != 5 || len(core) != 4 {
 		t.Fatalf("read %d and %d prompts, want 5 and 4", len(prompts), len(core))
 	}
-	compared := testutil.CountCases(t, 79)
+	compared := testutil.CountCases(t, 78)
 	for i, rule := range designRules() {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

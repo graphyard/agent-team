@@ -86,8 +86,7 @@ Each choice and its reason:
 | An answer that changes no field goes into the evidence of `DONE WHEN` of the design | The lead sends each answer on from the hand-over of the design, so the answer needs a place in it |
 | The fit check runs with the first review, and again before a verdict only if the code changed | The owner decided it |
 | The fit check is not a review that a landing needs, and no limit of review rounds counts it | It runs with the first review, and again only after a change, before a verdict or a landing check, so the limits on the review rounds and on the `no merge` verdicts bound it already |
-| With no adversarial reviewer, the landing check takes the place of the verdict, also for a team with no reviewer | Such a team has no verdict, so nobody would read the fixes of a fit check, and with no reviewer no fit check would run |
-| In that team, the lead asks again also when only the design changed for a finding | The review that the landing check needs reads the code, so no other member reads that change |
+| With no adversarial reviewer, the fit check runs again before the landing check when the code changed | Such a team has no verdict, so nobody would read the code that fixes a finding of a fit check |
 | The architect does not change the design in a fit check | A fit check is a review. The lead asks for each change, so each change has a finding and an item of `CHANGES` |
 | In a task across repositories, the design names the repository with each search and file | The worktrees of the task share one branch name, so a search or a path with no repository can be read against the wrong one |
 | Findings of a fit check have the IDs `FIT<n>-<k>` | They differ from the IDs of a review of the code |

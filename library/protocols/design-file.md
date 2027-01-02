@@ -71,18 +71,16 @@ changed fields.
 ### The fit check
 
 With the first review of the change, or before the first verdict in a team with no
-reviewer, or before the landing check in a team with neither, ask the architect
-for a fit check, with a brief from the template of a review brief with
-`REVIEW SCOPE: the fit with the design`. Ask again before a verdict, or before the
-landing check in a team with no adversarial reviewer, only if the code changed
-after it: compare its `COMMIT` with the tip of the task branch. A fit check is
-not a review that a landing needs, and no limit of review rounds counts it. Put
-its findings into `findings.md` with a rank. Ask for no new fit check only for
-their fixes: the next one reads them. When a finding says that the design has to
-follow the build, ask the architect for that change. The finding is `fix claimed`
-when `CHANGES` has its item. With no adversarial reviewer, ask for a fit check
-before the landing check also when only the design changed for one of its
-findings, because no other member reads that change.
+reviewer, ask the architect for a fit check, with a brief from the template of a
+review brief with `REVIEW SCOPE: the fit with the design`. Ask again before a
+verdict, or before the landing check in a team with no adversarial reviewer, only
+if the code changed after it: compare its `COMMIT` with the tip of the task
+branch. A fit check is not a review that a landing needs, and no limit of review
+rounds counts it. Put its findings into `findings.md` with a rank. Ask for no new
+fit check only for their fixes: the one before the verdict or the landing check
+reads a change of the code. When a finding says that the design has to follow the
+build, ask the architect for that change. The finding is `fix claimed` when
+`CHANGES` has its item.
 
 ## architect
 
