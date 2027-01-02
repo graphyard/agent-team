@@ -189,7 +189,7 @@ things:
 | `reviewer` | What the brief left out, rules that were unclear, and findings that the checks of the developer should have found. |
 | `adversarial-reviewer` | For each finding, the earlier step that should have found it (the developer checks, a review round, the brief), and rules that slowed the verdict. |
 | `process-steward` | Gaps in the notes of the others, and friction in its own step. |
-| `architect` | Parts of the brief that were unclear or wrong, questions and fit findings that its design should have answered, and friction of tools and permissions. The notes on a question or a finding go into its review, never into the design. |
+| `architect` | Parts of the brief that were unclear or wrong, questions and fit findings that its design should have answered, and friction of tools and permissions. The notes on a question or a finding go into its review, never into the design. Before its first fit check, they wait in `outputs/data-<member>/process-notes.md`: the review does not exist yet, and `agent-team task check` refuses a review with a note and no header. |
 
 Each member also notes each permission prompt, refused tool and open
 dialog that stopped it.
@@ -630,7 +630,7 @@ form of a round file is in the role `lead` of the core protocol `brief-report`
 | `log.md` | top | lead | none | `## Process notes` | owner questions, exceptions to the limits, time |
 | `findings.md` | top | lead | `findings` | none | P0, P1 and P2 findings |
 | `probes-<member>/` | `outputs/` | adversarial reviewer | none | none | none |
-| `data-<member>/` | `outputs/` | a member with no probes folder | none | none | none |
+| `data-<member>/` | `outputs/` | a member with no probes folder | none | none, but for the notes of the architect that wait for its first fit check, in `process-notes.md` ([section 5](#5-process-notes-of-each-persona)) | none |
 
 ## 8. The lesson files
 

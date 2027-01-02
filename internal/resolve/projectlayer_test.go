@@ -242,8 +242,9 @@ const (
 	generalCoreMark    = "**General core.** The core library serves any project."
 	taskFileKindsMark  = "## Task file kinds Trial `I-36`."
 	architectNoteParts = "In the design, note only the parts of a brief that were unclear or wrong, and " +
-		"friction of tools and permissions. Note a question or a finding that your design should have answered " +
-		"only in `review-architect.md`."
+		"friction of tools and permissions. A note on a question or a finding that your design should have " +
+		"answered goes into `review-architect.md`. Until your first fit check, keep it in " +
+		"`outputs/data-architect/process-notes.md`, and then move it into that review."
 )
 
 // rule26 is the whole of rule 26 of the lead. It names item d of rule 13 as the

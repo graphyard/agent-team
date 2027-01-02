@@ -337,8 +337,11 @@ prompt: |
   section `## Process notes` at its end. In a fit check, it is
   `review-{{persona.name}}.md`, in `### Process notes` at the end of each round.
   In the design, note only the parts of a brief that were unclear or wrong, and
-  friction of tools and permissions. Note a question or a finding that your
-  design should have answered only in `review-{{persona.name}}.md`.
+  friction of tools and permissions. A note on a question or a finding that
+  your design should have answered goes into `review-{{persona.name}}.md`.
+  Until your first fit check, keep it in
+  `outputs/data-{{persona.name}}/process-notes.md`, and then move it into that
+  review.
 ```
 
 The other changes. Each include stands before the include of
