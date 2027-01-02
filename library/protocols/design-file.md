@@ -159,8 +159,9 @@ not only for flaws:
 - Find an item of `UNKNOWNS` with no test that ran.
 - Find a page or a record that the task touches and that `FIT` leaves out, or a
   conflict with one that it does not report.
-- Find a difference between `ACCEPTANCE CRITERIA` and the `DONE WHEN` of
-  `task-brief.md`, but for an item that is marked as taken away.
+- Find an acceptance criterion with no item of the same words in the
+  `DONE WHEN` of `task-brief.md`, and an item there that the design does not
+  serve, but for one that is marked as taken away.
 
 When your brief names a copy of the reviewed design, compare its fields from
 `GOALS` on with the design of today. Each difference has an item in `CHANGES`,

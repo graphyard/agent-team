@@ -218,8 +218,9 @@ not only for flaws:
 - Find an item of `UNKNOWNS` with no test that ran.
 - Find a page or a record that the task touches and that `FIT` leaves out, or a
   conflict with one that it does not report.
-- Find a difference between `ACCEPTANCE CRITERIA` and the `DONE WHEN` of
-  `task-brief.md`, but for an item that is marked as taken away.
+- Find an acceptance criterion with no item of the same words in the
+  `DONE WHEN` of `task-brief.md`, and an item there that the design does not
+  serve, but for one that is marked as taken away.
 
 When your brief names a copy of the reviewed design, compare its fields from
 `GOALS` on with the design of today. Each difference has an item in `CHANGES`,
@@ -665,7 +666,7 @@ Each choice and its reason:
 | No brief for a change before the approval and the review of the design | A conflict with a page or a gap in a requirement goes to the owner before any code |
 | One copy of the design, made at its first hand-over to the review, in the data folder of the lead | A silent change must show against a text that the architect does not write. A copy that is made after the fixes of the review, also a new copy at a further round, does not show a removal with a fix. Its name, `reviewed-copy.md`, does not start with `design`, which `task check` reads as a design file |
 | The comparison with the copy starts at `GOALS` | The fields before it change at each hand-over, so each of them is a false difference |
-| The plan review compares `ACCEPTANCE CRITERIA` with the `DONE WHEN` of the task brief | A criterion that the architect changes between the approval and the review of the design is in the copy too, so it would show only at the verdict |
+| The plan review compares `ACCEPTANCE CRITERIA` with the `DONE WHEN` of the task brief. In the direction from the brief to the design, it asks only for an item that the design does not serve | A criterion that the architect changes between the approval and the review of the design is in the copy too, so it would show only at the verdict. The lead writes the first items before the design exists, and they are no criteria of the design. An item of a criterion that somebody dropped in silence still shows, but not when another part of the design serves it |
 | A design question goes to the architect, not to the lead. The architect decides one that the pages do not answer, inside the approved requirements | The owner wants an architect that answers the design questions, and the lead is the one hub of the messages |
 | A change of the design in the build stops the parts that it touches | A member that builds from the old text makes work that the fit check then rejects |
 | An answer that changes no field goes into the evidence of `DONE WHEN` of the design | The lead sends each answer on from the hand-over of the design, so the answer needs a place in it |
