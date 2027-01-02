@@ -39,19 +39,22 @@ The design is `outputs/design-<member>.md` of the task folder, one for each task
 4. Send each answer, and each later change of a requirement, in a round file with
    the words of the owner and their date. At the approval and at each such change,
    write each acceptance criterion, word for word, as an item of `DONE WHEN` of
-   `task-brief.md`. Nothing else changes that file after you wrote it.
+   `task-brief.md`. Give a new criterion the next free ID. Keep the item of a
+   criterion that the owner takes away, and mark it as taken away, with the
+   date. Nothing else changes that file after you wrote it.
 5. Hand the first brief to a member that changes files only after the approval
    and the review of the design. Copy the design to
-   `outputs/data-{{persona.name}}/reviewed-copy.md` of the task folder when you
-   hand it to its review, again at each further round of that review, or before
-   that first brief when it has no review.
+   `outputs/data-{{persona.name}}/reviewed-copy.md` of the task folder one time:
+   when you first hand it to its review, or before that first brief when it has
+   no review.
 
 Treat each hand-over of the design as that of a report ("Briefs and reports").
 In each brief of a member that changes files, name the design under `READ FIRST`,
 and point its `DEPENDENTS` to the field `CHANGE KINDS` of the design without a
 copy of the searches. In the brief of a verdict, name the design and the copy
-under `REQUIREMENT SOURCES`. With no adversarial reviewer, compare the two
-yourself before you land: each difference has an item of `CHANGES`.
+under `REQUIREMENT SOURCES`. With no adversarial reviewer, compare the fields
+from `GOALS` on of the two yourself before you land: each difference has an item
+of `CHANGES`.
 
 ### Questions and changes in the build
 
@@ -68,14 +71,18 @@ changed fields.
 ### The fit check
 
 With the first review of the change, or before the first verdict in a team with no
-reviewer, ask the architect for a fit check, with a brief from the template of a
-review brief with `REVIEW SCOPE: the fit with the design`. Ask again before a
-verdict only if the code changed after it: compare its `COMMIT` with the tip of
-the task branch. A fit check is not a review that a landing needs, and no limit
-of review rounds counts it. Put its findings into `findings.md` with a rank. Ask
-for no new fit check only for their fixes: the one before the verdict reads them.
-When a finding says that the design has to follow the build, ask the architect
-for that change. The finding is `fix claimed` when `CHANGES` has its item.
+reviewer, or before the landing check in a team with neither, ask the architect
+for a fit check, with a brief from the template of a review brief with
+`REVIEW SCOPE: the fit with the design`. Ask again before a verdict, or before the
+landing check in a team with no adversarial reviewer, only if the code changed
+after it: compare its `COMMIT` with the tip of the task branch. A fit check is
+not a review that a landing needs, and no limit of review rounds counts it. Put
+its findings into `findings.md` with a rank. Ask for no new fit check only for
+their fixes: the next one reads them. When a finding says that the design has to
+follow the build, ask the architect for that change. The finding is `fix claimed`
+when `CHANGES` has its item. With no adversarial reviewer, ask for a fit check
+before the landing check also when only the design changed for one of its
+findings, because no other member reads that change.
 
 ## architect
 
@@ -111,7 +118,8 @@ have the answer, and name the place. A question of design that they do not answe
 is yours to decide inside the approved requirements, with its reason. A question
 that needs a new or changed requirement, or that conflicts with a record, is for
 the owner: write it in `OPEN` and set `VERDICT: needs-decision`. Write each
-answer into the field that it changes.
+answer into the field that it changes. When no field changes, give the answer and
+its place as the evidence of the item in `DONE WHEN`.
 
 Fix the findings of the review of the design in the design. After you hand it
 over with `VERDICT: done`, each change gets an item in `CHANGES`: the date, who
@@ -151,8 +159,10 @@ not only for flaws:
 - Find an item of `UNKNOWNS` with no test that ran.
 - Find a page or a record that the task touches and that `FIT` leaves out, or a
   conflict with one that it does not report.
+- Find a difference between `ACCEPTANCE CRITERIA` and the `DONE WHEN` of
+  `task-brief.md`, but for an item that is marked as taken away.
 
-When your brief names a copy of the reviewed design, compare it with the design
-of today. Each difference has an item in `CHANGES`, and a requirement that the
-owner approved changes only with the words of the owner. Rank a difference
-without these P1.
+When your brief names a copy of the reviewed design, compare its fields from
+`GOALS` on with the design of today. Each difference has an item in `CHANGES`,
+and a requirement that the owner approved changes only with the words of the
+owner. Rank a difference without these P1.
