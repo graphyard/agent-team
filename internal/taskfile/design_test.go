@@ -22,7 +22,7 @@ const (
 )
 
 // designFields is the number of fields of the design template.
-const designFields = 24
+const designFields = 21
 
 // A search of CHANGE KINDS with a place that it must find, and one without.
 const (
@@ -34,8 +34,7 @@ const (
 func design(t *testing.T) fields {
 	t.Helper()
 	return filled(t, tDesign, map[string]string{
-		fTemplate: tDesign, fTaskID: folderName, fMember: memberArch, fVerdict: doneValue,
-		fFile: noneValue, fOpen: noneValue, fDoneWhen: metItems, fChangeKinds: goodSearch,
+		fVerdict: doneValue, fFile: noneValue, fOpen: noneValue, fDoneWhen: metItems, fChangeKinds: goodSearch,
 	})
 }
 

@@ -1,8 +1,5 @@
 # Design
 
-TEMPLATE: design
-TASK ID: <the task id, also the name of the task folder>
-MEMBER: <the member of this design, as in the file name>
 VERDICT: <done | blocked | needs-decision | failed>
 SUMMARY: <one or two sentences>
 EVIDENCE: <the commands that you ran, each with its result>

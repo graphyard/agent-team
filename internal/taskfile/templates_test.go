@@ -302,13 +302,10 @@ func TestTemplatesHaveNoVariables(t *testing.T) {
 // TestDesignTemplateFields checks the fields of the design template, in order.
 func TestDesignTemplateFields(t *testing.T) {
 	t.Parallel()
-	wantHeader(t, tDesign, []string{fTemplate, fTaskID, fMember}, slices.Concat(outputHeader(), []string{
+	wantHeader(t, tDesign, outputHeader(), []string{
 		"GOALS", "NON GOALS", "ACCEPTANCE CRITERIA", "PRODUCT QUESTIONS", "APPROVAL", "APPROACH", "CASES",
 		fChangeKinds, "UNKNOWNS", "FILES", "SIZE AND LANDINGS", "FIT", "TESTS", "CHANGES",
-	}))
-	if v := value(t, tDesign, fTemplate); v != tDesign {
-		t.Errorf("template design: TEMPLATE is %q, want its own name", v)
-	}
+	})
 }
 
 // TestReviewScopeNamesThePlan checks that each template with a scope of a review
