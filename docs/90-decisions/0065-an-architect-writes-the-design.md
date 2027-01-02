@@ -26,7 +26,7 @@
   `CHANGE KINDS` as it checks `DEPENDENTS`. It refuses a design that is `done`
   and has a field whose whole value is `open`.
 - A report, a review and a design answer the newest brief of the member whose
-  `FILE TO WRITE` does not name another task file.
+  `FILE TO WRITE` does not name another task file of the member.
 - The architect has the boundaries of a reviewer: the deny rules for the main
   checkout, the instruction files and the files that other members write.
 
@@ -86,7 +86,7 @@ Each choice and its reason:
 | Each field of the template answers one duty of the item of the task | A field that the check refuses when empty makes the architect answer it |
 | `CHANGE KINDS` has the form of `DEPENDENTS`, and the brief of a developer points to it | One form and one check for a search, and one home for the search of each kind of change |
 | A `done` design with a field left `open` is refused | The architect writes `open` in a field that it did not fill, so without this rule an empty design passes as `done` |
-| A report, a review and a design answer the newest brief that does not name another task file | The architect has two output files. Without this rule, the brief of a fit check changes which conditions the design must answer. A brief with no file name, or a value in another form, keeps today's rule |
+| A report, a review and a design answer the newest brief that does not name another task file of the member | The architect has two output files. Without this rule, the brief of a fit check changes which conditions the design must answer. A name of another member is a slip of the lead: if the brief were skipped for it, an older brief would count, and a condition of the newest one would go unanswered. A brief with no file name, or a value in another form, keeps today's rule |
 | The brief of the architect is a `review-brief` | See "Rejected alternatives" |
 | Guard `worktree` and the deny rules of a reviewer | The architect reads a worktree and writes only its task files |
 | A deny rule for design files in the project patches | Only the architect writes a design. The core personas do not know the file, and a team with no architect needs no rule |

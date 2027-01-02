@@ -496,7 +496,7 @@ merge` lists in this section what it could not check. The `verdict` template has
 the section.
 
 **The brief of an output file.** An output file answers the newest brief of the
-member whose `FILE TO WRITE` does not name another task file, and else the newest
+member whose `FILE TO WRITE` does not name another task file of the member, and else the newest
 brief. So a member with two output files, such as a design and a review, has each
 one checked against its own brief. A verdict file `verdict-<n>-<member>.md`
 answers a brief whose `VERDICT NUMBER` is `<n>`, so a later verdict brief does not

@@ -578,8 +578,8 @@ type outputBrief struct {
 }
 
 // briefOf returns the brief that the output file tf answers: the newest brief of
-// the member whose FILE TO WRITE does not name another task file, and else the
-// newest brief. For a verdict file, only a brief whose VERDICT NUMBER is the
+// the member whose FILE TO WRITE does not name another task file of the member,
+// and else the newest brief. For a verdict file, only a brief whose VERDICT NUMBER is the
 // number of the file counts. When there is none, it adds the problem or the note
 // to s and returns false.
 func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
@@ -602,7 +602,7 @@ func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 			untemplated = untemplated || !templated
 			continue
 		}
-		if !namesOtherFile(fields, s.file) {
+		if !namesOtherFile(fields, tf.member, s.file) {
 			return outputBrief{name, data}, true
 		}
 		if other.name == "" {
@@ -623,12 +623,13 @@ func (f *folder) briefOf(s *sink, tf taskFile) (outputBrief, bool) {
 }
 
 // namesOtherFile reports whether the FILE TO WRITE of the fields of a brief is
-// the name of a task file other than file.
-func namesOtherFile(fields []Field, file string) bool {
+// the name of a task file of member other than file. A name of another member is
+// a slip of the writer of the brief, which counts as one that names no file.
+func namesOtherFile(fields []Field, member, file string) bool {
 	value, _ := fieldValue(fields, fieldFileToWrite)
 	name := bareWord(value)
-	_, ok := parseFileName(name)
-	return ok && name != file
+	named, ok := parseFileName(name)
+	return ok && name != file && named.member == member
 }
 
 // checkOutput checks a report, a review, a verdict or a design against the
