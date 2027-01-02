@@ -21,6 +21,6 @@ prompt: |
   Your output file for process notes is `design-{{persona.name}}.md`, in the
   section `## Process notes` at its end. In a fit check, it is
   `review-{{persona.name}}.md`, in `### Process notes` at the end of each round.
-  Note the parts of a brief that were unclear or wrong, each question or fit
-  finding that your design should have answered, and friction of tools and
-  permissions.
+  In the design, note only the parts of a brief that were unclear or wrong, and
+  friction of tools and permissions. Note a question or a finding that your
+  design should have answered only in `review-{{persona.name}}.md`.

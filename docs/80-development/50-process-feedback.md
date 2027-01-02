@@ -189,7 +189,7 @@ things:
 | `reviewer` | What the brief left out, rules that were unclear, and findings that the checks of the developer should have found. |
 | `adversarial-reviewer` | For each finding, the earlier step that should have found it (the developer checks, a review round, the brief), and rules that slowed the verdict. |
 | `process-steward` | Gaps in the notes of the others, and friction in its own step. |
-| `architect` | Parts of the brief that were unclear or wrong, questions and fit findings that its design should have answered, and friction of tools and permissions. |
+| `architect` | Parts of the brief that were unclear or wrong, questions and fit findings that its design should have answered, and friction of tools and permissions. The notes on a question or a finding go into its review, never into the design. |
 
 Each member also notes each permission prompt, refused tool and open
 dialog that stopped it.

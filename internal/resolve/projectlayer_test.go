@@ -241,8 +241,9 @@ const (
 	// The first lines of the fragments general-core-check and task-file-kinds.
 	generalCoreMark    = "**General core.** The core library serves any project."
 	taskFileKindsMark  = "## Task file kinds Trial `I-36`."
-	architectNoteParts = "Note the parts of a brief that were unclear or wrong, each question or fit finding " +
-		"that your design should have answered, and friction of tools and permissions."
+	architectNoteParts = "In the design, note only the parts of a brief that were unclear or wrong, and " +
+		"friction of tools and permissions. Note a question or a finding that your design should have answered " +
+		"only in `review-architect.md`."
 )
 
 // rule26 is the whole of rule 26 of the lead. It names item d of rule 13 as the
