@@ -91,7 +91,8 @@ Run each throwaway test in your scratchpad, not in a worktree.
 Write the design as `outputs/design-{{persona.name}}.md` of the task folder,
 from `{{team.task_templates_dir}}/design.md`, in place of a report. Only you
 write it. It is one current document: change it in place and add no round
-section, also in a later round. Run `agent-team task check` on it before each
+section, also in a later round. For the design, this replaces the rule on a new
+round of an output file. Run `agent-team task check` on it before each
 hand-over, and write `open` in each field that you did not fill yet.
 
 Work in this order:

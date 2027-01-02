@@ -147,6 +147,7 @@ func designArchitectRules() []contractRule {
 		"Write the design as `outputs/design-architect.md` of the task folder, from `" + templatesDir +
 			"design.md`, in place of a report. Only you write it.",
 		"It is one current document: change it in place and add no round section, also in a later round.",
+		"For the design, this replaces the rule on a new round of an output file.",
 		"Run `agent-team task check` on it before each hand-over, and write `open` in each field that you did " +
 			"not fill yet.",
 		"Work in this order: 1. Read the design pages and the design records (for example ADRs) that the task " +
@@ -280,7 +281,7 @@ func TestDesignRules(t *testing.T) {
 	if len(prompts) != 5 || len(core) != 4 {
 		t.Fatalf("read %d and %d prompts, want 5 and 4", len(prompts), len(core))
 	}
-	compared := testutil.CountCases(t, 78)
+	compared := testutil.CountCases(t, 79)
 	for i, rule := range designRules() {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()
