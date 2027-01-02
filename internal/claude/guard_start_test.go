@@ -127,7 +127,7 @@ func startForm(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return "ulimit -u 1; exec " + find + ` . -maxdepth 0 -exec true \;`
+	return noProcess + "exec " + find + ` . -maxdepth 0 -exec true \;`
 }
 
 // skipRoot skips a test that makes a start of a program fail, when the user is root.

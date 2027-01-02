@@ -32,8 +32,7 @@ const (
 	// guardMatcher names the tools of the calls that the guard reads.
 	guardMatcher = "Bash|Monitor|Read|Grep|Edit|Write|NotebookEdit"
 	// hookTimeout is the timeout of a hook in seconds. Each script stops
-	// itself before it, because a hook that runs past its timeout does not
-	// block the call.
+	// itself before it, so that the refusal log gets its line.
 	hookTimeout = 30
 )
 
@@ -103,22 +102,26 @@ func guardScript(m *resolve.Member, p *Paths, v *persona, log string) []byte {
 }
 
 // hookCommand returns the command of a PreToolUse hook: the python3 of the
-// default PATH of the system runs script. When that fails, the shell adds a
-// line of the rule "run" to log, and exits 2, so that Claude Code blocks the
-// call. An empty log gets no line. member is the session name, and hook is the
-// name of the hook in the messages.
+// default PATH of the system runs script. The shell sets its end first: it adds
+// a line of the rule "run" to log, prints that the hook could not run, and exits
+// 2, so that Claude Code blocks the call. Only an end of python3 with 0 takes
+// this end away. The time of the line is empty when date did not run. An empty
+// log gets no line. member is the session name, and hook is the name of the hook
+// in the messages. ADR 0066 has the reason of each part.
 func hookCommand(member, hook, script, log string) string {
 	failure := "the " + hook + " could not run"
-	record := ""
+	end := "echo " + herdr.ShellQuote(member+": "+failure) + " >&2; exit 2"
+	afterFailure := ""
 	if log != "" {
 		//nolint:errcheck,errchkjson // a string always encodes.
 		name, _ := json.Marshal(member)
 		tail := `", "member": ` + string(name) + `, "tool": "", "rule": "run", "reason": "` + failure +
 			`", "input": ""}`
-		record = "command -p mkdir -p " + herdr.ShellQuote(filepath.Dir(log)) + " 2>/dev/null; " +
-			`(umask 077; printf '%s%s%s\n' '{"time": "' "$(command -p date -u +%Y-%m-%dT%H:%M:%SZ)" ` +
-			herdr.ShellQuote(tail) + " >>" + herdr.ShellQuote(log) + ") 2>/dev/null; "
+		end = `trap '' XFSZ; umask 077; { printf '%s%s%s\n' '{"time": "' "${1-}" ` + herdr.ShellQuote(tail) +
+			" >>" + herdr.ShellQuote(log) + "; } 2>/dev/null; " + end
+		afterFailure = " || { command -p mkdir -p " + herdr.ShellQuote(filepath.Dir(log)) +
+			` 2>/dev/null; set -- "$(command -p date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)"; }`
 	}
-	return "command -p python3 -I " + herdr.ShellQuote(script) + " || { " + record +
-		"echo " + herdr.ShellQuote(member+": "+failure) + " >&2; exit 2; }"
+	return "trap " + herdr.ShellQuote(end) + " EXIT; command -p python3 -I " + herdr.ShellQuote(script) +
+		" && trap - EXIT" + afterFailure
 }

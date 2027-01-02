@@ -18,11 +18,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/graphyard/agent-team/internal/claude"
 	"github.com/graphyard/agent-team/internal/testutil"
 )
 
 // systemPath is a PATH with the programs of the system, on Linux and macOS.
 const systemPath = "/usr/bin:/bin"
+
+// hookSend is the name of the send-message hook in newRefusingHook.
+const hookSend = "send-message"
 
 // hookProcess returns the command that runs script with python3 -I.
 func hookProcess(t *testing.T, script string) *exec.Cmd {
@@ -69,7 +73,39 @@ type refusingHook struct {
 	stdin, rule string
 }
 
-// newRefusingHook builds the hook name, "guard" or "send-message".
+// failure says that the hook could not run.
+func (h refusingHook) failure() string {
+	if h.rule == ruleDestructive {
+		return "the guard could not run"
+	}
+	return "the send-message hook could not run"
+}
+
+// message is the line of standard error that says that the hook could not run.
+func (h refusingHook) message() string {
+	return developer + ": " + h.failure() + "\n"
+}
+
+// runLine is the line of the refusal log for a hook that could not run, with no time.
+func (h refusingHook) runLine() string {
+	return `{"time": "", "member": "` + developer + `", "tool": "", "rule": "run", "reason": "` +
+		h.failure() + `", "input": ""}` + "\n"
+}
+
+// scriptRun is the part of the command of h that runs its script.
+func (h guardHook) scriptRun() string {
+	return "command -p python3 -I '" + h.script + "'"
+}
+
+// checkOneLine checks that stderr, which the run name wrote, holds line one time.
+func checkOneLine(t *testing.T, name, stderr, line string) {
+	t.Helper()
+	if n := strings.Count(stderr, line); n != 1 {
+		t.Errorf("%s: %d lines %q, want 1\n%s", name, n, line, stderr)
+	}
+}
+
+// newRefusingHook builds the hook name, keyGuard or hookSend.
 func newRefusingHook(t *testing.T, f *guardFixture, name string) refusingHook {
 	t.Helper()
 	out, err := guardMap(f, memberDev)
@@ -124,15 +160,15 @@ func slowScript(t *testing.T, h refusingHook) *exec.Cmd {
 
 // TestTimeLimitOfHooks checks the time limit of each generated hook, because the
 // other tests run a copy with another limit. The limit must be below the timeout of
-// the settings entry, which does not stop the call. So must the last end of the guard,
-// at most 5 seconds behind its time limit.
+// the settings entry, so that the log gets its line. So must the last end of the
+// guard, at most 5 seconds behind its time limit.
 func TestTimeLimitOfHooks(t *testing.T) {
 	t.Parallel()
 	out, err := guardMap(newGuardFixture(t), memberDev)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, script := range map[string][]byte{keyGuard: out.Guard, "send-message": out.Hook} {
+	for name, script := range map[string][]byte{keyGuard: out.Guard, hookSend: out.Hook} {
 		limits := timeLimit.FindAllSubmatch(script, -1)
 		if len(limits) != 1 || string(limits[0][1]) != strconv.Itoa(productLimit) {
 			t.Errorf("%s sets the time limits %q, want one of %d seconds", name, limits, productLimit)
@@ -168,9 +204,9 @@ func TestTimeLimitOfTests(t *testing.T) {
 	compared := testutil.CountCases(t, 4)
 	for name, script := range map[string]string{
 		"the guard":                    guard.script,
-		"send-message of the settings": newRefusingHook(t, f.fresh(t), "send-message").script,
+		"send-message of the settings": newRefusingHook(t, f.fresh(t), hookSend).script,
 		"send-message alone":           writeHook(t, developer, []string{leadName}),
-		"send-message in a quoted dir": quotedHook(t).script,
+		"send-message in a quoted dir": quotedHook(t, t.TempDir()).script,
 	} {
 		data, err := os.ReadFile(script) //nolint:gosec // G304: a script of the test
 		if err != nil {
@@ -211,29 +247,33 @@ func faults() []fault {
 		}, 2, false},
 		{"missing python3", func(t *testing.T, h refusingHook) *exec.Cmd {
 			t.Helper()
-			const python = "command -p python3 "
-			if !strings.HasPrefix(h.command, python) {
-				t.Fatalf("command %q does not start with %q", h.command, python)
-			}
-			return shellCommand(t, strings.Replace(h.command, python, "command -p python3-missing ", 1), systemPath)
+			command := replaceOnce(t, h.command, "command -p python3 ", "command -p python3-missing ")
+			return shellCommand(t, command, systemPath)
 		}, 2, false},
 		{"another python3 first on the PATH", func(t *testing.T, h refusingHook) *exec.Cmd {
 			t.Helper()
 			return shellCommand(t, h.command, fakePython(t)+":"+systemPath)
 		}, 0, false},
 		{"a script that runs past its time limit", slowScript, 2, true},
+		{"a script that a signal ends", func(t *testing.T, h refusingHook) *exec.Cmd {
+			t.Helper()
+			return brokenScript(t, h, "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n")
+		}, 2, false},
 	}
 }
 
 // TestHooksFailClosed runs the settings command of each generated hook with sh
-// -c when the script or python3 cannot run, when it runs too long, and with a
-// python3 first on the PATH that decides nothing. Each run stops the call, with
-// a log that it can write and with one that it cannot write.
+// -c when the script or python3 cannot run, when a signal ends the script, when
+// it runs too long, and with a python3 first on the PATH that decides nothing.
+// Each run stops the call, with a log that it can write and with one that it
+// cannot write. A missing script stops the call too when the disk is full, when
+// the file size limit is 0 and when date is missing. The errors of the log, of
+// mkdir and of date do not reach standard error.
 func TestHooksFailClosed(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
-	compared := testutil.CountCases(t, 20)
-	for _, hook := range []string{keyGuard, "send-message"} {
+	compared := testutil.CountCases(t, 24)
+	for _, hook := range []string{keyGuard, hookSend} {
 		for _, fa := range faults() {
 			for _, writable := range []bool{true, false} {
 				name := hook + ", " + fa.name
@@ -250,16 +290,118 @@ func TestHooksFailClosed(t *testing.T) {
 						writeFile(t, own.state, "") // a file where the folder of the log goes
 						log = ""
 					}
-					checkFault(t, h, fa, log)
+					checkFault(t, h, fa, log, own.state)
 				})
 			}
 		}
+	}
+	checkMissingScript(t, f)
+}
+
+// fullDisk is a file that takes no byte, as a file on a full disk does.
+const fullDisk = "/dev/full"
+
+// checkMissingScript runs each hook with a missing script: with a log that takes no
+// line, and with no date.
+func checkMissingScript(t *testing.T, f *guardFixture) {
+	t.Helper()
+	_, noFullDisk := os.Stat(fullDisk)
+	cases := int32(6)
+	if noFullDisk != nil {
+		cases = 4 // The two cases of the full disk skip.
+	}
+	compared := testutil.CountCases(t, cases)
+	for _, hook := range []string{keyGuard, hookSend} {
+		t.Run(hook+", missing script, full disk", func(t *testing.T) {
+			t.Parallel()
+			if noFullDisk != nil {
+				t.Skipf("no %s here, so the test cannot make the disk full: %v", fullDisk, noFullDisk)
+			}
+			checkFullDisk(t, f.fresh(t), hook)
+			compared()
+		})
+		t.Run(hook+", missing script, file size limit 0", func(t *testing.T) {
+			t.Parallel()
+			checkFileSizeLimit(t, f.fresh(t), hook)
+			compared()
+		})
+		t.Run(hook+", missing script, no date", func(t *testing.T) {
+			t.Parallel()
+			checkNoDate(t, f.fresh(t), hook)
+			compared()
+		})
+	}
+}
+
+// checkBlockedOutput checks the standard error of a run of h that exits 2: it holds
+// the message of h one time, and no error of the log or of mkdir. state is the
+// folder of the log.
+func checkBlockedOutput(t *testing.T, stderr string, h refusingHook, state string) {
+	t.Helper()
+	checkOneLine(t, t.Name(), stderr, h.message())
+	// The mkdir of some systems prints no path, so its name is checked too.
+	if strings.Contains(stderr, state) || strings.Contains(stderr, "mkdir") {
+		t.Errorf("standard error has an error of the log or of mkdir:\n%s", stderr)
+	}
+}
+
+// checkFullDisk runs the hook name with a missing script and a log on a full disk.
+func checkFullDisk(t *testing.T, f *guardFixture, name string) {
+	t.Helper()
+	h := newRefusingHook(t, f, name)
+	log := filepath.Join(f.state, "refusals-developer.log")
+	makeLinks(t, f.state, map[string]string{filepath.Base(log): fullDisk})
+	checkBlockedOutput(t, expectExit(t, brokenScript(t, h, ""), h.stdin, 2), h, f.state)
+	// The log is still the link alone. A read of the file behind it has no end.
+	target, err := os.Readlink(log)
+	if err != nil || target != fullDisk {
+		t.Errorf("log links to %q, %v, want %q", target, err, fullDisk)
+	}
+	files, err := os.ReadDir(f.state)
+	if err != nil || len(files) != 1 {
+		t.Errorf("the folder of the log holds %v, %v, want the log alone", files, err)
+	}
+}
+
+// checkFileSizeLimit runs the hook name with a missing script and a file size limit of 0.
+func checkFileSizeLimit(t *testing.T, f *guardFixture, name string) {
+	t.Helper()
+	h := newRefusingHook(t, f, name)
+	h.command = "ulimit -f 0; " + h.command
+	checkBlockedOutput(t, expectExit(t, brokenScript(t, h, ""), h.stdin, 2), h, f.state)
+	data, err := os.ReadFile(filepath.Join(f.state, "refusals-developer.log"))
+	if len(data) != 0 || err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("log = %q, %v, want no line", data, err)
+	}
+}
+
+// checkNoDate runs the hook name with a missing script and a date that is not
+// there: the log gets its line, with no time.
+func checkNoDate(t *testing.T, f *guardFixture, name string) {
+	t.Helper()
+	h := newRefusingHook(t, f, name)
+	h.command = replaceOnce(t, h.command, "command -p date ", "command -p date-missing ")
+	stderr := expectExit(t, brokenScript(t, h, ""), h.stdin, 2)
+	checkBlockedOutput(t, stderr, h, f.state)
+	if strings.Contains(stderr, "date-missing") {
+		t.Errorf("standard error has the error of date:\n%s", stderr)
+	}
+	checkLog(t, t.Name(), filepath.Join(f.state, "refusals-developer.log"), h.runLine())
+}
+
+// checkLog checks that the log at path, which the run name wrote, holds line and no
+// more.
+func checkLog(t *testing.T, name, path, line string) {
+	t.Helper()
+	data, err := os.ReadFile(path) //nolint:gosec // G304: a log of the test
+	if string(data) != line {
+		t.Errorf("%s: log = %q, %v, want %q", name, data, err, line)
 	}
 }
 
 // checkFault runs h with the fault fa. It checks the log at log, when the run
 // can write one.
-func checkFault(t *testing.T, h refusingHook, fa fault, log string) {
+func checkFault(t *testing.T, h refusingHook, fa fault, log, state string) {
 	t.Helper()
 	cmd := fa.make(t, h)
 	rule := h.rule
@@ -273,7 +415,7 @@ func checkFault(t *testing.T, h refusingHook, fa fault, log string) {
 		}
 	default:
 		rule = ruleRun
-		expectExit(t, cmd, h.stdin, fa.status)
+		checkBlockedOutput(t, expectExit(t, cmd, h.stdin, fa.status), h, state)
 	}
 	if log == "" {
 		return
@@ -302,9 +444,10 @@ func checkLateGuard(t *testing.T, cmd *exec.Cmd, stdin string) {
 	}
 }
 
-// expectExit runs cmd with stdin and checks its exit status. A hook with a
-// time limit gets no end of its input, so that it waits.
-func expectExit(t *testing.T, cmd *exec.Cmd, stdin string, status int) {
+// expectExit runs cmd with stdin, checks its exit status and returns what it
+// writes to standard error. A hook with a time limit gets no end of its input, so
+// that it waits.
+func expectExit(t *testing.T, cmd *exec.Cmd, stdin string, status int) string {
 	t.Helper()
 	open, err := cmd.StdinPipe()
 	if err != nil {
@@ -331,6 +474,7 @@ func expectExit(t *testing.T, cmd *exec.Cmd, stdin string, status int) {
 	if err != nil && !exited || cmd.ProcessState.ExitCode() != status {
 		t.Errorf("command %q: err = %v, want exit status %d\n%s", cmd.Args, err, status, stderr.String())
 	}
+	return stderr.String()
 }
 
 // readRefusals returns the lines of the refusal log at path.
@@ -352,6 +496,89 @@ func readRefusals(t *testing.T, path string) []refusal {
 	return out
 }
 
+// hookAnswer is what a run of a hook gives: its exit status and what it writes.
+type hookAnswer struct {
+	status         int
+	stdout, stderr string
+}
+
+// answerOf runs text with sh and stdin, and returns what the run gives.
+func answerOf(t *testing.T, sh hookShell, text, stdin string) hookAnswer {
+	t.Helper()
+	cmd := sh.run(t.Context(), text)
+	cmd.Env = append(env(), "PATH="+systemPath)
+	cmd.Stdin = strings.NewReader(stdin)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	needStarts(t, stderr.Bytes())
+	if err != nil && !isExit(err) {
+		t.Fatal(err)
+	}
+	return hookAnswer{cmd.ProcessState.ExitCode(), stdout.String(), stderr.String()}
+}
+
+// TestHookCommandKeepsTheAnswer compares the status and the output of the command
+// with those of its script, when the script decides.
+func TestHookCommandKeepsTheAnswer(t *testing.T) {
+	t.Parallel()
+	f := newGuardFixture(t)
+	lead := `"` + leadName + `"`
+	cases := []struct{ name, hook, stdin, want string }{
+		{"a call that passes", keyGuard, hookInput(t, guardBash, f.worktree, commandInput("ls")), pass},
+		{
+			"a call that the guard refuses", keyGuard,
+			hookInput(t, guardBash, f.worktree, commandInput("rm -rf x")), deny,
+		},
+		{"a message that is allowed", hookSend, sendInput(lead, lead), allow},
+	}
+	compared := testutil.CountCases(t, 9)
+	for _, sh := range hookShells(t) {
+		for _, c := range cases {
+			t.Run(sh.name+", "+c.name, func(t *testing.T) {
+				t.Parallel()
+				h := newRefusingHook(t, f.fresh(t), c.hook)
+				got := answerOf(t, sh, h.command, c.stdin)
+				script := answerOf(t, sh, h.scriptRun(), c.stdin)
+				if got != script {
+					t.Errorf("the command gives %+v, its script gives %+v", got, script)
+				}
+				// The decision, so that two runs that decide nothing do not pass.
+				decision := pass
+				if got.stdout != "" {
+					decision = hookOutput(t, c.stdin, []byte(got.stdout))["permissionDecision"]
+				}
+				if got.status != 0 || decision != c.want {
+					t.Errorf("status %d, decision %q, want 0 and %q\n%s", got.status, decision, c.want, got.stderr)
+				}
+				compared()
+			})
+		}
+	}
+}
+
+// TestHookEntriesBlockOnFailure checks that each hook of the settings tells Claude
+// Code to block the call when the hook fails.
+func TestHookEntriesBlockOnFailure(t *testing.T) {
+	t.Parallel()
+	out, err := claude.Map(hookMember(), claude.Paths{SessionDir: sessionDir, MemberDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compared := testutil.CountCases(t, 2)
+	for _, entry := range readSettings(t, out.Settings).Hooks[eventPreTool] {
+		if len(entry.Hooks) == 0 {
+			t.Errorf("the entry for %s has no hook", entry.Matcher)
+		}
+		for _, h := range entry.Hooks {
+			if h["onFailure"] != "block" {
+				t.Errorf("the hook for %s has onFailure %v, want block", entry.Matcher, h["onFailure"])
+			}
+		}
+		compared()
+	}
+}
+
 // TestGuardLogInputs checks what the log keeps as the input of a refused call
 // of a file tool and of a SendMessage call, and that a reason holds no value
 // that the log masks.
@@ -359,7 +586,7 @@ func TestGuardLogInputs(t *testing.T) {
 	t.Parallel()
 	f := newGuardFixture(t)
 	g := newRefusingHook(t, f, keyGuard)
-	send := newRefusingHook(t, f, "send-message")
+	send := newRefusingHook(t, f, hookSend)
 	protected := f.state + "/refusals-developer.log"
 	file := hookInput(t, guardWrite, f.worktree, map[string]string{keyFilePath: protected})
 	if got := runGuard(t, g.guardHook, file); got != ruleProtected {

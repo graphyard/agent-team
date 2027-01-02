@@ -3153,20 +3153,29 @@ changes the protected file. A destination that the guard does not know is not ch
 rule B, and neither is a source that it does not know when the destination is a folder. A folder that holds a protected file deeper down is not protected
 (`cp -r <folder> <project root>/`).
 
-**Fail closed.** The command of each generated hook is:
+**Fail closed.** The command of each generated hook sets its end before it starts `python3`:
 
 ```text
-command -p python3 -I '<script>' || { <one line into the log>; echo '<member>: the <hook> could not run' >&2; exit 2; }
+trap '<end>' EXIT; command -p python3 -I '<script>' && trap - EXIT || { <make the folder of the log>; <take the time>; }
 ```
 
-Claude Code blocks a call when a hook exits 2. So a missing script, a crash,
-and a missing `python3` block the call. `command -p` looks `python3` up in the
-default `PATH` of the system, so another `python3` that is first on the `PATH`
-of the member does not run. On macOS, `/usr/bin/python3` needs the Command Line
-Tools (from memory). A hook that runs past its timeout does not block the call
-([facts K14](10-research/20-orchestrator-facts.md#3-claude-code)), so each
-script ends itself after 10 seconds, and the settings give each hook a timeout
-of 30 seconds. The guard then refuses the call with the rule `parse` and the
+`<end>` holds the line of the log, the message `<member>: the <hook> could not run` on
+standard error, and `exit 2`. When `python3` does not end with 0, the shell prints that the
+hook could not run, and exits 2. So a missing script, a crash, a missing `python3` and a
+system with no free process block the call. The settings entry of each hook has
+`"onFailure": "block"`, which needs Claude Code 2.1.295 or later
+([hooks reference](https://code.claude.com/docs/en/hooks)). With it, Claude Code also
+blocks the call when the shell cannot start, when the command ends with a status other
+than 0 and 2, and when the hook runs past its timeout
+([facts K19](10-research/20-orchestrator-facts.md#3-claude-code)). When `sh` is zsh and no
+process is free, the trap does not run, and this setting blocks the call.
+[ADR 0066](90-decisions/0066-the-end-of-a-generated-hook.md) has the reason of each part.
+
+`command -p` looks `python3` up in the default `PATH` of the system, so another `python3`
+that is first on the `PATH` of the member does not run. On macOS, `/usr/bin/python3` needs
+the Command Line Tools (from memory). The settings give each hook a timeout of 30 seconds,
+and each script ends itself after 10 seconds, so that the log gets its line.
+The guard then refuses the call with the rule `parse` and the
 reason "it takes too long to judge", also in the log
 (`TestGuardTooLongHasReason`). Python cannot do this inside one long call of a
 function that is written in C. For such a call, and when the guard cannot write
@@ -3187,8 +3196,12 @@ value of each `NAME=value` assignment masked. A reason that names the target
 of a `cd` masks it the same way. A script writes the line with one append and
 creates the file with mode 0600. When it cannot write the log, it still
 refuses the call and says so in the reason. The rule `recipient` is a refusal
-of the `SendMessage` hook. The rule `run` is a hook that did not run: the
-command of the hook writes that line, with an empty `tool` and `input`.
+of the `SendMessage` hook. The rule `run` is a hook whose `python3` did not end with 0, or,
+in bash, a hook whose shell a signal such as TERM ended. The command of the hook writes that
+line, with an empty `tool` and `input`.
+Its `time` is empty when `date` did not run, for example because no process is free. A hook
+can also fail with no line, for example when the shell cannot start, when it cannot write
+the log, when KILL ends the shell, or when TERM ends it in dash.
 `.gitignore` of the project leaves out `state/`. The lead reads the logs for
 the run report and the process steward for an improve step. A run counts the
 lines of its members by rule, for example

@@ -336,13 +336,9 @@ For each member with recipients, the build writes:
   ([ADR 0020](90-decisions/0020-replies-and-general-core.md)).
 - In `claude/settings.json`: a `hooks.PreToolUse` entry with the matcher
   `SendMessage`, and `crossSessionInbound: "accept"`. The command has the
-  form that fails closed
-  ([the guard and the member boundary](20-config-generator.md#the-guard-and-the-member-boundary)):
-  it runs the `python3` of the default `PATH` of the system on the script, and
-  it exits 2 when the script does not run. Claude Code blocks a call only when
-  a hook exits 0 with `deny` or exits 2, so without this form a missing
-  `python3` (exit 127) or a crash of the interpreter (exit 1) lets the call
-  through. The script ends itself before the hook timeout, and each `deny` is
+  form that fails closed, and the entry has `"onFailure": "block"`
+  ([the guard and the member boundary](20-config-generator.md#the-guard-and-the-member-boundary)).
+  The script ends itself before the hook timeout, and each `deny` is
   one line in the refusal log of the member.
 - A build filter on the deny list, after the persona and capability lists
   are joined: it removes `SendMessage`, and adds `ListAgents` if it is not
@@ -442,10 +438,6 @@ Limits of the hook:
 - The `Edit` rules compare paths with case. On a file system that ignores
   case, such as the default of macOS, an edit of `.Claude/Settings.json`
   can change the settings file and not match the rule ([backlog](80-development/40-backlog.md)).
-- A hook that runs past the hook timeout of Claude Code does not block the
-  call ([facts K14](10-research/20-orchestrator-facts.md#3-claude-code)). The
-  script ends itself before that time, but a `python3` that hangs before the
-  script starts still lets the call through.
 - Managed settings can drop the hook: `allowManagedHooksOnly` runs only the
   hooks of the managed settings, and a managed `disableAllHooks` turns off
   each hook. The hook comes from the `--settings` file of the launch, so

@@ -229,8 +229,9 @@ const guardHooks = `  "hooks": {
       {
         "hooks": [
           {
-            "command": "command -p python3 -I '/t/machines/local/dev/claude/hooks/guard.py' || ` +
-	`{ echo 't-dev-a1b2c3: the guard could not run' \u003e\u00262; exit 2; }",
+            "command": "trap 'echo '\\''t-dev-a1b2c3: the guard could not run'\\'' \u003e\u00262; exit 2' EXIT; ` +
+	`command -p python3 -I '/t/machines/local/dev/claude/hooks/guard.py' \u0026\u0026 trap - EXIT",
+            "onFailure": "block",
             "timeout": 30,
             "type": "command"
           }

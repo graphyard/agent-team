@@ -62,7 +62,9 @@ Code is the only provider today. The design is in
 - git 2.38 or later. The launch script of each member sets
   `safe.bareRepository=explicit`, which older git ignores.
 - `hc`, the command of herdr v2.
-- `claude`, the Claude Code command, on `PATH`. Each member needs it.
+- `claude`, the Claude Code command, on `PATH`. Each member needs it. The setting `onFailure` of the
+  generated hooks needs Claude Code 2.1.295 or later
+  ([Fail closed](docs/20-config-generator.md#the-guard-and-the-member-boundary)).
 - `agent-team`, on `PATH`, in a version that has `agent-team task check`
   ([Install](#install)). The team lead runs that command on the task files.
 - `codegraph`, on `PATH`. The `codegraph` commands of members use it. They

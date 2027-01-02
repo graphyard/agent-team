@@ -568,11 +568,12 @@ func changedGuard(t *testing.T, g guardHook, old, text string) guardHook {
 	return g
 }
 
-// replaceOnce returns script with the text old, which it must have one time, replaced by text.
+// replaceOnce returns script, which is a script or a command, with the text old,
+// which it must have one time, replaced by text.
 func replaceOnce(t *testing.T, script, old, text string) string {
 	t.Helper()
 	if count := strings.Count(script, old); count != 1 {
-		t.Fatalf("the guard script has the text %q %d times, want 1", old, count)
+		t.Fatalf("the script or the command has the text %q %d times, want 1", old, count)
 	}
 	return strings.Replace(script, old, text, 1)
 }

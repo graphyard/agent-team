@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -455,8 +456,8 @@ func checkMessageSettings(t *testing.T, out *claude.Output, recipients, wantDeny
 	if s.CrossSessionInbound == nil || *s.CrossSessionInbound != "accept" {
 		t.Errorf("crossSessionInbound = %v", s.CrossSessionInbound)
 	}
-	const want = "command -p python3 -I '" + dir + "/claude/hooks/send-message.py' || " +
-		"{ echo 't-developer-RUN: the send-message hook could not run' >&2; exit 2; }"
+	const want = `trap 'echo '\''t-developer-RUN: the send-message hook could not run'\'' >&2; exit 2' EXIT; ` +
+		"command -p python3 -I '" + dir + "/claude/hooks/send-message.py' && trap - EXIT"
 	if got := hookCommand(s); got != want {
 		t.Errorf("hook command = %q, want %q in %s", got, want, out.Settings)
 	}
@@ -473,12 +474,18 @@ func hookMember() *resolve.Member {
 	}
 }
 
+// quotedName is a session name with a single quote, a space and a double quote.
+const quotedName = `t-it's a "dev"-RUN`
+
 // quotedHook writes the send-message hook of a member whose folder has a space and a
-// single quote, and returns it.
-func quotedHook(t *testing.T) guardHook {
+// single quote and whose name is quotedName, with the state folder state, and returns
+// it.
+func quotedHook(t *testing.T, state string) guardHook {
 	t.Helper()
 	memberDir := filepath.Join(t.TempDir(), "it's a dir", "dev")
-	out, err := claude.Map(hookMember(), claude.Paths{SessionDir: filepath.Dir(memberDir), MemberDir: memberDir})
+	m := hookMember()
+	m.SessionName = quotedName
+	out, err := claude.Map(m, claude.Paths{SessionDir: filepath.Dir(memberDir), MemberDir: memberDir, StateDir: state})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -487,16 +494,28 @@ func quotedHook(t *testing.T) guardHook {
 	return guardHook{command: hookCommand(readSettings(t, out.Settings)), script: path}
 }
 
-// TestHookCommandQuoting runs the settings command of a member whose folder
-// has a space and a single quote with sh -c, as Claude Code runs a hook.
+// TestHookCommandQuoting runs the settings command of a member whose folder, state
+// folder and name have quotes and spaces with sh -c, as Claude Code runs a hook:
+// once with its script, and once with no script.
 func TestHookCommandQuoting(t *testing.T) {
 	t.Parallel()
-	command := quotedHook(t).command
-	cmd := exec.CommandContext(t.Context(), "sh", "-c", command) //nolint:gosec // G204: the generated hook command
-	cmd.Env = []string{"PATH=" + filepath.Dir(python(t)) + ":/usr/bin:/bin"}
-	got := runHook(t, cmd, sendInput(`"`+leadName+`"`, `"`+leadName+`"`))
-	if got["permissionDecision"] != allow {
-		t.Errorf("command %q: decision %v", command, got)
+	state := filepath.Join(t.TempDir(), "it's a state")
+	h := quotedHook(t, state)
+	run := func() *exec.Cmd { return shellCommand(t, h.command, filepath.Dir(python(t))+":"+systemPath) }
+	stdin := sendInput(`"`+leadName+`"`, `"`+leadName+`"`)
+	if got := runHook(t, run(), stdin); got["permissionDecision"] != allow {
+		t.Errorf("command %q: decision %v", h.command, got)
+	}
+	err := os.Remove(h.script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stderr := expectExit(t, run(), stdin, 2)
+	const failure = "the send-message hook could not run"
+	checkOneLine(t, quotedName, stderr, quotedName+": "+failure+"\n")
+	lines := readRefusals(t, filepath.Join(state, "refusals-dev.log"))
+	if len(lines) != 1 || lines[0].Member != quotedName || lines[0].Rule != ruleRun || lines[0].Reason != failure {
+		t.Errorf("log = %+v, want one line of rule %s for %q", lines, ruleRun, quotedName)
 	}
 }
 

@@ -199,6 +199,7 @@ None.
 | [B-306](backlog/done/B-306.md) | Update golang.org/x/text in the root module | done | 2026-12-31 2026-12-31-text-module: the root module needs v0.43.0, which has both fixes. In a message of a schema error, a number with an exponent loses two spaces |
 | [B-311](backlog/done/B-311.md) | Take the updates of the two open Dependabot pull requests | done | 2027-01-01 2027-01-01-dependency-updates: the module files and the lock files have the versions of both pull requests, and each updated tool finds a planted mistake |
 | [B-312](backlog/done/B-312.md) | Run the lead on opus with medium effort | done | 2027-01-01 2027-01-01-lead-effort: the core persona `lead` runs on opus with medium effort, and no other member changes |
+| [B-314](backlog/done/B-314.md) | Set the end of each generated hook with a trap | done | 2027-01-02 2027-01-01-hook-exit-status: each generated hook sets its end before it starts `python3`, and its settings entry has `onFailure` with the value `block` |
 | [B-316](backlog/done/B-316.md) | Add an architect persona that writes the design of a task | done | 2027-01-01 2027-01-01-architect-persona: the core library has the persona `architect`, the design template and the protocol `design-file`, and the team of this repository uses them |
 
 ## Closed

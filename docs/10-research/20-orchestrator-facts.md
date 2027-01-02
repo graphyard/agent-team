@@ -69,6 +69,7 @@ that review, from the same `strings` output of the binary.
 | K15 | A `PreToolUse` hook got `echo "$HOME"` with the variable as text. With the matcher `Bash\|Monitor` it got a `Monitor` call with `tool_input.command` and `cwd`. It refused `Write`, `Edit` and `NotebookEdit`, with absolute paths. Its environment held the `CLAUDE_CONFIG_DIR` and a test variable of the launch shell. | Probe PB2, PB4, PB5 and PB6 of the guard task, 2026-12-20, run by the owner with `claude -p` |
 | K16 | When one hook rewrote a command with `allow` and `updatedInput`, a second hook of the same event got the command as the model wrote it, and the rewritten command ran. | Probe PB7 of the guard task, 2026-12-20, run by the owner with `claude -p` |
 | K17 | After `mv` renamed the folder of the shell, the next hook got the new path as `cwd`, and `pwd` printed it. | Probe PB8 of the guard task, 2026-12-20, run by the owner with `claude -p` |
+| K19 | With `"onFailure": "block"` in its settings entry, a `PreToolUse` hook on `Write` blocked the call in three cases: its command ended with a status other than 0 and 2, it ran past its `timeout` of 2 seconds, and its shell could not start. Claude Code ran the hook as `/bin/sh -c <command>`. (Claude Code 2.1.358, Linux.) | Probe of the task 2027-01-01-hook-exit-status, 2027-01-01, run for the owner with `claude -p` |
 
 ## 4. Notes of the dogfood environment
 

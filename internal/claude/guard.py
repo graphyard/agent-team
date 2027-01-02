@@ -3928,7 +3928,7 @@ def deny(refusal):
 
 
 # A call that no Python code can stop ends after this many seconds with exit status 1 and no answer. It is at most 5
-# seconds behind the time limit, and far below the timeout of the settings entry, which lets the call pass.
+# seconds behind the time limit, and far below the timeout of the settings entry, so that the log gets its line.
 LAST_END = TIME_LIMIT + 4
 
 

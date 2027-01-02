@@ -275,7 +275,8 @@ func memberHooks(m *resolve.Member, p *Paths, v *persona) hookSet {
 // these folders without the trust prompt that --add-dir asks at each
 // launch.
 // The PreToolUse entries of hooks come in their order, each with the timeout
-// hookTimeout. A SendMessage hook adds crossSessionInbound "accept".
+// hookTimeout and with onFailure "block", so that Claude Code blocks the call
+// when a hook fails. A SendMessage hook adds crossSessionInbound "accept".
 func settingsJSON(allow, deny, addDirs []string, mode string, hooks hookSet) ([]byte, error) {
 	permissions := map[string]any{
 		"allow":       nonNil(allow),
@@ -298,10 +299,10 @@ func settingsJSON(allow, deny, addDirs []string, mode string, hooks hookSet) ([]
 	}
 	entries := make([]any, 0, len(hooks.entries))
 	for _, h := range hooks.entries {
-		entries = append(entries, map[string]any{
-			"matcher": h.matcher,
-			"hooks":   []any{map[string]any{"type": "command", "command": h.command, "timeout": hookTimeout}},
-		})
+		hook := map[string]any{
+			"type": "command", "command": h.command, "timeout": hookTimeout, "onFailure": "block",
+		}
+		entries = append(entries, map[string]any{"matcher": h.matcher, "hooks": []any{hook}})
 	}
 	keys["hooks"] = map[string]any{"PreToolUse": entries}
 	settings, err := json.MarshalIndent(keys, "", "  ")

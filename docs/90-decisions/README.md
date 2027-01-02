@@ -42,7 +42,7 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0041 | Three built-in plugins are on for each member | [ADR 0041](0041-built-in-plugins-that-stay-on.md) | Accepted |
 | 0042 | Short improve steps and planned lessons | [ADR 0042](0042-short-improve-steps.md) | Accepted; amended by [ADR 0045](0045-governance-of-lessons-and-backlog.md), [ADR 0046](0046-rules-of-a-task.md) |
 | 0043 | A name finds a file only by its exact name | [ADR 0043](0043-exact-file-names.md) | Accepted; amended by [ADR 0051](0051-recorded-design-reasons.md) |
-| 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0053](0053-start-and-stop.md), [ADR 0055](0055-own-places-and-shared-git-state.md), [ADR 0060](0060-no-claude-in-a-member.md), [ADR 0061](0061-values-of-variables-in-the-guard.md) |
+| 0044 | A guard hook and a member boundary | [ADR 0044](0044-guard-hook-and-member-boundary.md) | Accepted; amended by [ADR 0047](0047-subfolders-of-a-task-folder.md), [ADR 0053](0053-start-and-stop.md), [ADR 0055](0055-own-places-and-shared-git-state.md), [ADR 0060](0060-no-claude-in-a-member.md), [ADR 0061](0061-values-of-variables-in-the-guard.md), [ADR 0066](0066-the-end-of-a-generated-hook.md) |
 | 0045 | Governance of lessons and backlog | [ADR 0045](0045-governance-of-lessons-and-backlog.md) | Accepted; amended by [ADR 0046](0046-rules-of-a-task.md) |
 | 0046 | The rules of a task | [ADR 0046](0046-rules-of-a-task.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0050](0050-lead-files-and-task-design.md) |
 | 0047 | The subfolders of a task folder | [ADR 0047](0047-subfolders-of-a-task-folder.md) | Accepted; amended by [ADR 0049](0049-merge-gate-in-core.md), [ADR 0051](0051-recorded-design-reasons.md), [ADR 0052](0052-task-cleanup-command.md) |
@@ -64,3 +64,4 @@ The decisions made before the first ADR are in the decision table of the [config
 | 0063 | The macOS job installs a newer bash and has 75 minutes | [ADR 0063](0063-bash-and-time-limit-of-the-macos-job.md) | Accepted |
 | 0064 | The core lead runs with medium effort | [ADR 0064](0064-the-lead-runs-with-medium-effort.md) | Accepted |
 | 0065 | An architect writes the design of a task | [ADR 0065](0065-an-architect-writes-the-design.md) | Accepted |
+| 0066 | The end of a generated hook | [ADR 0066](0066-the-end-of-a-generated-hook.md) | Accepted |

@@ -20,7 +20,7 @@ import sys
 import time
 
 # The hook stops itself after this many seconds, before the timeout of its
-# settings entry, which does not block the call. The signal ends python3, so
+# settings entry, so that the log gets its line. The signal ends python3, so
 # the settings command exits 2. The guard refuses the call here instead (too_long).
 TIME_LIMIT = 10
 signal.signal(signal.SIGALRM, signal.SIG_DFL)
@@ -3996,7 +3996,7 @@ def deny(refusal):
 
 
 # A call that no Python code can stop ends after this many seconds with exit status 1 and no answer. It is at most 5
-# seconds behind the time limit, and far below the timeout of the settings entry, which lets the call pass.
+# seconds behind the time limit, and far below the timeout of the settings entry, so that the log gets its line.
 LAST_END = TIME_LIMIT + 4
 
 
