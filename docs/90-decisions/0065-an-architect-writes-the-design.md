@@ -56,15 +56,19 @@
 The owner: "While an architect persona might spend more tokens, the intent is
 force documenting the design in a more complete way that will save tokens in
 development." A template with required fields forces it: the check refuses an
-empty field, the text of the template and a field left `open`. Only this team
-uses the persona until `B-320` compares rounds and tokens.
+empty field, the text of the template, a field left `open` and a word for none
+with no reason. Only this team uses the persona until `B-320` compares rounds
+and tokens.
 
 Each choice and its reason:
 
 | Choice | Reason |
 |---|---|
 | A protocol of its own | One home for the contract of the architect. The protocol `task-design` is about each task |
-| Opus at high effort | The owner chose opus. The other members on opus run at high effort |
+| Opus at high effort | The owner chose opus. The architect judges and designs, as the reviewers do, and they run on opus at high effort. The lead runs at medium effort to use less quota ([ADR 0064](0064-the-lead-runs-with-medium-effort.md)) |
+| A small task gets no design | A design of a small task cannot save rounds of development, which is the goal of the persona |
+| Only the architect writes the design | With one author, each change of a design shows in its copy and in `CHANGES` |
+| Above about 1,500 changed lines, a design names its landings, or why the change is one landing | The owner set no fixed split. A large task needs a plan for its landings, but a fixed split did not save rounds: large tasks had more rounds for each task, and fewer for each line (change 28 of [`B-216`](../80-development/backlog/B-216.md)) |
 | A new context for each task, kept through the task | The context of an earlier task costs tokens and can bring its decisions into the new design. Inside one task, the context saves a second read of the design |
 | Two open tasks of this repository share the one architect, with a new process at each switch | The same reason: one context would mix the decisions of the two tasks. The cost is one more restart |
 | The architect reads the pages before the requirements go to the owner | A conflict with a page is then in the same batch, so the owner stops one time |
