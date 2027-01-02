@@ -131,6 +131,7 @@ func designLeadRules() []contractRule {
 		"Put its findings into `findings.md` with a rank.",
 		"Ask for no new fit check only for their fixes: the one before the verdict or the landing check reads " +
 			"a change of the code.",
+		"For a fit check, this replaces the new review round of \"Review round\".",
 		"When a finding says that the design has to follow the build, ask the architect for that change.",
 		"The finding is `fix claimed` when `CHANGES` has its item.",
 	}
@@ -281,7 +282,7 @@ func TestDesignRules(t *testing.T) {
 	if len(prompts) != 5 || len(core) != 4 {
 		t.Fatalf("read %d and %d prompts, want 5 and 4", len(prompts), len(core))
 	}
-	compared := testutil.CountCases(t, 79)
+	compared := testutil.CountCases(t, 80)
 	for i, rule := range designRules() {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			t.Parallel()

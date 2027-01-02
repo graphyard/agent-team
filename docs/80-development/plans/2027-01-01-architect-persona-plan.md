@@ -137,7 +137,8 @@ if the code changed after it: compare its `COMMIT` with the tip of the task
 branch. A fit check is not a review that a landing needs, and no limit of review
 rounds counts it. Put its findings into `findings.md` with a rank. Ask for no new
 fit check only for their fixes: the one before the verdict or the landing check
-reads a change of the code. When a finding says that the design has to follow the
+reads a change of the code. For a fit check, this replaces the new review round of
+"Review round". When a finding says that the design has to follow the
 build, ask the architect for that change. The finding is `fix claimed` when
 `CHANGES` has its item.
 
