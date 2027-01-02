@@ -689,7 +689,7 @@ func checkAnswered(s *sink, header []Field, values map[string]string) {
 		case isOpenWord(value) || approval && saysOpen.MatchString(value):
 			s.addf(UnfilledField, "the field %s is left open, but %s is %s: fill it, or report %s",
 				field.Name, fieldVerdict, verdictDone, verdictNeeds)
-		case approval && (isNoneWord(word) || saysNone.MatchString(value)):
+		case approval && namesNothing(word):
 			s.addf(EmptyField, "%s is a word for none, but %s is %s: write the date and the words of the owner, "+
 				"or report %s", field.Name, fieldVerdict, verdictDone, verdictNeeds)
 		case own && field.Name != fieldChangeKinds && none != "":

@@ -88,7 +88,7 @@ func TestOutputBriefByFile(t *testing.T) {
 
 // TestOutputBriefSlip checks a report whose newest brief has a slip in FILE TO
 // WRITE: a name of no file of the member does not make the report answer an
-// older brief.
+// older brief. The brief that names the report itself is the near input.
 func TestOutputBriefSlip(t *testing.T) {
 	t.Parallel()
 	const first = "- D1 [command] serves T1: run the tests"

@@ -8,8 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/graphyard/agent-team/internal/taskfile"
@@ -305,24 +303,20 @@ func TestDesignApproval(t *testing.T) {
 func TestDesignOneRound(t *testing.T) {
 	t.Parallel()
 	top := design(t).with(t, "CASES", "open").text("Design")
-	later := "\n## Round 2\n\n" + design(t).text("")
-	line := strings.Count(top, "\n") + 2
-	waits := design(t).with(t, fVerdict, vNeeds).with(t, fOpen, "the owner approves the requirements")
+	waits := design(t).with(t, fVerdict, vNeeds).with(t, fOpen, "the owner approves the requirements").
+		text("Design")
+	later := "\n" + roundSection("Round 2", design(t))
+	secondRound := func(top string) []string {
+		return []string{fileDesign + ": field-order: line " + lineOf(top+later, "## Round 2") +
+			`: the section "Round 2" is a second round, but a design is one document: change its fields in place`}
+	}
 	tests := []struct {
 		name string
 		text string
 		want []string
 	}{
-		{
-			"a second round hides an open field",
-			top + later,
-			[]string{fileDesign + ": field-order: line " + strconv.Itoa(line) + `: the section "Round 2" is a ` +
-				"second round, but a design is one document: change its fields in place"},
-		},
-		{"a second round of a design that is not done", waits.text("Design") + later, []string{
-			fileDesign + ": field-order: line " + strconv.Itoa(strings.Count(waits.text("Design"), "\n")+2) +
-				`: the section "Round 2" is a second round, but a design is one document: change its fields in place`,
-		}},
+		{"a second round hides an open field", top + later, secondRound(top)},
+		{"a second round of a design that is not done", waits + later, secondRound(waits)},
 		{
 			"sections with no field line",
 			design(t).text("Design") + "\n## Process notes\n\n- **Observation:** x\n\n## Self-check\n\nNone.\n",
@@ -334,10 +328,7 @@ func TestDesignOneRound(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			defer compared()
-			r := run(t, designFolder(t).with(fileDesign, tt.text))
-			if got := lines(r); !slices.Equal(got, tt.want) {
-				t.Errorf("problems %q, want %q", got, tt.want)
-			}
+			wantLines(t, run(t, designFolder(t).with(fileDesign, tt.text)), tt.want)
 		})
 	}
 }
